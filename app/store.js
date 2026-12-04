@@ -11,13 +11,24 @@ const defaults = () => ({
   saved: {},
   custom: {},
   days: {},
+  reviewed: {},
   tickets: {},
   resume: null,
+  pausedReview: null,
+  pausedStation: null,
   settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: false, reduceMotion: false, goal: 10 }
 });
 
 function validObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readDraft(value) {
+  if (!value?.type || !Array.isArray(value.queue)) return null;
+  if (!/^words\/(?:primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)(?:\/(?:catalog|tools|map))?$/.test(value.returnTo)) {
+    delete value.returnTo;
+  }
+  return value;
 }
 
 export function decodeBackup(text) {
@@ -31,7 +42,7 @@ export function decodeBackup(text) {
   if (typeof value.book === 'string' && /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(value.book)) {
     result.book = value.book;
   }
-  for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'tickets']) {
+  for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'reviewed', 'tickets']) {
     if (validObject(value[key])) result[key] = value[key];
   }
   if (validObject(value.lights)) result.lights = value.lights;
@@ -46,10 +57,9 @@ export function decodeBackup(text) {
     }
   }
   result.settings = { ...result.settings, ...value.settings };
-  result.resume = value.resume?.type && Array.isArray(value.resume.queue) ? value.resume : null;
-  if (result.resume && !/^words(?:\/(?:primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)(?:\/(?:catalog|tools|map))?)?$/.test(result.resume.returnTo)) {
-    delete result.resume.returnTo;
-  }
+  result.resume = readDraft(value.resume);
+  result.pausedReview = readDraft(value.pausedReview);
+  result.pausedStation = readDraft(value.pausedStation);
   return result;
 }
 
@@ -142,6 +152,11 @@ export function dueWords() {
   return Object.values(state.lights).map(key => state.records[key])
     .filter(record => record && !record.previewOnly && record.light !== 'blue')
     .sort((a, b) => Number(a.light === 'yellow') - Number(b.light === 'yellow') || a.term.localeCompare(b.term));
+}
+
+export function reviewedToday() {
+  const terms = state.reviewed[dateKey()];
+  return new Set(Array.isArray(terms) ? terms : []);
 }
 
 export function toggleSaved(word, book) {

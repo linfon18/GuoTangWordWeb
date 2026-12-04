@@ -164,8 +164,11 @@ export async function decodeAndroidBackup(archive) {
     return key;
   };
   const latestReview = new Map();
+  const reviewed = Object.create(null);
   for (const [date, terms] of entries(library.reviewed).sort(([a], [b]) => a.localeCompare(b))) {
-    if (day(date)) for (const term of list(terms)) latestReview.set(term, date);
+    if (!day(date)) continue;
+    reviewed[date] = [...new Set(list(terms).filter(term => typeof term === 'string' && term))];
+    for (const term of reviewed[date]) latestReview.set(term, date);
   }
   for (const [term, record] of progress) {
     const word = findTerm(term, record.origin) || { book: record.origin, id: `imported-${term}`, term };
@@ -251,7 +254,7 @@ export async function decodeAndroidBackup(archive) {
     days[date] = [...words.values()].map(ensureRecord);
   }
   const notices = [];
-  const draftFields = ['round', 'receipt', 'savedRoundBeforeReview', 'savedReceiptBeforeReview', 'interruptedRound', 'interruptedReceipt'];
+  const draftFields = ['round', 'receipt', 'savedRoundBeforeReview', 'savedReceiptBeforeReview', 'interruptedRound', 'interruptedReceipt', 'pausedReview'];
   if (journals.some(([, journal]) => draftFields.some(key => journal[key]))) notices.push('未结束的练习');
   if (Object.keys(payload.pictures).length) notices.push('个人配图');
   if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
@@ -261,7 +264,7 @@ export async function decodeAndroidBackup(archive) {
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
-      saved, custom, records, lights: shared, stations, tickets, days, settings: preferences(library, payload.preferences)
+      saved, custom, records, lights: shared, stations, tickets, days, reviewed, settings: preferences(library, payload.preferences)
     },
     notices
   };

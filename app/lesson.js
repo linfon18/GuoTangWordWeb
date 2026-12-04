@@ -1,13 +1,13 @@
-import { state, dateKey, familiarity, mark, save, wordKey } from './store.js';
+import { state, dateKey, familiarity, familiarityKey, mark, reviewedToday, save, wordKey } from './store.js';
 import { json, wordsAt } from './data.js';
-import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
+import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
 
-export function newLesson(book, group, words, mode = 'learn', returnTo) {
+export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false) {
   state.resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
-    queue: words.map(word => ({ ...word, book: word.book || book })), results: {}, attempts: {}, returnTo
+    queue: words.map(word => ({ ...word, book: word.book || book })), results: {}, attempts: {}, returnTo, dailyReview
   };
   save();
 }
@@ -180,11 +180,18 @@ function advance(lesson, correct) {
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
   const previous = familiarity(word);
-  const reviewedToday = previous?.lastPassDay === dateKey();
+  const day = dateKey();
+  const term = familiarityKey(word);
+  const reviewed = reviewedToday();
+  const passedToday = reviewed.has(term) || previous?.lastPassDay === day;
   const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
-    : lesson.type === 'review' && (previous?.light === 'red' || reviewedToday) ? 'yellow' : 'blue';
+    : lesson.type === 'review' && (previous?.light === 'red' || passedToday) ? 'yellow' : 'blue';
   const record = mark(word, word.book, light, { studied: true });
-  if (light === 'yellow' && lesson.type === 'review') record.lastPassDay = dateKey();
+  if (correct && lesson.type === 'review') {
+    record.lastPassDay = day;
+    reviewed.add(term);
+    state.reviewed[day] = [...reviewed];
+  }
   if (!correct && !lesson.attempts[key]) {
     lesson.attempts[key] = 1;
     lesson.queue.push(word);
@@ -223,12 +230,48 @@ export function nextQuestion() {
   if (state.resume.answer) advance(state.resume, state.resume.answer.correct);
 }
 
-export function reviewView(words) {
+export function dailyReviewWords(words) {
+  const done = reviewedToday();
+  return words.filter(word => !done.has(familiarityKey(word)))
+    .slice(0, Math.max(0, state.settings.goal - done.size));
+}
+
+export async function reviewView(words, book) {
+  if (portraitMap.matches) {
+    const done = reviewedToday().size;
+    const resume = state.resume?.dailyReview ? state.resume : state.pausedReview;
+    const available = resume || dailyReviewWords(words).length > 0;
+    const phonetics = words.length && state.settings.phonetics !== false
+      ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+    return `<section class="review-paper">
+      <header class="check-in-header"><a href="#map" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>复习模式</h1></header>
+      <section class="station-paper-banner review-paper-banner">
+        ${art(words[0]?.art || `jacket-${book.id}`)}
+        <div><h2>今日重逢</h2><p>${words.length} 个待复习词</p></div>
+      </section>
+      <div class="review-paper-count">${button(`每天 ${state.settings.goal} 词`, 'review-goal', 'chevron-right', 'review-goal')}
+        <span>已复习 ${done} 词</span></div>
+      ${words.length ? `<div class="review-paper-words">${words.map(word => {
+        const id = `${word.book}/${enc(word.id)}`;
+        const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+        return `<article class="station-paper-word">
+          ${lightPicker(word, word.book, word.light, true)}
+          <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
+            <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
+            <span>${esc(word.meaning)}</span>
+          </button>
+          ${iconButton('收藏单词', `save/${id}`, 'bookmark', `aria-pressed="${Boolean(state.saved[wordKey(word.book, word.id)])}"`)}
+        </article>`;
+      }).join('')}</div>` : '<p class="review-paper-empty">今天的复习已收好</p>'}
+      <footer class="station-paper-dock"><button type="button" data-action="review-start" ${available ? '' : 'disabled'}>开始复习</button></footer>
+    </section>`;
+  }
+  const resume = state.resume?.dailyReview || state.pausedReview;
   const count = Math.min(state.settings.goal, words.length);
   return `${title('今日重逢', `${words.length} 个待复习词`)}
     <section class="station-banner">${art('guide-mail')}<div><span class="eyebrow">手帐复习</span>
     <h2>${count ? `${count} 词待复习` : '今天的复习已收好'}</h2>
-    <div class="actions">${count ? button('开始复习', 'review-start', 'play', 'btn primary')
+    <div class="actions">${count || resume ? button('开始复习', 'review-start', 'play', 'btn primary')
       : link('去学新词', 'map', 'arrow-right', 'btn primary')}
       ${link('学习日历', 'journal', 'calendar-days')}</div></div></section>`;
 }

@@ -2,7 +2,7 @@ import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, 
 import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
-import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
+import { dailyReviewWords, enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -32,6 +32,7 @@ const nav = [
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
   ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings']]
 ];
+const reviewGoals = [5, 10, 15, 25, 50];
 
 const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'guide')).split('/').map(value => {
   try { return decodeURIComponent(value); } catch { return value; }
@@ -51,6 +52,8 @@ async function render(keepScroll = false) {
       throw error;
     });
     await upgrade;
+    if (version !== renderVersion) return;
+    if (page === 'map' || page === 'station') pauseDailyReview();
     if (keepScroll !== true) window.scrollTo(0, 0);
     lookup = new Map();
     readings = [];
@@ -95,7 +98,8 @@ async function render(keepScroll = false) {
     } else if (page === 'study') {
       const lesson = state.resume;
       if (portraitMap.matches && lesson && !lesson.queue[lesson.position]) {
-        const checkIn = checkInView(checkInDay(lesson.finishedOn), true, lesson.returnTo ? 'words' : 'map');
+        const origin = lesson.dailyReview ? 'review' : lesson.returnTo ? 'words' : 'map';
+        const checkIn = checkInView(checkInDay(lesson.finishedOn), true, origin);
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
       } else markup = await lessonView();
@@ -103,7 +107,7 @@ async function render(keepScroll = false) {
       const checkIn = checkInView(checkInDay(arg), false, extra);
       markup = checkIn.markup;
       setup = () => setupCheckIn(checkIn);
-    } else if (page === 'review') markup = reviewView(due);
+    } else if (page === 'review') markup = await reviewView(due, active);
     else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
@@ -193,6 +197,29 @@ function renderLesson(autoplay = false) {
   const lesson = state.resume;
   const current = lesson?.queue[lesson.position];
   if (autoplay && current && lesson.phase === 'card' && state.settings.autoplay) speak(current, 'term', true);
+}
+
+function pauseDailyReview() {
+  if (!state.resume?.dailyReview) return;
+  state.pausedReview = state.resume;
+  state.resume = state.pausedStation;
+  state.pausedStation = null;
+  save();
+}
+
+function startDailyReview(words) {
+  if (!state.resume?.dailyReview) {
+    const pending = state.pausedReview;
+    if (!pending && !words.length) return toast('今天的复习已收好');
+    state.pausedStation = state.resume;
+    state.pausedReview = null;
+    if (pending) {
+      state.resume = pending;
+      save();
+    } else newLesson(state.book, null, words, 'review', undefined, true);
+  }
+  if (dialog.open) dialog.close();
+  go('study');
 }
 
 async function prepareOffline(book) {
@@ -385,9 +412,19 @@ async function act(element) {
   } else if (action === 'lesson-audio' && current) speak(current, id);
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {
+    if (portraitMap.matches || state.resume?.dailyReview || state.pausedReview) return startDailyReview(dailyReviewWords(dueWords()));
     const words = dueWords().slice(0, state.settings.goal);
     newLesson(state.book, null, words, 'review');
     go('study');
+  } else if (action === 'review-goal') {
+    showDialog('每日复习目标', `<div class="review-goal-options">${reviewGoals.map(goal =>
+      `<button type="button" data-action="review-set-goal/${goal}" aria-pressed="${goal === state.settings.goal}">
+        ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>`);
+  } else if (action === 'review-set-goal' && reviewGoals.includes(Number(id))) {
+    state.settings.goal = Number(id);
+    save();
+    dialog.close();
+    await render(true);
   } else if (action === 'shelf-tier' && wordShelf) {
     wordShelf.setTier(id);
     dialog.close();
@@ -399,8 +436,10 @@ async function act(element) {
     }
     go('study');
   } else if (action === 'finish') {
-    const page = state.resume.returnTo || (state.resume.station || portraitMap.matches ? 'map' : 'review');
-    state.resume = null;
+    const lesson = state.resume;
+    const page = lesson.dailyReview ? 'review' : lesson.returnTo || (lesson.station || portraitMap.matches ? 'map' : 'review');
+    state.resume = lesson.dailyReview ? state.pausedStation : null;
+    if (lesson.dailyReview) state.pausedStation = null;
     save();
     go(page);
   } else if (action === 'light') {
@@ -423,6 +462,7 @@ async function act(element) {
       if (restoreFocus) marker.focus();
     }
     if (updateStationProgress) await updateStationProgress();
+    if (route()[0] === 'review' && portraitMap.matches) await render(true);
   } else if (['word', 'speak', 'save', 'shelf-save', 'review-word', 'remove'].includes(action)) {
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
@@ -451,6 +491,10 @@ async function act(element) {
       if (dialog.open) await wordDetail(word, id);
       toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
+      if (route()[0] === 'review' && portraitMap.matches) {
+        const candidate = dueWords().find(entry => familiarityKey(entry) === familiarityKey(word));
+        return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
+      }
       newLesson(state.book, null, [{ ...word, book: id }], 'review');
       dialog.close();
       go('study');
@@ -640,7 +684,7 @@ dialog.addEventListener('close', () => {
   if (!dialog.open) restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
-portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'settings', 'words'].includes(route()[0])) render(); });
+portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'review', 'settings', 'words'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 startOffline();
