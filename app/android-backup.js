@@ -383,7 +383,8 @@ export async function decodeAndroidBackup(archive) {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
-      checkInPictures: library.checkInPictures, resume, pausedReview, pausedStation,
+      checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
+      resume, pausedReview, pausedStation,
       settings: preferences(library, payload.preferences, pictures)
     },
     notices

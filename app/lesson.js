@@ -289,6 +289,7 @@ export function grade(value, direct) {
 }
 
 function finishWord(lesson, word, correct) {
+  const firstResolved = !lesson.priorResolved && !Object.keys(lesson.results).length;
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
   const previous = familiarity(word);
@@ -302,6 +303,11 @@ function finishWord(lesson, word, correct) {
   const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
     : lesson.type === 'review' && needsReviewPass ? 'yellow' : 'blue';
   const record = mark(word, word.book, light, { studied: true });
+  if (!state.firstStudyWords[day]) {
+    const candidates = firstResolved ? lesson.queue : [word];
+    const picture = candidates.find(candidate => candidate.art && candidate.art !== 'jacket-custom');
+    if (picture) state.firstStudyWords[day] = picture.id;
+  }
   if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
     if (correct && (light === 'yellow' || lesson.wordCount == null)) record.lastPassDay = day;
     reviewed.add(term);
@@ -332,10 +338,17 @@ function advance(lesson, correct) {
   lesson.answer = null;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
-  if (lesson.position === lesson.queue.length) lesson.finishedOn = dateKey();
-  if (lesson.station && !lesson.legacyStation && lesson.position === lesson.queue.length) {
-    const key = stageKey(lesson.book, lesson.station);
-    state.stations[key] ||= Date.now();
+  if (lesson.position === lesson.queue.length) {
+    const day = dateKey();
+    lesson.finishedOn = day;
+    if (state.hasSettled && state.firstStudyWords[day] && !Object.hasOwn(state.checkInPictures, day)) {
+      state.checkInPictures[day] = state.firstStudyWords[day];
+    }
+    state.hasSettled = true;
+    if (lesson.station && !lesson.legacyStation) {
+      const key = stageKey(lesson.book, lesson.station);
+      state.stations[key] ||= Date.now();
+    }
   }
   save();
 }

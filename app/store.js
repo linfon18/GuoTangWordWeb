@@ -13,6 +13,8 @@ const defaults = () => ({
   bookChanges: {},
   pictures: {},
   checkInPictures: {},
+  firstStudyWords: {},
+  hasSettled: false,
   days: {},
   reviewed: {},
   tickets: {},
@@ -60,11 +62,14 @@ export function decodeBackup(text) {
   for (const [key, src] of Object.entries(value.pictures || {})) {
     if (/^drawing-[\w-]+$/.test(key) && isPicture(src)) result.pictures[key] = src;
   }
-  if (validObject(value.checkInPictures)) {
-    for (const [day, id] of Object.entries(value.checkInPictures)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof id === 'string') result.checkInPictures[day] = id;
+  for (const field of ['checkInPictures', 'firstStudyWords']) {
+    if (!validObject(value[field])) continue;
+    for (const [day, id] of Object.entries(value[field])) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof id === 'string') result[field][day] = id;
     }
   }
+  result.hasSettled = typeof value.hasSettled === 'boolean' ? value.hasSettled
+    : Object.values(result.days).some(ids => Array.isArray(ids) && ids.length > 0);
   if (validObject(value.lights)) result.lights = value.lights;
   else {
     for (const [key, record] of Object.entries(result.records)) {
