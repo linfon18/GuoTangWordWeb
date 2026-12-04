@@ -41,7 +41,7 @@ export function fileLegacyTicket(ticket) {
   state.tickets[prefix + index] = { ...ticket, date: new Date().toISOString() };
 }
 
-function featuredTickets(tickets) {
+export function featuredTickets(tickets = collectedTickets()) {
   const pinned = tickets.filter(([, ticket]) => ticket.pinned).sort(([, a], [, b]) => a.pinned - b.pinned);
   return [...pinned, ...tickets.filter(([, ticket]) => !ticket.pinned)].slice(0, 3);
 }

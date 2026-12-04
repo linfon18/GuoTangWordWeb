@@ -18,7 +18,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, fileLegacyTicket, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
+import { drawTicketMark, featuredTickets, fileLegacyTicket, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
   ticketListRoute, ticketPocket, ticketView } from './tickets.js';
 import { captureTicketScene, flyTickets, restorePocketScroll } from './ticket-flight.js';
 import { clearMilestone, showMilestone } from './milestone.js';
@@ -1100,26 +1100,26 @@ async function act(element) {
     const blob = await printTicket(detail, face);
     if (blob) download(`${detail.name.replace(/[<>:"/\\|?*]/g, '_')}.png`, blob);
   } else if (action === 'pin-ticket' && openTicket) {
-    const pinned = Object.entries(state.tickets).filter(([, ticket]) => ticket.pinned)
-      .sort(([, a], [, b]) => a.pinned - b.pinned);
-    if (!openTicket.ticket.pinned && pinned.length >= 3) {
-      showDialog('替换哪张首页票根？', `<div class="actions">${pinned.map(([key, ticket]) =>
-        button(ticket.name || ticket.title || '旅行票根', `replace-ticket-pin/${enc(key)}`, 'ticket')).join('')}</div>`);
+    if (!openTicket.ticket.pinned && Object.values(state.tickets).filter(ticket => ticket.pinned).length >= 3) {
+      showDialog('替换哪张首页票根？', `<div class="ticket-pin-options">${featuredTickets().map(([key, ticket]) =>
+        button(ticket.name || ticket.title || '旅行票根', `replace-ticket-pin/${enc(key)}`, '', 'btn')).join('')}</div>`);
+      playCue('choice-tap');
       return;
     }
     if (openTicket.ticket.pinned) {
       delete openTicket.ticket.pinned;
       playCue('bookmark-out');
     } else {
-      openTicket.ticket.pinned = Date.now();
+      openTicket.ticket.pinned = nextTicketPin();
       playCue('bookmark-in');
     }
     save();
     await render(true);
   } else if (action === 'replace-ticket-pin' && openTicket) {
-    if (!Object.hasOwn(state.tickets, id) || !state.tickets[id].pinned) return;
-    openTicket.ticket.pinned = state.tickets[id].pinned;
-    delete state.tickets[id].pinned;
+    if (openTicket.ticket.pinned || !featuredTickets().some(([key]) => key === id)) return;
+    const replaced = state.tickets[id];
+    openTicket.ticket.pinned = replaced.pinned || nextTicketPin();
+    if (replaced !== openTicket.ticket) delete replaced.pinned;
     playCue('bookmark-in');
     save();
     dialog.close();
@@ -1318,9 +1318,13 @@ document.addEventListener('visibilitychange', () => {
   backupNow(false).catch(() => {});
 });
 
+function nextTicketPin() {
+  return Math.max(0, ...Object.values(state.tickets).map(ticket => Number(ticket.pinned) || 0)) + 1;
+}
+
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
-  'save', 'shelf-save', 'voice-sample']);
+  'save', 'shelf-save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"]');

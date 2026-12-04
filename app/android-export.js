@@ -371,7 +371,7 @@ async function makeArchive(state, editions) {
       earlierCounts: state.earlierCounts,
       reviewed: state.reviewed, checkInPictures, firstStudyWords, hasSettled: state.hasSettled,
       souvenirLetters,
-      homeTicketIDs: pins.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([pin]) => pin),
+      homeTicketIDs: pins.sort((a, b) => a[1] - b[1]).map(([pin]) => pin),
       festivalRemainder: state.festivalRemainder, reviewLimit: settings.goal, playerName: settings.name,
       auditBlue: settings.auditBlue === true,
       avatar: mapPicture(settings.avatar) || 'portrait-G'

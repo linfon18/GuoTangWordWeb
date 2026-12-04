@@ -1797,6 +1797,11 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 46px; }
+.ticket-pin-options { display: grid; }
+.ticket-pin-options .btn {
+  justify-content: flex-start; min-height: 48px; background: transparent; color: var(--ink); text-align: start;
+}
+.ticket-pin-options .btn:hover { background: var(--sand); }
 .thanks-letter {
   padding: 20px; border: 1px dashed var(--seal-ink); border-radius: 15px;
   background: var(--panel); font-size: 17px;
