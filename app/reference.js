@@ -73,8 +73,8 @@ export async function setupReference(mode, book, showWords) {
 }
 
 export async function wordDetail(word, book) {
-  const phonetics = await json('data/widget-phonetics.json').catch(() => ({}));
-  const ipa = phonetics[word.term.toLowerCase()];
+  const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+  const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
   const id = `${book}/${enc(word.id)}`;
   showDialog('单词详情', `<div class="detail-card">
     ${word.art ? art(word.art, 'detail-art') : ''}

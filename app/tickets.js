@@ -15,7 +15,7 @@ export async function ticketView(key, books) {
   const station = ticket.destination || ticket.id;
   const [details, phonetics] = await Promise.all([
     book ? wordsAt(book.id, station).catch(() => null) : null,
-    json('data/widget-phonetics.json').catch(() => ({}))
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
   ]);
   const words = details?.words || [];
   const word = words.find(word => word.id === ticket.pictureWord) || words[0];

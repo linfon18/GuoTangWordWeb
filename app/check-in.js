@@ -85,7 +85,8 @@ export function setupCheckIn(data) {
   const select = main.querySelector('.check-in-art select');
   const controls = [...main.querySelectorAll('.check-in-share, .check-in-save')];
   const counter = loadArt('journal-counter');
-  const avatar = loadArt('portrait-G');
+  const chosenAvatar = /^portrait-[GPS]$/.test(state.settings.avatar) ? state.settings.avatar : 'portrait-G';
+  const avatar = loadArt(chosenAvatar);
   let version = 0;
   async function render() {
     const current = ++version;

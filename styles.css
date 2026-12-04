@@ -805,6 +805,82 @@ button.guide-lamp { margin-inline: 9px; }
 .ticket-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .ticket-picker button { min-width: 0; padding: 4px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--panel); }
 .ticket-picker img { width: 100%; aspect-ratio: 3 / 2; border-radius: 4px; }
+.settings-paper .check-in-header { margin-bottom: 15px; }
+.settings-passport {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 8px;
+  background: var(--blue); outline: 1px dashed var(--muted); outline-offset: -5px;
+}
+.settings-passport button {
+  flex: 0 0 60px; width: 60px; height: 60px; padding: 6px; border-radius: 50%;
+  background: var(--panel); border: 1px solid var(--stroke);
+}
+.settings-passport img, .settings-avatar-picker img { width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.settings-passport label { flex: 1; min-width: 0; }
+.settings-passport label span { display: block; font-size: 12px; font-weight: 700; }
+.settings-passport input {
+  width: 100%; border: 0; border-radius: 0; padding: 3px 0; background: transparent; color: var(--ink);
+  font-size: 22px; font-weight: 750;
+}
+.settings-sheet {
+  margin-top: 17px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--panel);
+}
+.settings-sheet section {
+  padding: 14px 15px 10px 28px;
+  background: linear-gradient(to right, transparent 17px, var(--stroke) 17px, var(--stroke) 18px, transparent 18px);
+}
+.settings-sheet section + section { border-top: 1px solid var(--stroke); }
+.settings-sheet h2 {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink);
+  padding: 4px 9px; margin-bottom: 8px; background: var(--blue); border-radius: 6px;
+}
+.settings-sheet h2 .icon { width: 15px; height: 15px; }
+.settings-harbor {
+  height: 150px; position: relative; overflow: hidden; background: var(--blue); border-radius: 8px;
+}
+.settings-harbor img:first-child { width: 100%; height: 100%; object-position: 50% 58%; }
+.settings-harbor[data-theme-choice="light"] img:first-child { filter: brightness(1.14) saturate(.85); }
+.settings-harbor[data-theme-choice="dark"] img:first-child { filter: brightness(.48) saturate(.72); }
+.settings-harbor img:last-child {
+  position: absolute; bottom: 0; left: 50%; width: 135px; height: 135px; object-fit: contain;
+  transform: translateX(-50%);
+}
+.settings-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 5px; }
+.settings-modes button {
+  border: 0; background: transparent; color: var(--muted); border-radius: 24px;
+  min-height: 46px; padding: 3px 1px; font-size: 13px;
+}
+.settings-modes button[aria-pressed=true] { background: var(--ink); color: var(--panel); }
+.settings-modes .icon { width: 14px; height: 14px; }
+.settings-row {
+  display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: space-between;
+  gap: 8px; text-align: left; padding: 5px 0; border: 0; border-bottom: 1px solid var(--stroke);
+  background: transparent; font-size: 17px; color: var(--ink);
+}
+.settings-row > * { min-width: 0; overflow-wrap: anywhere; }
+.settings-row > span:nth-child(2) { text-align: right; color: var(--muted); font-size: 15px; }
+.settings-row .icon { width: 15px; height: 15px; }
+.settings-row select { max-width: 50%; }
+.settings-row input[type=number] { width: 74px; text-align: right; }
+.settings-row [role=switch] {
+  appearance: none; flex: 0 0 39px; width: 39px; height: 23px; margin: 0;
+  border: 0; border-radius: 14px; background: #8d969e; position: relative; cursor: pointer;
+}
+.settings-row [role=switch]:checked { background: #195da0; }
+.settings-row [role=switch]::after {
+  content: ""; position: absolute; left: 2px; top: 2px; width: 19px; height: 19px;
+  background: #fff; border-radius: 50%;
+}
+.settings-row [role=switch]:checked::after { left: 18px; }
+.settings-book-picker { display: grid; gap: 2px; }
+.settings-book-picker button {
+  display: flex; align-items: center; gap: 14px; text-align: left; min-height: 62px;
+  padding: 8px 12px; border: 0; border-radius: 8px; background: transparent;
+}
+.settings-book-picker button[aria-pressed=true] { background: var(--blue); }
+.settings-book-picker img { width: 33px; height: 46px; border-radius: 5px; }
+.settings-book-picker strong { flex: 1; }
+.settings-avatar-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.settings-avatar-picker button { min-width: 0; border: 0; border-radius: 50%; padding: 4px; background: var(--blue); }
 @media (orientation: portrait) {
   body:has(.check-in-view) { background: var(--panel); }
   .check-in-view .station-paper-dock { background: var(--panel); }

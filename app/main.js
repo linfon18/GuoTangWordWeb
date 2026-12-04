@@ -75,7 +75,7 @@ async function render(keepScroll = false) {
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
       const [data, terms, phonetics] = await Promise.all([stationLookup(selected, extra),
-        stationTerms(selected.id), portraitMap.matches ? json('data/widget-phonetics.json').catch(() => ({})) : {}]);
+        stationTerms(selected.id), portraitMap.matches && state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}]);
       markup = stationView(selected, data, terms, phonetics);
       setup = () => {
         rememberWords(data.byId, selected.id);
@@ -115,7 +115,7 @@ async function render(keepScroll = false) {
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
-    else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []));
+    else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []), active);
     else if (page === 'widgets') {
       const widget = await widgetsView(arg, extra);
       markup = widget.markup;
@@ -259,6 +259,33 @@ async function act(element) {
     state.book = id;
     save();
     go('map');
+  } else if (action === 'settings-theme' && ['system', 'light', 'dark'].includes(id)) {
+    state.settings.theme = id;
+    save();
+    await render(true);
+    main.querySelector(`[data-action="settings-theme/${id}"]`)?.focus({ preventScroll: true });
+  } else if (action === 'settings-books') {
+    const catalog = await books();
+    showDialog('当前词书', `<div class="settings-book-picker">${catalog.map(book =>
+      `<button type="button" data-action="settings-book/${book.id}" aria-pressed="${book.id === state.book}">
+        ${art(`jacket-${book.id}`)}<strong>${esc(book.label)}</strong>${book.id === state.book ? icon('check') : ''}</button>`).join('')}</div>`);
+  } else if (action === 'settings-book') {
+    if (!(await books()).some(book => book.id === id)) return;
+    state.book = id;
+    save();
+    dialog.close();
+    await render(true);
+  } else if (action === 'settings-avatars') {
+    showDialog('更换头像', `<div class="settings-avatar-picker">${['G', 'P', 'S'].map((actor, index) =>
+      `<button type="button" data-action="settings-avatar/${actor}" aria-label="${['果糖', '旅伴 P', '旅伴 S'][index]}">${art(`portrait-${actor}`)}</button>`).join('')}</div>`);
+  } else if (action === 'settings-avatar' && /^[GPS]$/.test(id)) {
+    state.settings.avatar = `portrait-${id}`;
+    save();
+    dialog.close();
+    await render(true);
+  } else if (action === 'settings-transfer') {
+    showDialog('存档备份与转移', `<div class="actions">${button('导出旅行存档', 'backup', 'download')}
+      ${button('从文件恢复', 'restore', 'upload')}</div>`);
   } else if (action === 'start' || action === 'quiz') {
     const { group, words } = await stationLookup({ id }, sub);
     if (state.resume?.book === id && String(state.resume.station) === sub && state.resume.queue[state.resume.position]) {
@@ -437,7 +464,10 @@ async function act(element) {
     } else download(file.name, file);
   } else if (action === 'backup') {
     download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
-  } else if (action === 'restore') document.querySelector('#restore-file')?.click();
+  } else if (action === 'restore') {
+    if (dialog.open) dialog.close();
+    document.querySelector('#restore-file')?.click();
+  }
   else if (action === 'confirm-restore' && restorePending) {
     const fromGuide = route()[0] === 'guide';
     if (fromGuide) restorePending.guideComplete = true;
@@ -448,7 +478,7 @@ async function act(element) {
     else render(true);
     toast('已恢复旅行存档');
   } else if (action === 'preview-voice') {
-    const voice = document.querySelector('#settings [name="voice"]').value;
+    const voice = main.querySelector('[name="voice"]').value;
     voiceSample({ us: 'A-Heart', male: 'B-Michael', uk: 'C-Emma' }[voice]);
   } else if (action === 'offline') await prepareOffline(id);
   else if (action === 'confirm-offline') await runOffline(id);
@@ -461,6 +491,26 @@ async function act(element) {
 
 let restorePending;
 document.addEventListener('change', async event => {
+  const control = event.target;
+  if (control.closest('.settings-paper')) {
+    if (control.dataset.setting === 'name') {
+      state.settings.name = control.value.trim() || '小旅人';
+      control.value = state.settings.name;
+    } else if (['phonetics', 'autoplay', 'reduceMotion'].includes(control.name)) {
+      state.settings[control.name] = control.checked;
+      setTheme();
+    } else if (control.name === 'goal') {
+      if (!control.validity.valid) {
+        control.value = state.settings.goal;
+        return;
+      }
+      state.settings.goal = control.valueAsNumber;
+    } else if (control.name === 'rate' && Number.isFinite(Number(control.value))) state.settings.rate = Number(control.value);
+    else if (control.name === 'voice' && ['us', 'male', 'uk'].includes(control.value)) state.settings.voice = control.value;
+    else return;
+    save();
+    return;
+  }
   if (event.target.id !== 'restore-file') return;
   const [file] = event.target.files;
   event.target.value = '';
@@ -490,7 +540,7 @@ document.addEventListener('submit', event => {
   try {
     if (form.id === 'settings') {
       const { name, theme, rate, autoplay, reduceMotion, goal, voice } = form.elements;
-      state.settings = { name: name.value.trim() || '小旅人', theme: theme.value,
+      state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
         rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
         goal: Number(goal.value), voice: voice.value };
       save();
@@ -522,7 +572,7 @@ dialog.addEventListener('close', () => {
   restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
-portraitMap.addEventListener('change', () => { if (['map', 'station', 'study'].includes(route()[0])) render(); });
+portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'settings'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 startOffline();

@@ -68,8 +68,8 @@ export async function lessonView() {
   let dock = '';
   let content;
   if (!quiz) {
-    const phonetics = portrait ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
-    const ipa = phonetics[word.term.toLowerCase()];
+    const phonetics = portrait && state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+    const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
     const controls = `<div class="actions">${button('记好了', 'card-next', 'arrow-right', 'btn primary')}
       ${button(portrait ? '这些词我熟悉，直接测' : '试着答题', 'card-quiz', 'zap')}</div>`;
     if (portrait) dock = controls;

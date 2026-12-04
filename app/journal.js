@@ -1,6 +1,6 @@
 import { dateKey, state, streak } from './store.js';
-import { art, button, empty, enc, esc, icon, link, title } from './ui.js';
-import { stageKey, wordRows } from './travel.js';
+import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
+import { portraitMap, stageKey, wordRows } from './travel.js';
 import { pocketTickets } from './tickets.js';
 
 export function journalHome(catalog, atlas) {
@@ -97,7 +97,8 @@ export function journalView(tab, month, records) {
     ${title(tab === 'tickets' ? '票根收藏' : tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
-export function settingsView(offline) {
+export function settingsView(offline, book) {
+  if (portraitMap.matches) return portraitSettings(offline, book);
   const { name, theme, rate, autoplay, reduceMotion, goal, voice } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
@@ -124,4 +125,51 @@ export function settingsView(offline) {
       ${offline.includes('all') ? '' : button('下载完整词库', 'offline/all', 'download')}
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
     <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
+}
+
+function portraitSettings(offline, book) {
+  const { name, theme, rate, autoplay, reduceMotion, goal, voice, phonetics, avatar } = state.settings;
+  const options = (items, current) => items.map(([value, label]) =>
+    `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
+    <span>${label}</span><span>${esc(value)} ${icon('chevron-right')}</span></button>`;
+  const toggle = (label, name, checked) => `<label class="settings-row">
+    <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
+  const section = (label, glyph, markup) =>
+    `<section><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
+  const mode = { system: 'S', light: 'G', dark: 'P' }[theme] || 'S';
+  const speed = [[.85, '0.85×'], [1, '1.0×'], [1.15, '1.15×']];
+  if (!speed.some(([value]) => value === rate)) speed.push([rate, `${rate}×`]);
+  return `<div class="settings-paper">
+    <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
+    <div class="settings-passport">
+      <button type="button" data-action="settings-avatars" title="更换头像" aria-label="更换头像">${art(avatar || 'portrait-G')}</button>
+      <label><span>旅人证</span><input maxlength="24" data-setting="name" value="${esc(name)}" aria-label="旅人名称"></label>
+    </div>
+    <div class="settings-sheet">
+      ${section('外观', 'sun', `<div class="settings-harbor" data-theme-choice="${esc(theme)}">${art('route-primary')}${art(`puppet-${mode}`)}</div>
+      <div class="settings-modes" role="group" aria-label="外观">
+        ${[['system', '跟随系统', ''], ['light', '浅色', 'sun'], ['dark', '深色', 'moon']].map(([key, label, glyph]) =>
+          `<button type="button" data-action="settings-theme/${key}" aria-pressed="${theme === key}">${glyph ? icon(glyph) : '<span aria-hidden="true">◐</span>'} ${label}</button>`).join('')}</div>`)}
+      ${section('学习', 'book-open', `
+        <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
+        ${action('当前词书', 'settings-books', book.label)}
+        <label class="settings-row"><span>每日复习目标</span><input name="goal" type="number" min="1" max="100" value="${esc(goal)}" required></label>
+        ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
+      ${section('声音与动效', 'volume-2', `
+        ${toggle('认词时自动朗读', 'autoplay', autoplay)}
+        <label class="settings-row"><span>朗读速度</span><select name="rate">${options(speed, rate)}</select></label>
+        <label class="settings-row"><span>单词发音</span><select name="voice">${options([['us', '美音女声'], ['male', '美音男声'], ['uk', '英音']], voice || 'us')}</select></label>
+        ${action('声线试听', 'preview-voice')}
+        ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
+      ${section('旅行手册', 'compass', `
+        ${action('使用帮助', 'guide-open')}
+        ${action('存档备份与转移', 'settings-transfer')}`)}
+      ${section('离线词书', 'download', `
+        <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
+        ${offline.includes('all') ? '<p>完整词库已下载</p>' : action('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
+        ${offline.length ? action('清除下载', 'clear-offline') : ''}`)}
+      ${section('问题反馈', 'circle-help', `<a class="settings-row" href="mailto:fructose@shouzhixing.cn"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
+    </div>
+  </div><input type="file" id="restore-file" accept=".json,application/json" hidden>`;
 }
