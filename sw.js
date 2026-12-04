@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v5';
+const shell = 'fructose-shell-v6';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -27,7 +27,7 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const { request } = event;
   const path = new URL(request.url);
-  if (request.method !== 'GET' || !request.url.startsWith(scope) || request.headers.has('range')) return;
+  if (request.method !== 'GET' || !request.url.startsWith(scope) || request.headers.has('range') || request.cache === 'no-store') return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.open(shell).then(cache => cache.match(new URL('index.html', scope)))));
     return;

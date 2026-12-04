@@ -63,6 +63,26 @@ export async function completeLibrary() {
   return { files: files.map(file => file.name), bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
 }
 
+async function cacheForOffline(cache, address, path, signal) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let response;
+    try {
+      response = await fetch(address, { signal, cache: 'no-store' });
+      if (response.ok) {
+        await cache.put(address, response);
+        return;
+      }
+    } catch (error) {
+      if (signal.aborted || !(error instanceof TypeError)) throw error;
+    }
+    if (response && !response.ok && response.status < 500 && response.status !== 429) {
+      throw new Error(`下载失败（${response.status}）：${path}`);
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+  }
+  throw new Error(`多次下载失败：${path}`);
+}
+
 export async function downloadBook(book, onProgress, signal, files = null) {
   if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('此地址不支持离线下载，请使用 HTTPS');
   if (!(await navigator.serviceWorker.getRegistration(url('./')))?.active) throw new Error('离线服务正在启动，请重试');
@@ -77,9 +97,7 @@ export async function downloadBook(book, onProgress, signal, files = null) {
       try {
         const file = url(path);
         if (!await cache.match(file)) {
-          const response = await fetch(file, { signal });
-          if (!response.ok) throw new Error(`下载失败：${path}`);
-          await cache.put(file, response);
+          await cacheForOffline(cache, file, path, signal);
         }
         onProgress(++completed, paths.length);
       } catch (error) {
@@ -87,7 +105,7 @@ export async function downloadBook(book, onProgress, signal, files = null) {
       }
     }
   };
-  await Promise.all(Array.from({ length: 4 }, run));
+  await Promise.all(Array.from({ length: 2 }, run));
   if (failure || signal.aborted) throw failure || new Error('下载已取消');
   const books = book === 'all' ? ['all'] : [...new Set([...(await offlineBooks()), book])];
   await cache.put(url('data/offline-books'), new Response(JSON.stringify(books),
