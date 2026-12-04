@@ -166,7 +166,7 @@ async function makeArchive(state, editions) {
   for (const [term, key] of Object.entries(state.lights)) {
     const word = state.records[key];
     if (!ok(word?.book) || !['red', 'yellow', 'blue'].includes(word.light)) continue;
-    const level = { red: 0, yellow: 1, blue: 2 }[word.light];
+    const level = word.light === 'blue' ? 2 : word.light === 'yellow' && word.lastPassDay ? 1 : 0;
     const due = timestamp(word.due);
     const id = idFor(word.book, word.id);
     progress[term] = { origin: word.book, light: word.light, level, due: due || null,

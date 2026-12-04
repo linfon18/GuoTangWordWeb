@@ -220,14 +220,16 @@ export function familiarity(word) {
   return familiarityForKey(familiarityKey(word));
 }
 
-export function mark(word, book, light, { studied = false, preview = false } = {}) {
+export function mark(word, book, light, { studied = false, preview = false, reviewPass = false } = {}) {
   const key = wordKey(book, word.id);
   const term = familiarityKey(word);
   const previous = familiarityForKey(term);
   const next = new Date();
-  next.setDate(next.getDate() + (light === 'yellow' ? 3 : 1));
+  next.setDate(next.getDate() + (light === 'blue' && studied ? 30 : reviewPass ? 3 : 1));
   const previewOnly = preview && (!previous || previous.previewOnly);
-  state.records[key] = { ...wordSnapshot(word, book), light, previewOnly, due: light === 'blue' ? null : dateKey(next), updated: Date.now() };
+  const due = light === 'blue' && !studied ? null : dateKey(next);
+  state.records[key] = { ...wordSnapshot(word, book), light, previewOnly, due, updated: Date.now() };
+  if (reviewPass) state.records[key].lastPassDay = dateKey();
   Object.defineProperty(state.lights, term, { value: key, enumerable: true, writable: true, configurable: true });
   if (studied) {
     const today = dateKey();
@@ -239,10 +241,15 @@ export function mark(word, book, light, { studied = false, preview = false } = {
 
 export function dueWords() {
   const excluded = new Map(Object.entries(state.bookChanges).map(([book, edit]) => [book, new Set(edit.removed)]));
-  return Object.values(state.lights).map(key => state.records[key])
-    .filter(record => record && !record.previewOnly && record.light !== 'blue' &&
-      !excluded.get(record.book)?.has(record.id))
-    .sort((a, b) => Number(a.light === 'yellow') - Number(b.light === 'yellow') || a.term.localeCompare(b.term));
+  return Object.entries(state.lights)
+    .filter(([, key]) => {
+      const record = state.records[key];
+      return record && !record.previewOnly && record.light !== 'blue' && !excluded.get(record.book)?.has(record.id);
+    })
+    .sort(([a, aKey], [b, bKey]) =>
+      Number(state.records[aKey].light === 'yellow') - Number(state.records[bKey].light === 'yellow') ||
+      (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, key]) => state.records[key]);
 }
 
 export function reviewedToday() {

@@ -307,12 +307,10 @@ export async function decodeAndroidBackup(archive) {
     records[key] ||= wordSnapshot(word, word.book);
     return key;
   };
-  const latestReview = new Map();
   const reviewed = Object.create(null);
-  for (const [date, terms] of entries(library.reviewed).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [date, terms] of entries(library.reviewed)) {
     if (!day(date)) continue;
     reviewed[date] = [...new Set(list(terms).filter(term => typeof term === 'string' && term))];
-    for (const term of reviewed[date]) latestReview.set(term, date);
   }
   for (const [term, record] of progress) {
     const word = findTerm(term, record.origin) || { book: record.origin, id: `imported-${term}`, term };
@@ -323,7 +321,7 @@ export async function decodeAndroidBackup(archive) {
       due: day(record.due) || null,
       updated: timestamp(record.updatedAt),
       previewOnly: record.previewOnly === true,
-      lastPassDay: day(record.lastPassDay) || latestReview.get(term)
+      lastPassDay: day(record.lastPassDay) || undefined
     });
     shared[term] = key;
   }

@@ -319,14 +319,15 @@ function finishWord(lesson, word, correct) {
     : previous?.light === 'red' || passedToday;
   const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
     : lesson.type === 'review' && needsReviewPass ? 'yellow' : 'blue';
-  const record = mark(word, word.book, light, { studied: true });
+  const reviewPass = lesson.type === 'review' && correct && light === 'yellow';
+  const record = mark(word, word.book, light, { studied: true, reviewPass });
   if (!state.firstStudyWords[day]) {
     const candidates = firstResolved ? lesson.queue : [word];
     const picture = candidates.find(candidate => candidate.art && candidate.art !== 'jacket-custom');
     if (picture) state.firstStudyWords[day] = picture.id;
   }
   if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
-    if (correct && (light === 'yellow' || lesson.wordCount == null)) record.lastPassDay = day;
+    if (correct && light === 'blue' && lesson.wordCount == null) record.lastPassDay = day;
     reviewed.add(term);
     state.reviewed[day] = [...reviewed];
   }
