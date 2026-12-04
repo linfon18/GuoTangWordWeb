@@ -165,7 +165,10 @@ export async function prepareLessonOptions(lesson, {
     if (!entry || queue[entry.index] !== entry.word) continue;
     const { index, word, updated } = entry;
     queue[index] = updated;
-    if (index === position && word.questionOptions !== updated.questionOptions) delete lesson.selection;
+    if (index === position && word.questionOptions !== updated.questionOptions) {
+      delete lesson.selection;
+      delete lesson.selectionID;
+    }
     changed = true;
   }
   return changed;
@@ -238,11 +241,14 @@ export async function lessonView(lesson, sentence) {
     const listening = mode === 'listen' || mode === 'dictation';
     const flip = mode === 'flip' || (mode === 'context' && !context);
     const options = !spelling && !flip ? word.questionOptions || await lessonOptions(lesson, word, mode) : [];
+    const selection = chosen || lesson;
     const selectedOption = answered ? answerSelection(chosen) : lesson.selection;
     const optionsView = options.map((option, i) => {
-      const answer = mode === 'context' ? word.term : word.meaning;
-      const selected = selectedOption === option;
-      const style = !answered ? '' : option === answer.trim() ? 'right' : selected ? 'wrong' : '';
+      const optionID = word.questionOptionRefs?.[i]?.id;
+      const answer = (mode === 'context' ? word.term : word.meaning)?.trim();
+      const selected = selection.selectionID != null ? selection.selectionID === optionID : selectedOption === option;
+      const correct = optionID != null ? optionID === word.id : option === answer;
+      const style = !answered ? '' : correct ? 'right' : selected ? 'wrong' : '';
       const letter = String.fromCharCode(65 + i);
       return `<button type="button" data-action="answer/${i}" data-value="${esc(option)}" class="option ${style}"
         aria-pressed="${selected}" ${answered ? 'disabled' : ''}>
@@ -346,10 +352,16 @@ export function grade(value, direct) {
   if (lesson.answer || !word) return;
   const mode = answerMode(lesson, word);
   const written = mode === 'spell' || mode === 'dictation';
+  const selectedID = lesson.selectionID;
+  const correctChoice = selectedID != null ? selectedID === word.id
+    : value === (mode === 'context' ? word.term : word.meaning ?? '').trim();
   const correct = direct ?? (written ? acceptsSpelling(value, word)
-    : value === (mode === 'context' ? word.term : word.meaning ?? '').trim());
+    : correctChoice);
   lesson.answer = { value, correct };
-  if (!written) lesson.answer.selection = direct == null ? lesson.selection ?? null : null;
+  if (!written) {
+    lesson.answer.selection = direct == null ? lesson.selection ?? null : null;
+    if (direct == null && selectedID != null) lesson.answer.selectionID = selectedID;
+  }
   if (!lesson.answer.correct && lesson.wordCount != null) {
     const key = wordKey(word.book, word.id);
     lesson.attempts[key] = 1;
@@ -358,6 +370,7 @@ export function grade(value, direct) {
   lesson.streakBeforeAnswer = lesson.streak || 0;
   lesson.streak = lesson.answer.correct ? (lesson.streak || 0) + 1 : 0;
   delete lesson.selection;
+  delete lesson.selectionID;
   delete lesson.spelling;
   save();
   return lesson.answer;
@@ -440,7 +453,7 @@ export function reconcileLesson(lesson) {
   updated.attempts = Object.fromEntries(Object.entries(lesson.attempts).filter(([key]) => !dropped.has(key)));
   if (current && !keep(current)) {
     if (lesson.streakBeforeAnswer != null) updated.streak = lesson.streakBeforeAnswer;
-    for (const field of ['answer', 'selection', 'spelling', 'revealed', 'streakBeforeAnswer']) delete updated[field];
+    for (const field of ['answer', 'selection', 'selectionID', 'spelling', 'revealed', 'streakBeforeAnswer']) delete updated[field];
   }
   if (lesson.phase === 'card') {
     const cards = lesson.recognized ?? lesson.queue.length;

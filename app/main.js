@@ -885,6 +885,9 @@ async function act(element) {
     if (!current || state.resume.answer) return;
     playCue('choice-tap');
     state.resume.selection = element.dataset.value;
+    const optionID = current.questionOptionRefs?.[Number(id)]?.id;
+    if (optionID != null) state.resume.selectionID = optionID;
+    else delete state.resume.selectionID;
     for (const option of main.querySelectorAll('.option')) option.setAttribute('aria-pressed', String(option === element));
     const reply = main.querySelector('.quiz-reply');
     if (reply) {

@@ -135,6 +135,7 @@ function importRound(round, book, byBook, byStation, historic) {
   const attempts = {};
   let recognized = 0;
   let selection;
+  let selectionID;
   for (const step of steps) {
     if (!questionKinds.has(step?.kind)) return null;
     const ids = byBook.get(wordBook(step.id))?.ids;
@@ -156,6 +157,7 @@ function importRound(round, book, byBook, byStation, historic) {
         const selected = ids.get(round.selectedID ?? round.selected);
         const option = selected && choices.find(option => option.id === displayWord(selected).id);
         selection = option?.[field].trim();
+        selectionID = option?.id;
       }
     }
     queue.push(question);
@@ -167,7 +169,10 @@ function importRound(round, book, byBook, byStation, historic) {
   const correct = round.answer?.correct ?? round.correct;
   const value = round.answer?.typed ?? round.given;
   const answer = !recognized && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
-  if (answer && !['spell', 'dictation'].includes(queue[0].questionKind)) answer.selection = selection ?? null;
+  if (answer && !['spell', 'dictation'].includes(queue[0].questionKind)) {
+    answer.selection = selection ?? null;
+    if (selectionID != null) answer.selectionID = selectionID;
+  }
   const consecutive = Number.isSafeInteger(round.consecutive) && round.consecutive > 0 ? round.consecutive : 0;
   if (answer && !answer.correct) attempts[wordKey(queue[0].book, queue[0].id)] = 1;
   const original = draftWords(round, book, byBook, missed);
@@ -181,7 +186,7 @@ function importRound(round, book, byBook, byStation, historic) {
     priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
     auditKeys: auditKeys.size ? [...auditKeys] : undefined,
     recognized: recognized || undefined, cardOffset: recognized ? total - recognized : undefined,
-    answer, selection: answer ? undefined : selection,
+    answer, selection: answer ? undefined : selection, selectionID: answer ? undefined : selectionID,
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,
     festivalPending: round.earnedFestival === true && !round.festivalPlayed,

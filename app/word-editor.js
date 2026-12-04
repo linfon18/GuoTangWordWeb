@@ -191,7 +191,7 @@ export function editorRemove(book, word) {
     if (!queue[position]) return null;
     const updated = { ...draft, queue, position, attempts: { ...draft.attempts }, results: { ...draft.results } };
     if (matches(draft.queue[draft.position])) {
-      for (const field of ['answer', 'selection', 'spelling']) delete updated[field];
+      for (const field of ['answer', 'selection', 'selectionID', 'spelling']) delete updated[field];
     }
     delete updated.attempts[key];
     delete updated.results[key];

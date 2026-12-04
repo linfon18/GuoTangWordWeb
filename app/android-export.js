@@ -101,6 +101,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
   const queue = [];
   let selectedID;
   const selection = exportDraft.answer ? answerSelection(exportDraft.answer) : exportDraft.selection;
+  const selectionID = (exportDraft.answer || exportDraft).selectionID;
   for (const word of steps) {
     const id = idFor(word.book, word.id);
     const kind = word.questionKind;
@@ -112,10 +113,16 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
       queue.push({ id, kind });
       continue;
     }
-    if (word.questionOptions?.length === 4 && word.questionOptionRefs?.length === 4) {
+    const count = word.questionOptions?.length;
+    const answered = queue.length === 0 && exportDraft.answer;
+    if (count > 0 && count <= 4 && (count === 4 || answered) && word.questionOptionRefs?.length === count) {
       const options = word.questionOptionRefs.map(ref => ref?.id && idFor(word.book, ref.id));
-      if (options.every(Boolean) && options.includes(id) && new Set(options).size === 4) {
-        if (!queue.length && selection != null) selectedID = options[word.questionOptions.indexOf(selection)];
+      if (options.every(Boolean) && options.includes(id) && new Set(options).size === count) {
+        if (!queue.length) {
+          const index = selectionID != null ? word.questionOptionRefs.findIndex(ref => ref.id === selectionID)
+            : word.questionOptions.indexOf(selection);
+          selectedID = options[index];
+        }
         queue.push({ id, kind, options });
         continue;
       }
@@ -133,7 +140,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
     const labels = word.questionOptions || [];
     const options = labels.map(label => byLabel.get(label));
     if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) return null;
-    if (!queue.length && selection != null) selectedID = byLabel.get(selection);
+    if (!queue.length && selection != null) selectedID = options[labels.indexOf(selection)];
     queue.push({ id, kind, options });
   }
   const chapter = reviewing ? reviewStation(ownerRows, draft).id : station;
