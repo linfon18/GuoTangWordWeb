@@ -447,6 +447,25 @@ function submitLesson(value, direct) {
   render(true);
 }
 
+let spellingSegmenter;
+
+function editSpelling(field, insert) {
+  const { value } = field;
+  let start = field.selectionStart ?? value.length;
+  let end = field.selectionEnd ?? start;
+  if (!insert && start === end && start > 0) start--;
+  if (/[^\x00-\x7f]/.test(value) && typeof Intl.Segmenter === 'function') {
+    spellingSegmenter ||= new Intl.Segmenter('en', { granularity: 'grapheme' });
+    const segments = spellingSegmenter.segment(value);
+    const first = segments.containing(start);
+    const last = segments.containing(end);
+    if (first && start > first.index) start = first.index;
+    if (last && end > last.index) end = last.index + last.segment.length;
+  }
+  field.setRangeText(insert, start, end, 'end');
+  if (field.value !== value) field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 function closeWordCard() {
   if (closingWordCard) return closingWordCard;
   if (!dialog.open || dialog.dataset.view !== 'word-card') return;
@@ -722,15 +741,7 @@ async function act(element) {
   } else if (action === 'letter' || action === 'letter-delete') {
     const field = main.querySelector('#spell-form input');
     if (!field || !current) return;
-    const start = field.selectionStart ?? field.value.length;
-    const end = field.selectionEnd ?? start;
-    const previous = field.value;
-    if (action === 'letter-delete') {
-      field.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
-    } else {
-      field.setRangeText(id, start, end, 'end');
-    }
-    if (field.value !== previous) field.dispatchEvent(new Event('input', { bubbles: true }));
+    editSpelling(field, action === 'letter-delete' ? '' : id);
   } else if (action === 'letter-keyboard') {
     const field = main.querySelector('#spell-form input');
     if (field) {

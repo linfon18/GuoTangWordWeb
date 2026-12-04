@@ -271,18 +271,24 @@ function letterTiles(term, spelling) {
       `<button type="button" data-action="letter/${enc(letter)}" ${letter === ' ' ? 'aria-label="空格"' : ''}>${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
 }
 
+function acceptsSpelling(value, word) {
+  const input = String(value ?? '').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '')
+    .replace(/\u2019/g, "'").replace(/[ \t\n\v\f\r]+/g, ' ');
+  if (word.caseSensitiveSpelling) return input === word.term;
+  const spellings = Array.isArray(word.spellings) ? word.spellings : [];
+  return [word.term.replace(/\u2019/g, "'"), ...spellings]
+    .some(answer => input.toLowerCase() === answer.toLowerCase());
+}
+
 export function grade(value, direct) {
   const lesson = state.resume;
   const word = lesson.queue[lesson.position];
   if (lesson.answer || !word) return;
   const mode = answerMode(lesson, word);
   const written = mode === 'spell' || mode === 'dictation';
-  const normalize = input => {
-    const clean = String(input || '').normalize('NFC').trim().replace(/\s+/g, ' ').replace(/\u2019/g, "'");
-    return written && word.caseSensitiveSpelling ? clean : clean.toLowerCase();
-  };
-  const answers = mode === 'context' || written ? [word.term, ...(word.caseSensitiveSpelling ? [] : word.spellings || word.aliases || [])] : [word.meaning];
-  lesson.answer = { value, correct: direct ?? answers.some(answer => normalize(answer) === normalize(value)) };
+  const correct = direct ?? (written ? acceptsSpelling(value, word)
+    : value === (mode === 'context' ? word.term : word.meaning ?? '').trim());
+  lesson.answer = { value, correct };
   if (!lesson.answer.correct && lesson.wordCount != null) {
     lesson.attempts[wordKey(word.book, word.id)] = 1;
     mark(word, word.book, 'red');
