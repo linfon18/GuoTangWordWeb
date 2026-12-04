@@ -10,7 +10,7 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
     return first < second ? -1 : first > second ? 1 : 0;
   });
   const finishLabel = { words: '返回随身词册', review: '返回复习模式' }[origin] || '返回地图';
-  const returnRoute = { map: 'map', journal: 'journal' }[origin] || `journal/days/${day.slice(0, 7)}`;
+  const returnRoute = { map: 'map', journal: 'journal' }[origin] || `journal/days/${day}`;
   const back = settlement
     ? `<button class="icon-btn" type="button" data-action="finish" title="${finishLabel}" aria-label="${finishLabel}">${icon('arrow-left')}</button>`
     : `<a class="icon-btn" href="#${esc(returnRoute)}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;

@@ -4,7 +4,7 @@ import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, map
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
-  stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
+  stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawJournalCovers, journalHome, journalView, settingsView } from './journal.js';
@@ -131,7 +131,6 @@ async function render(keepScroll = false, previousWord = null) {
     const catalog = await books();
     const active = catalog.find(book => book.id === state.book) || catalog[1];
     const selected = catalog.find(book => book.id === arg) || active;
-    const saved = state.days[dateKey()] || [];
     let markup;
     let setup;
     if (page === 'guide') {
@@ -255,7 +254,7 @@ async function render(keepScroll = false, previousWord = null) {
         drawTicketMark(main, detail.glyph);
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
-    } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
+    } else if (page === 'journal') markup = journalView(arg, extra);
     else if (page === 'settings') {
       const savedBooks = await offlineBooks().catch(() => []);
       const needsVoice = savedBooks.length > 0 && (await missingOfflineVoice().catch(() => [])).length > 0;
@@ -294,7 +293,8 @@ async function render(keepScroll = false, previousWord = null) {
     refreshWordEditor = null;
     setTheme();
     document.body.dataset.page = page;
-    document.body.dataset.view = page === 'journal' ? ({ ticket: 'ticket-detail', tickets: 'ticket-cabinet', album: 'album' })[arg] || '' : '';
+    document.body.dataset.view = page === 'journal'
+      ? ({ ticket: 'ticket-detail', tickets: 'ticket-cabinet', album: 'album', days: 'calendar' })[arg] || '' : '';
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
     sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
@@ -1103,12 +1103,13 @@ async function act(element) {
     save();
     dialog.close();
     await render(true);
-  } else if (action === 'day') {
-    const words = (state.days[id] || []).map(key => state.records[key]).filter(Boolean);
-    showDialog(id, words.length ? `${wordRows(words)}${button('查看签到卡', `check-in/${id}`, 'image')}` : '<p>这一天还没有学习记录。</p>');
+  } else if (action === 'calendar-pick') {
+    showDialog('选择日期', `<form id="calendar-date" class="calendar-date-form">
+      <input name="day" type="date" aria-label="日期" value="${esc(id)}" min="0001-01-01" max="9999-12-31" required>
+      <button class="btn primary" type="submit">确定</button></form>`);
   } else if (action === 'check-in') {
     if (dialog.open) dialog.close();
-    go(`check-in/${checkInDay(id)}${sub === 'journal' ? '/journal' : ''}`);
+    go(`check-in/${checkInDay(id)}${['journal', 'calendar'].includes(sub) ? `/${sub}` : ''}`);
   } else if (action === 'save-check-in' || action === 'share-check-in') {
     const file = main.querySelector('.check-in-print canvas')?.printFile;
     if (!file) return;
@@ -1320,10 +1321,13 @@ main.addEventListener('mousedown', event => {
 
 document.addEventListener('submit', async event => {
   const form = event.target;
-  if (!['settings', 'passport-name', 'new-word', 'editor-add', 'spell-form'].includes(form.id)) return;
+  if (!['settings', 'passport-name', 'new-word', 'editor-add', 'spell-form', 'calendar-date'].includes(form.id)) return;
   event.preventDefault();
   try {
-    if (form.id === 'settings') {
+    if (form.id === 'calendar-date') {
+      dialog.close();
+      go(`journal/days/${checkInDay(form.elements.day.value)}`);
+    } else if (form.id === 'settings') {
       const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = form.elements;
       state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
         rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,

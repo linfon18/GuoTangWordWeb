@@ -3,6 +3,16 @@ import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
 
+let calendarSelection;
+
+function journalCheckIn(label, day, count, origin) {
+  const date = new Date(`${day}T12:00:00`);
+  return `<button type="button" class="journal-week-check-in" data-action="check-in/${day}/${origin}" aria-label="${label}">
+    <span class="journal-check-in-print" aria-hidden="true"><span>${art('journal-counter')}${icon('check')}</span></span>
+    <span><strong>${label}</strong><small>${date.getMonth() + 1}月${date.getDate()}日 星期${'日一二三四五六'[date.getDay()]} · ${count} 词</small></span>
+    ${icon('chevron-right')}</button>`;
+}
+
 export function journalHome(catalog, atlas, pocket) {
   const now = new Date();
   const today = dateKey(now);
@@ -16,10 +26,7 @@ export function journalHome(catalog, atlas, pocket) {
       <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
   }).join('');
   const count = state.days[today]?.length || 0;
-  const checkIn = count ? `<button type="button" class="journal-week-check-in" data-action="check-in/${today}/journal" aria-label="生成今日签到卡">
-    <span class="journal-check-in-print" aria-hidden="true"><span>${art('journal-counter')}${icon('check')}</span></span>
-    <span><strong>生成今日签到卡</strong><small>${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]} · ${count} 词</small></span>
-    ${icon('chevron-right')}</button>` : '今天背了 0 个词';
+  const checkIn = count ? journalCheckIn('生成今日签到卡', today, count, 'journal') : '今天背了 0 个词';
   const stampKeys = new Set([...Object.keys(state.stations),
     ...Object.entries(state.tickets).filter(([key, ticket]) => key === `${ticket.book}/${ticket.id}`).map(([key]) => key)]);
   const albums = catalog.map(book => {
@@ -74,39 +81,82 @@ export function drawJournalCovers(root) {
   }
 }
 
-export function journalView(tab, month, records) {
+function calendarView(selection) {
+  const today = dateKey();
+  const input = selection || calendarSelection || today;
+  const day = /^\d{4}-\d{2}$/.test(input) ? (today.startsWith(input) ? today : `${input}-01`) : input;
+  const selected = new Date(`${day}T12:00:00`);
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(day) && selected.getFullYear() > 0 && dateKey(selected) === day
+    ? selected : new Date(`${today}T12:00:00`);
+  const key = dateKey(date);
+  calendarSelection = key;
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const monthDay = value => {
+    const result = new Date(date);
+    result.setMonth(value, 1);
+    return result;
+  };
+  const lastDay = value => {
+    const result = monthDay(value + 1);
+    result.setDate(0);
+    return result.getDate();
+  };
+  const turn = (delta, label, glyph) => {
+    const target = monthDay(month + delta);
+    target.setDate(Math.min(date.getDate(), lastDay(month + delta)));
+    if (target.getFullYear() < 1 || target.getFullYear() > Math.max(year, new Date().getFullYear() + 10)) {
+      return `<button class="icon-btn" type="button" aria-label="${label}" disabled>${icon(glyph)}</button>`;
+    }
+    return `<a class="icon-btn" href="#journal/days/${dateKey(target)}" aria-label="${label}" title="${label}">${icon(glyph)}</a>`;
+  };
+  const offset = (monthDay(month).getDay() + 6) % 7;
+  const length = lastDay(month);
+  const weekdays = [...'一二三四五六日'].map(name => `<span class="weekday">${name}</span>`).join('');
+  const cells = Array.from({ length: 42 }, (_, index) => {
+    const number = index - offset + 1;
+    if (number < 1 || number > length) return '<span aria-hidden="true"></span>';
+    const dateInMonth = monthDay(month);
+    dateInMonth.setDate(number);
+    const cell = dateKey(dateInMonth);
+    const count = state.days[cell]?.length || 0;
+    return `<a class="day${count ? ' studied' : ''}" href="#journal/days/${cell}"
+      ${cell === key ? 'aria-current="date"' : ''} aria-label="${cell}，${count} 词">
+      <span>${number}</span>${count ? `<small>${count}词</small>` : ''}</a>`;
+  }).join('');
+  const records = state.days[key] || [];
+  const words = records.map(id => state.records[id]).filter(Boolean);
+  const missing = records.filter(id => !state.records[id]).map(term => `<p>${esc(term)}</p>`).join('');
+  return `<div class="journal-calendar">
+    <header class="check-in-header">
+      <a href="#journal" class="icon-btn" aria-label="旅行手帐" title="返回">${icon('arrow-left')}</a><h1>学习日历</h1>
+    </header>
+    <section class="calendar">
+      <div class="calendar-head"><div class="calendar-rings" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
+        <div class="calendar-heading">
+          <button type="button" class="calendar-pick" data-action="calendar-pick/${key.slice(0, 7)}-01" aria-label="选择日期">
+            <small>${year} 年 ${icon('chevron-down')}</small><strong>${month + 1}月</strong>
+          </button>
+          ${art('reaction-good', 'calendar-reaction')}
+          <div class="calendar-arrows">${turn(-1, '上个月', 'chevron-left')}${turn(1, '下个月', 'chevron-right')}</div>
+        </div>
+      </div>
+      <div class="month-grid">${weekdays}${cells}</div>
+    </section>
+    <section class="calendar-records">${records.length ? `${journalCheckIn('查看签到卡', key, records.length, 'calendar')}
+      <h2>这天遇见的词</h2>${words.length ? wordRows(words) : ''}${missing}`
+      : '<p>这一天还没有学习记录</p>'}</section>
+  </div>`;
+}
+
+export function journalView(tab, selection) {
+  if (tab !== 'saved') return calendarView(selection);
   const links = `<nav class="tabs" aria-label="学习手帐">${[['days', '学习日历'], ['tickets', '票根收藏'], ['saved', '最近收藏']]
     .map(([key, label]) => `<a href="#journal/${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
-  let content;
-  if (tab === 'saved') {
-    const words = Object.values(state.saved).reverse();
-    content = words.length ? wordRows(words) : empty('bookmark', '还没有收藏的单词', link('去学单词', 'map', 'arrow-right'));
-  } else {
-    const now = new Date();
-    const selected = /^\d{4}-\d{2}$/.test(month || '') ? new Date(`${month}-01T12:00:00`) : now;
-    const date = isNaN(selected.getTime()) ? now : selected;
-    const year = date.getFullYear();
-    const monthIndex = date.getMonth();
-    const week = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
-    const count = new Date(year, monthIndex + 1, 0).getDate();
-    const offset = delta => dateKey(new Date(year, monthIndex + delta, 1)).slice(0, 7);
-    const cells = [...'一二三四五六日'].map(day => `<span class="weekday">${day}</span>`);
-    for (let i = 0; i < week; i++) cells.push('<span></span>');
-    for (let day = 1; day <= count; day++) {
-      const key = dateKey(new Date(year, monthIndex, day));
-      const total = state.days[key]?.length || 0;
-      cells.push(`<button class="day ${total ? 'studied' : ''} ${key === dateKey() ? 'today' : ''}" data-action="day/${key}" aria-label="${key}，${total} 词">
-        <span>${day}</span>${total ? `<small>${total} 词</small>` : ''}</button>`);
-    }
-    content = `<section class="calendar"><div class="section-head"><h2>${year} 年 ${monthIndex + 1} 月</h2>
-       <div class="actions">${link('上个月', `journal/days/${offset(-1)}`, 'chevron-left', 'text-btn')}
-       ${link('下个月', `journal/days/${offset(1)}`, 'chevron-right', 'text-btn')}</div></div>
-       <div class="month-grid">${cells.join('')}</div></section>
-       ${records.length ? `<div class="section-head"><h2>今天遇见的词</h2>
-       ${button('保存签到卡', 'check-in', 'image')}</div>${wordRows(records)}` : ''}`;
-  }
+  const words = Object.values(state.saved).reverse();
+  const content = words.length ? wordRows(words) : empty('bookmark', '还没有收藏的单词', link('去学单词', 'map', 'arrow-right'));
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}
-    ${title(tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
+    ${title('最近收藏', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
 export function settingsView(offline, book, needsVoice) {

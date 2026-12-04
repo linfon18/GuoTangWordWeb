@@ -197,13 +197,6 @@ blockquote .icon-btn { position: absolute; top: 7px; right: 5px; }
 .tabs a, .widget-tabs a { padding: 9px 5px; color: var(--muted); }
 .tabs a[aria-current], .widget-tabs .active { color: var(--leaf); border-bottom: 2px solid var(--leaf); font-weight: 700; }
 .widget-grid img { width: 100%; aspect-ratio: 3 / 2; background: var(--mint); }
-.calendar { max-width: 760px; }
-.month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-.weekday { color: var(--muted); text-align: center; }
-.day { min-height: 54px; min-width: 0; padding: 3px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 5px; }
-.day small { display: block; font-size: 11px; }
-.day.studied { background: var(--mint); color: var(--leaf); }
-.day.today { border-color: var(--leaf); font-weight: 760; }
 .settings-form, .settings-section { max-width: 650px; }
 .settings-form section, .settings-section { padding: 15px 0; border-top: 1px solid var(--stroke); }
 .settings-section { margin-top: 18px; }
@@ -987,6 +980,78 @@ html[data-theme="dark"] .journal-week {
 .journal-album-label small { font-size: 10px; }
 .journal-album-label small:last-child { margin-top: 8px; font-size: 11px; }
 .journal-album-mark { display: block; width: 36px; height: 36px; margin-top: 6px; }
+.journal-calendar {
+  --calendar-paper: #fffdfa;
+  --calendar-studied: #e7f0fc;
+  --calendar-selected: #205792;
+  --calendar-selected-ink: #fff;
+  width: min(100%, 620px); margin-inline: auto;
+}
+:root[data-theme="dark"] .journal-calendar {
+  --calendar-paper: #24262c; --calendar-studied: #283e58;
+  --calendar-selected: #9ec7fb; --calendar-selected-ink: #152435;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .journal-calendar {
+    --calendar-paper: #24262c; --calendar-studied: #283e58;
+    --calendar-selected: #9ec7fb; --calendar-selected-ink: #152435;
+  }
+}
+.calendar {
+  border: 1px solid var(--stroke); border-radius: 17px; overflow: hidden;
+  box-shadow: 0 3px 8px #0002; background: var(--calendar-paper);
+}
+.calendar-head {
+  padding: 3px 13px 8px; border-bottom: 3px solid #ff9b2c; color: #fff;
+  background: linear-gradient(135deg, #a4232e, #e0452e 57%, #ba2926);
+}
+.calendar-rings { height: 18px; display: flex; align-items: center; justify-content: space-around; }
+.calendar-rings i { width: 8px; height: 14px; border: 2px solid #fff8; border-radius: 5px; background: #601a2b; }
+.calendar-heading { display: flex; align-items: center; gap: 7px; }
+.calendar-pick {
+  flex: 1; min-width: 0; display: grid; justify-items: start; gap: 1px;
+  border: 0; background: none; padding: 0; text-align: start; color: inherit;
+}
+.calendar-pick:focus-visible, .calendar-arrows .icon-btn:focus-visible { outline-color: #fff; }
+.calendar-pick small { display: flex; gap: 4px; align-items: center; font-size: 13px; font-weight: 700; }
+.calendar-pick .icon { width: 13px; height: 13px; }
+.calendar-pick strong { font-size: 34px; line-height: 1.14; }
+.calendar-reaction { width: 48px; height: 48px; object-fit: contain; transform: rotate(-7deg); }
+.calendar-arrows {
+  display: flex; border: 1px solid #fff5; border-radius: 22px; background: #0003;
+}
+.calendar-arrows .icon-btn { width: 39px; height: 40px; border: 0; background: transparent; color: inherit; }
+.month-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 24px repeat(6, 44px);
+  padding: 7px 5px;
+}
+.month-grid .weekday, .month-grid .day { display: grid; place-content: center; text-align: center; }
+.month-grid .weekday { color: var(--muted); font-size: 13px; }
+.month-grid .weekday:nth-child(6), .month-grid .weekday:nth-child(7) { color: #d65a55; }
+.month-grid .day { min-width: 0; border-radius: 10px; line-height: 1.1; font-size: 16px; }
+.month-grid .day small { margin-top: 2px; font-size: 12px; }
+.month-grid .day.studied { background: var(--calendar-studied); font-size: 14px; }
+.month-grid .day[aria-current="date"] { background: var(--calendar-selected); color: var(--calendar-selected-ink); }
+.month-grid .day:focus-visible { outline-offset: -2px; }
+.calendar-records { margin-top: 14px; }
+.calendar-records > p { color: var(--muted); }
+.calendar-records h2 { margin: 15px 0 8px; font-size: 20px; }
+.calendar-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.calendar-date-form input { flex: 1; }
+
+@media (orientation: portrait) {
+  body[data-view="calendar"] .sidebar { display: none; }
+  body[data-view="calendar"] main { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (orientation: landscape) and (min-width: 720px) {
+  .journal-calendar {
+    width: min(100%, 950px); display: grid;
+    grid-template-columns: minmax(290px, 1.25fr) minmax(240px, 1fr);
+    gap: 0 22px; align-items: start;
+  }
+  .journal-calendar .check-in-header { grid-column: 1 / -1; }
+  .calendar-records { margin-top: 0; }
+}
 .journal-pocket {
   position: relative; display: block; isolation: isolate; height: 148px;
   border-radius: 20px; overflow: hidden; background: #122c36; color: #fff;

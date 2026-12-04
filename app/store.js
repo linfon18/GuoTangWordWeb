@@ -208,7 +208,7 @@ export function takeNextStationDraft() {
 
 export function dateKey(date = new Date()) {
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part, index) =>
-    index === 0 ? part : String(part).padStart(2, '0')).join('-');
+    String(part).padStart(index === 0 ? 4 : 2, '0')).join('-');
 }
 
 export function streak(end) {
