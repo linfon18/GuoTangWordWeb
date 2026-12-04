@@ -4,13 +4,14 @@ import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link,
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { backupControls, journalAlbum, journalHome, journalView, settingsView } from './journal.js';
+import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, tapFeedback, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
+import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { printTicket, ticketView } from './tickets.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
 
@@ -40,7 +41,7 @@ let upgrade;
 const nav = [
   ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
-  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'word-editor']]
+  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor']]
 ];
 const reviewGoals = [5, 10, 15, 25, 50];
 const readingRates = ['0.85', '1.0', '1.15'];
@@ -167,6 +168,7 @@ async function render(keepScroll = false, previousWord = null) {
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
     else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []), active);
+    else if (page === 'transfer') markup = transferView(active, await hasRestoreCopy().catch(() => false));
     else if (page === 'word-editor') {
       markup = wordEditorView(active);
       setup = async () => {
@@ -549,8 +551,6 @@ async function act(element) {
     const field = dialog.querySelector('input');
     field.focus();
     field.select();
-  } else if (action === 'settings-transfer') {
-    showDialog('存档备份与转移', backupControls());
   } else if (action === 'settings-rate') {
     showDialog('朗读速度', `<div class="settings-rate-options">${readingRates.map(rate =>
       `<button type="button" data-action="settings-set-rate/${rate}">${rate}</button>`).join('')}</div>`);
@@ -859,21 +859,46 @@ async function act(element) {
         if (error.name !== 'AbortError') download(file.name, file);
       }
     } else download(file.name, file);
-  } else if (action === 'backup') {
-    download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
+  } else if (action === 'backup' || action === 'share-backup') {
+    const file = archiveFile();
+    const share = { files: [file] };
+    if (action === 'share-backup' && navigator.canShare?.(share)) {
+      try {
+        await navigator.share(share);
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    download(file.name, file);
     toast('已导出旅行存档');
   } else if (action === 'restore') {
     if (dialog.open) dialog.close();
     document.querySelector('#restore-file')?.click();
-  }
-  else if (action === 'confirm-restore' && restorePending) {
+  } else if (action === 'restore-copy') {
+    await previewRestore(readRestoreCopy);
+  } else if (action === 'confirm-restore' && restorePending) {
     const fromGuide = route()[0] === 'guide';
-    if (fromGuide) restorePending.guideComplete = true;
-    restore(restorePending);
+    const pending = restorePending;
     restorePending = null;
+    if (fromGuide) pending.guideComplete = true;
+    element.disabled = true;
+    try {
+      await restoreWithCopy(pending);
+    } catch (error) {
+      if (element.isConnected && dialog.open) {
+        element.disabled = false;
+        restorePending = pending;
+      }
+      throw error;
+    }
+    if (!element.isConnected || !dialog.open) {
+      await render(true);
+      return toast('已恢复旅行存档');
+    }
     dialog.close();
     if (fromGuide) go('map');
-    else render(true);
+    else await render(true);
     toast('已恢复旅行存档');
   } else if (action === 'preview-voice') {
     const voice = main.querySelector('[name="voice"]').value;
@@ -889,6 +914,36 @@ async function act(element) {
 
 let restorePending;
 let restoreRead = 0;
+
+async function previewRestore(read) {
+  const request = ++restoreRead;
+  const origin = location.hash;
+  restorePending = null;
+  try {
+    const text = await read();
+    if (!text) throw new Error('本机没有可恢复的副本');
+    const envelope = JSON.parse(text);
+    const android = envelope?.format === androidArchiveFormat;
+    const imported = android ? await decodeAndroidBackup(envelope) : null;
+    const backup = decodeBackup(imported ? JSON.stringify(imported.data) : text);
+    await upgradeStationLayout(backup);
+    if (request !== restoreRead || location.hash !== origin) return;
+    restorePending = backup;
+    const inProgress = [backup.resume, backup.pausedReview, backup.pausedStation]
+      .some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
+    const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
+    showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
+      `<p>${esc(backup.settings.name)} · ${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}</p>
+      <p>当前进度会先备份到本机，再用这份存档替换。</p>${unsupported}
+      <div class="actions">${button('取消', 'close', '')}${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}</div>`);
+    dialog.dataset.view = 'restore-preview';
+  } catch (error) {
+    if (request !== restoreRead || location.hash !== origin) return;
+    restorePending = null;
+    toast(error.message);
+  }
+}
+
 document.addEventListener('change', async event => {
   const control = event.target;
   if (control.closest('.settings-paper')) {
@@ -911,30 +966,10 @@ document.addEventListener('change', async event => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
-  const request = ++restoreRead;
-  restorePending = null;
-  try {
+  await previewRestore(() => {
     if (file.size > 25000000) throw new Error('存档超过 25 MB');
-    const text = await file.text();
-    const envelope = JSON.parse(text);
-    const android = envelope?.format === androidArchiveFormat;
-    const imported = android ? await decodeAndroidBackup(envelope) : null;
-    const backup = decodeBackup(imported ? JSON.stringify(imported.data) : text);
-    await upgradeStationLayout(backup);
-    if (request !== restoreRead) return;
-    restorePending = backup;
-    const inProgress = [backup.resume, backup.pausedReview, backup.pausedStation]
-      .some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
-    const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
-    showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
-      `<p>${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}</p>
-      <p>恢复后，此文件中的进度会替换当前浏览器中的进度。</p>${unsupported}
-      ${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
-  } catch (error) {
-    if (request !== restoreRead) return;
-    restorePending = null;
-    toast(error.message);
-  }
+    return file.text();
+  });
 });
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
@@ -1042,7 +1077,8 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
-  if (dialog.open && (['word-card', 'voice-samples'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
+  restoreRead++;
+  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();

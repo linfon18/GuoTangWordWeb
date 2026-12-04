@@ -120,21 +120,13 @@ export function settingsView(offline, book) {
       </section><button class="btn primary">${icon('check')}保存设置</button>
     </form>
     <section class="settings-section"><h2>当前词书</h2>${link('编辑当前词书', 'word-editor', 'book-open')}</section>
-    <section class="settings-section"><h2>存档备份与转移</h2>${backupControls()}
-      <input type="file" id="restore-file" accept=".json,application/json" hidden>
-    </section>
+    <section class="settings-section"><h2>存档</h2>${link('存档备份与转移', 'transfer', 'download')}</section>
     <section class="settings-section"><h2>离线词书</h2>
       <p>${offline.includes('all') ? '完整词库已下载' : offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
       <div class="actions">${link('前往书架', 'books', 'library-big')}
       ${offline.includes('all') ? '' : button('下载完整词库', 'offline/all', 'download')}
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
     <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
-}
-
-export function backupControls() {
-  return `<p>学习进度自动保存在当前浏览器。换浏览器或设备前，可导出旅行存档。</p>
-    <div class="actions">${button('导出旅行存档', 'backup', 'download', 'btn primary')}
-    ${button('从文件恢复', 'restore', 'upload')}</div>`;
 }
 
 function portraitSettings(offline, book) {
@@ -174,12 +166,12 @@ function portraitSettings(offline, book) {
         ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
       ${section('旅行手册', 'compass', `
         ${action('使用帮助', 'guide-open')}
-        ${action('存档备份与转移', 'settings-transfer')}`)}
+        <a class="settings-row" href="#transfer"><span>存档备份与转移</span>${icon('chevron-right')}</a>`)}
       ${section('离线词书', 'download', `
         <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
         ${offline.includes('all') ? '<p>完整词库已下载</p>' : action('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
         ${offline.length ? action('清除下载', 'clear-offline') : ''}`)}
       ${section('问题反馈', 'circle-help', `<a class="settings-row" href="mailto:fructose@shouzhixing.cn"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
     </div>
-  </div><input type="file" id="restore-file" accept=".json,application/json" hidden>`;
+  </div>`;
 }

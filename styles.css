@@ -1193,6 +1193,31 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   .word-editor-row [aria-haspopup]:focus-visible { position: static; opacity: 1; pointer-events: auto; }
 }
 .settings-paper .check-in-header { margin-bottom: 15px; }
+.transfer-view { max-width: 680px; margin-inline: auto; }
+.transfer-summary {
+  display: flex; align-items: center; gap: 16px; padding: 20px;
+  border-radius: 8px; background: #19191b; color: #fff;
+}
+.transfer-summary > .icon { width: 33px; height: 33px; flex: none; color: #ffb142; }
+.transfer-summary h2 { font-size: 20px; overflow-wrap: anywhere; }
+.transfer-summary p { margin-top: 5px; color: #dedede; font-size: 15px; }
+.transfer-sections { display: grid; gap: 16px; margin-top: 16px; }
+.transfer-sections section > h2 { margin: 0 0 5px; font-size: 15px; }
+.transfer-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 62px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--stroke);
+  background: transparent; color: var(--ink); text-align: left;
+}
+.transfer-row strong, .transfer-row small { display: block; }
+.transfer-row strong { font-size: 16px; }
+.transfer-row small { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.transfer-row > .icon { flex: none; color: var(--muted); }
+@media (orientation: portrait) {
+  body[data-page="transfer"] :is(.topbar, .sidebar) { display: none; }
+  body[data-page="transfer"] .workspace { margin: 0; }
+  body[data-page="transfer"] main { padding: calc(6px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); }
+}
+.transfer-view .check-in-header { min-height: 44px; }
 .settings-passport {
   display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 8px;
   background: var(--blue); outline: 1px dashed var(--muted); outline-offset: -5px;
