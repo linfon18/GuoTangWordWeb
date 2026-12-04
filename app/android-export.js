@@ -84,6 +84,14 @@ async function portableRound(draft, idFor, readGroups, readVocabulary) {
       queue.push({ id, kind });
       continue;
     }
+    if (word.questionOptions?.length === 4 && word.questionOptionRefs?.length === 4) {
+      const options = word.questionOptionRefs.map(ref => ref?.id && idFor(word.book, ref.id));
+      if (options.every(Boolean) && options.includes(id) && new Set(options).size === 4) {
+        if (!queue.length && draft.selection) selectedID = options[word.questionOptions.indexOf(draft.selection)];
+        queue.push({ id, kind, options });
+        continue;
+      }
+    }
     const field = kind === 'context' ? 'term' : 'meaning';
     const labelOf = candidate => candidate[field]?.trim();
     const vocabulary = await readVocabulary(word.book, row.id);

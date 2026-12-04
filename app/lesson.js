@@ -1,4 +1,4 @@
-import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
+import { state, dateKey, encounter, familiarity, familiarityForKey, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
@@ -58,40 +58,46 @@ export async function lessonOptions(lesson, word, mode) {
 }
 
 const questionPools = new WeakMap();
+const choiceKinds = new Set(['meaning', 'listen', 'context']);
 
 function questionPool(lesson, book) {
+  if (book === 'custom') return allWords(book).catch(() => []);
   if (!questionPools.has(lesson)) questionPools.set(lesson, new Map());
   const pools = questionPools.get(lesson);
-  if (!pools.has(book)) {
-    pools.set(book, allWords(book).catch(() => {
-      pools.delete(book);
+  const changes = state.bookChanges[book];
+  if (!pools.has(book) || pools.get(book).changes !== changes) {
+    const pool = { changes };
+    pool.words = allWords(book).catch(() => {
+      if (pools.get(book) === pool) pools.delete(book);
       return [];
-    }));
+    });
+    pools.set(book, pool);
   }
-  return pools.get(book);
+  return pools.get(book).words;
 }
 
 async function resolveQuestion(lesson, word) {
-  if (!['meaning', 'listen', 'context'].includes(word.questionKind) || word.questionOptions) return;
-  const context = word.questionKind === 'context';
+  const { book, questionKind, questionOptions, questionOptionRefs } = word;
+  if (!choiceKinds.has(questionKind) || lesson.answer) return;
+  const saved = Array.isArray(questionOptions) ? questionOptions : undefined;
+  const refs = Array.isArray(questionOptionRefs) ? questionOptionRefs : undefined;
+  const context = questionKind === 'context';
   const value = candidate => (context ? candidate.term : candidate.meaning)?.trim();
   const correct = value(word);
-  const labels = new Set([correct?.toLowerCase()]);
-  const terms = new Set([familiarityKey(word)]);
-  const values = [];
-  const add = candidates => {
-    for (const candidate of candidates) {
-      if (values.length >= 3) break;
-      const text = value(candidate);
-      const term = familiarityKey(candidate);
-      const label = text?.toLowerCase();
-      if (!label || labels.has(label) || terms.has(term) || familiarity(candidate)?.light === 'blue') continue;
-      labels.add(label);
-      terms.add(term);
-      values.push(text);
-    }
-  };
-  const book = word.book;
+  const ref = candidate => ({ id: candidate.id, key: familiarityKey(candidate) });
+  const correctRef = ref(word);
+  const available = option => option && !state.bookChanges[book]?.removed.includes(option.id) &&
+    familiarityForKey(option.key)?.light !== 'blue';
+  const valid = options => saved?.length === 4 && options?.length === 4 &&
+    saved.every(label => typeof label === 'string' && label.trim()) &&
+    new Set(saved.map(label => label.trim().toLowerCase())).size === 4 &&
+    options.every((option, index) => option?.id === word.id
+      ? saved[index] === correct && option.key === correctRef.key : available(option)) &&
+    options.some(option => option.id === word.id) &&
+    new Set(options.map(option => option.id)).size === 4 &&
+    new Set(options.map(option => option.key)).size === 4;
+  if (book !== 'custom' && valid(refs)) return;
+
   let candidates = await questionPool(lesson, book);
   if (!candidates.length && lesson.station && book === lesson.book && book !== 'custom') {
     const { byId } = await wordsAt(book, lesson.station).catch(() => ({ byId: new Map() }));
@@ -101,24 +107,54 @@ async function resolveQuestion(lesson, word) {
   if (book === 'custom') {
     candidates = [...candidates, ...lesson.queue.filter(candidate => candidate.book === 'custom')];
   }
-  const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
-  add((word.distractors || []).map(id => byId.get(id)).filter(Boolean));
-  const start = Math.floor(Math.random() * candidates.length);
-  if (values.length < 3) add(candidates.slice(start));
-  if (values.length < 3) add(candidates.slice(0, start));
 
   if (state.resume !== lesson || lesson.queue[lesson.position] !== word ||
-    !['meaning', 'listen', 'context'].includes(word.questionKind) || word.questionOptions) return;
-  if (values.length === 3 && correct) {
-    const options = [correct, ...values];
+    word.questionKind !== questionKind || word.questionOptions !== questionOptions || lesson.answer) return;
+
+  const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
+  byId.set(word.id, word);
+  const previous = refs ? refs.map(option => byId.get(option?.id)) : saved?.map(label =>
+    label === correct ? word : candidates.find(candidate => value(candidate) === label && available(ref(candidate))));
+  const previousRefs = previous?.map(candidate => candidate && ref(candidate));
+  if (valid(previousRefs) && previous.every((candidate, index) => value(candidate) === saved[index])) {
+    if (!refs) {
+      word.questionOptionRefs = previousRefs;
+      save();
+    }
+    return;
+  }
+
+  const options = [{ label: correct, ref: correctRef }];
+  const labels = new Set([correct?.toLowerCase()]);
+  const terms = new Set([correctRef.key]);
+  const add = candidate => {
+    if (!candidate || options.length >= 4) return;
+    const label = value(candidate);
+    const source = ref(candidate);
+    if (!label || labels.has(label.toLowerCase()) || terms.has(source.key) || !available(source)) return;
+    labels.add(label.toLowerCase());
+    terms.add(source.key);
+    options.push({ label, ref: source });
+  };
+  previous?.forEach(add);
+  for (const id of word.distractors || []) add(byId.get(id));
+  const start = Math.floor(Math.random() * candidates.length);
+  for (let index = 0; index < candidates.length && options.length < 4; index++) {
+    add(candidates[(start + index) % candidates.length]);
+  }
+  if (options.length === 4 && correct) {
     for (let index = options.length - 1; index > 0; index--) {
       const swap = Math.floor(Math.random() * (index + 1));
       [options[index], options[swap]] = [options[swap], options[index]];
     }
-    word.questionOptions = options;
+    word.questionOptions = options.map(option => option.label);
+    word.questionOptionRefs = options.map(option => option.ref);
   } else {
-    word.questionKind = word.questionRetry ? 'spell' : 'dictation';
+    word.questionKind = saved || word.questionRetry ? 'spell' : 'dictation';
+    delete word.questionOptions;
+    delete word.questionOptionRefs;
   }
+  delete lesson.selection;
   save();
 }
 
@@ -396,7 +432,7 @@ function advance(lesson, correct) {
   if (lesson.wordCount != null) {
     if (!correct) {
       markMissedAnswer(word, word.book, true);
-      const { questionOptions, ...retry } = word;
+      const { questionOptions, questionOptionRefs, ...retry } = word;
       const written = ['spell', 'dictation'].includes(retry.questionKind);
       lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });
     }

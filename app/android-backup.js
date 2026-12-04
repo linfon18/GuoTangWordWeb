@@ -142,13 +142,13 @@ function importRound(round, book, byBook, byStation, historic) {
     } else if (['meaning', 'listen', 'context'].includes(step.kind)) {
       const options = list(step.options);
       const field = step.kind === 'context' ? 'term' : 'meaning';
-      if (options.length !== 4 || !options.includes(step.id)) return null;
-      const labels = options.map(id => ids.get(id)?.[field]?.trim());
-      if (labels.some(label => !label) || new Set(labels).size !== labels.length) return null;
-      question.questionOptions = labels;
+      const choices = options.map(id => ids.get(id)).filter(option => option?.[field]?.trim()).map(displayWord);
+      question.questionOptions = choices.map(option => option[field].trim());
+      question.questionOptionRefs = choices.map(option => ({ id: option.id, key: familiarityKey(option) }));
       if (!queue.length) {
-        const index = options.indexOf(round.selectedID ?? round.selected);
-        if (index !== -1) selection = labels[index];
+        const selected = ids.get(round.selectedID ?? round.selected);
+        const option = selected && choices.find(option => option.id === displayWord(selected).id);
+        selection = option?.[field].trim();
       }
     }
     queue.push(question);
