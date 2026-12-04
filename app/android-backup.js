@@ -156,6 +156,7 @@ function importRound(round, book, byBook, byStation, historic) {
     answer, selection: answer ? undefined : selection,
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,
+    festivalPending: round.earnedFestival === true && !round.festivalPlayed,
     streak: answer?.correct === false ? 0 : consecutive + Number(answer?.correct === true)
   };
 }
@@ -180,7 +181,8 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
   return {
     book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
-    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn
+    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn,
+    festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
   };
 }
 
@@ -426,6 +428,7 @@ export async function decodeAndroidBackup(archive) {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
+      festivalRemainder: library.festivalRemainder,
       ...currentDrafts, bookDrafts,
       settings: preferences(library, payload.preferences, pictures)
     },

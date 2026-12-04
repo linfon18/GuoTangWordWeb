@@ -18,6 +18,7 @@ const defaults = () => ({
   checkInPictures: {},
   firstStudyWords: {},
   hasSettled: false,
+  festivalRemainder: 0,
   days: {},
   reviewed: {},
   tickets: {},
@@ -95,6 +96,9 @@ export function decodeBackup(text) {
   }
   result.hasSettled = typeof value.hasSettled === 'boolean' ? value.hasSettled
     : Object.values(result.days).some(ids => Array.isArray(ids) && ids.length > 0);
+  if (Number.isInteger(value.festivalRemainder) && value.festivalRemainder >= 0 && value.festivalRemainder < 25) {
+    result.festivalRemainder = value.festivalRemainder;
+  }
   if (validObject(value.lights)) result.lights = value.lights;
   else {
     for (const [key, record] of Object.entries(result.records)) {

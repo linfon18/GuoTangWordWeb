@@ -14,6 +14,7 @@ import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { printTicket, ticketView } from './tickets.js';
+import { clearMilestone, showMilestone } from './milestone.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
 
 let lookup = new Map();
@@ -212,6 +213,8 @@ async function render(keepScroll = false, previousWord = null) {
     main.innerHTML = markup;
     if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
+    if (page === 'study') showMilestone(state.resume);
+    else clearMilestone();
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
     if (motion) await motion;
