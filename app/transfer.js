@@ -47,9 +47,10 @@ export async function restoreWithCopy(backup) {
   }
 }
 
-export function transferView(book, hasCopy) {
+export function transferView(book, hasCopy, backup) {
   const row = (label, hint, action) => `<button type="button" class="transfer-row" data-action="${action}">
     <span><strong>${label}</strong><small>${hint}</small></span>${icon('chevron-right')}</button>`;
+  const last = backup?.last && new Date(backup.last).toLocaleString('zh-CN', { hour12: false });
   return `<div class="transfer-view">
     <header class="check-in-header"><a href="#settings" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a>
       <h1>存档备份与转移</h1></header>
@@ -62,6 +63,13 @@ export function transferView(book, hasCopy) {
       </section>
       <section><h2>备份</h2>
         ${row('导出旅行存档', '将进度、书签、票根和个人配图存为一份文件。', 'backup')}
+        ${backup?.canChooseFolder ? row(backup.enabled ? '更换备份文件夹' : '选择备份文件夹',
+          backup.enabled ? esc(backup.name) : '选择保存位置。导入旧存档请点「从文件恢复」。', 'backup-folder') :
+          backup && !backup.enabled ? row('启用浏览器备份', '将最近一份备份保存到此浏览器。', 'backup-folder') : ''}
+        ${backup?.enabled ? `<label class="transfer-row"><strong>自动备份</strong>
+          <input type="checkbox" name="autoBackup" role="switch" ${backup.auto ? 'checked' : ''}></label>
+          ${row('立即备份', esc(backup.error || (last ? `最近备份 · ${last}` : '尚未备份')), 'backup-now')}
+          ${last ? row('恢复最近的备份', '预览最近保存的旅行存档。', 'restore-latest') : ''}` : ''}
         ${hasCopy ? row('找回恢复前的进度', '查看上一次恢复前的本机副本。', 'restore-copy') : ''}
       </section>
     </div>

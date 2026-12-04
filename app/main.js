@@ -13,6 +13,7 @@ import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
+import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
 import { printTicket, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
@@ -170,7 +171,10 @@ async function render(keepScroll = false, previousWord = null) {
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
     else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []), active);
-    else if (page === 'transfer') markup = transferView(active, await hasRestoreCopy().catch(() => false));
+    else if (page === 'transfer') {
+      const [copy, backup] = await Promise.all([hasRestoreCopy().catch(() => false), backupStatus().catch(() => null)]);
+      markup = transferView(active, copy, backup);
+    }
     else if (page === 'word-editor') {
       markup = wordEditorView(active);
       setup = async () => {
@@ -889,6 +893,20 @@ async function act(element) {
     document.querySelector('#restore-file')?.click();
   } else if (action === 'restore-copy') {
     await previewRestore(readRestoreCopy);
+  } else if (action === 'restore-latest') {
+    await previewRestore(readLatestBackup);
+  } else if (action === 'backup-folder' || action === 'backup-now') {
+    element.disabled = true;
+    try {
+      if (action === 'backup-folder') await chooseBackupDestination();
+      else await backupNow(true);
+      toast('已备份');
+      if (route()[0] === 'transfer') await render(true);
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error;
+    } finally {
+      element.disabled = false;
+    }
   } else if (action === 'confirm-restore' && restorePending) {
     const fromGuide = route()[0] === 'guide';
     const pending = restorePending;
@@ -966,6 +984,18 @@ async function previewRestore(read) {
 
 document.addEventListener('change', async event => {
   const control = event.target;
+  if (control.name === 'autoBackup' && control.closest('.transfer-view')) {
+    control.disabled = true;
+    try {
+      await setAutomaticBackup(control.checked);
+    } catch (error) {
+      control.checked = !control.checked;
+      toast(error.message);
+    } finally {
+      control.disabled = false;
+    }
+    return;
+  }
   if (control.closest('.settings-paper')) {
     if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
       state.settings[control.name] = control.checked;
@@ -990,6 +1020,10 @@ document.addEventListener('change', async event => {
     if (file.size > 25000000) throw new Error('存档超过 25 MB');
     return file.text();
   });
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) backupNow(false).catch(() => {});
 });
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
