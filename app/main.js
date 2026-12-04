@@ -251,6 +251,7 @@ async function render(keepScroll = false, previousWord = null) {
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
+    syncStudyKeyboard();
     if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
     if (page === 'study') showMilestone(state.resume);
@@ -273,6 +274,7 @@ async function render(keepScroll = false, previousWord = null) {
     releaseImages(main);
     main.innerHTML = empty('wifi-off', navigator.onLine ? '暂时打不开这个页面' : '此页尚未下载到设备',
       `${button('重试', 'reload', 'rotate-ccw')}${link('回到地图', 'map', 'map')}`);
+    syncStudyKeyboard();
     console.error(error);
   }
 }
@@ -483,6 +485,19 @@ function submitLesson(value, direct) {
 }
 
 let spellingSegmenter;
+
+function syncStudyKeyboard() {
+  const viewport = window.visualViewport;
+  const field = main.querySelector('#spell-form input');
+  const open = field?.inputMode === 'text' && viewport?.scale === 1 && innerHeight - viewport.height > 60;
+  main.toggleAttribute('data-study-keyboard', open);
+  if (open) {
+    const inset = Math.max(0, innerHeight - (viewport.height + viewport.offsetTop));
+    main.style.setProperty('--study-keyboard-inset', `${inset}px`);
+  } else {
+    main.style.removeProperty('--study-keyboard-inset');
+  }
+}
 
 function editSpelling(field, insert) {
   const { value } = field;
@@ -801,6 +816,7 @@ async function act(element) {
       field.inputMode = 'text';
       field.focus({ preventScroll: true });
       field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      syncStudyKeyboard();
     }
   } else if (action === 'show-listen-term') {
     const term = main.querySelector('#listen-term');
@@ -1317,6 +1333,8 @@ window.addEventListener('pageshow', event => {
   if (event.persisted && route()[0] === 'catalog') render();
 });
 window.addEventListener('resize', syncArtworkDensity);
+window.visualViewport?.addEventListener('resize', syncStudyKeyboard);
+window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {
   restoreRead++;
   turningWord = null;

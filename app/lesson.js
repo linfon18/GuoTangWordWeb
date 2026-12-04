@@ -281,7 +281,7 @@ export async function lessonView(lesson, sentence) {
           ${optionsView ? `<div class="quiz-reply${lesson.selection ? ' selected' : ''}" role="status">
             ${icon('inbox')}<span>${esc(lesson.selection || '选一张回给我')}</span></div>` : ''}
           ${spelling ? `<form id="spell-form" class="actions"><input name="answer" autocomplete="off" autocorrect="off" spellcheck="false"
-            inputmode="none" aria-label="拼写答案" placeholder="点字母拼词" required value="${esc(lesson.spelling)}"></form>
+            inputmode="none" autocapitalize="none" enterkeyhint="done" aria-label="拼写答案" placeholder="点字母拼词" required value="${esc(lesson.spelling)}"></form>
             ${letterTiles(word.term, lesson.spelling || '')}` : ''}
           ${flip ? (lesson.revealed ? `<p class="meaning">${esc(word.meaning)}</p><div class="actions">
             ${button('想不起来', 'remember/no', 'x')}${button('记起来了', 'remember/yes', 'check', 'btn primary')}</div>`
