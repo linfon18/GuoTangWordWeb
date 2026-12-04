@@ -47,6 +47,9 @@ export function decodeBackup(text) {
   }
   result.settings = { ...result.settings, ...value.settings };
   result.resume = value.resume?.type && Array.isArray(value.resume.queue) ? value.resume : null;
+  if (result.resume && !/^words(?:\/(?:primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)(?:\/(?:catalog|tools|map))?)?$/.test(result.resume.returnTo)) {
+    delete result.resume.returnTo;
+  }
   return result;
 }
 

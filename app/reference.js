@@ -1,14 +1,49 @@
-import { state, save, familiarity } from './store.js';
+import { state, save, familiarity, familiarityKey } from './store.js';
 import { allWords, decorateImages, json } from './data.js';
-import { lightPicker, wordRows } from './travel.js';
+import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
-export async function referenceView(mode, book) {
+const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
+const shelfTiers = {
+  junior: [['', '全书'], ['foundation', '小学基础'], ['junior', '初中新增'], ['3', '义教附表']],
+  senior: [['', '全书'], ['1', '高中必修'], ['2', '选择性必修'], ['4', '国家附表']]
+};
+let shelfQuery = '';
+let shelfFilter = 'all';
+let shelfTier = '';
+let shelfBook;
+
+const shelfOrigins = ['map', 'tools', 'catalog'];
+
+function portraitWordShelf(book, origin) {
+  if (shelfBook !== book.id) {
+    shelfBook = book.id;
+    shelfTier = '';
+  }
+  const back = shelfOrigins.includes(origin) ? origin : `book/${book.id}`;
+  return `<section class="word-shelf">
+    <div class="word-shelf-head">
+      <header class="check-in-header"><a class="icon-btn" href="#${back}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>随身词册</h1></header>
+      <output id="shelf-count" aria-live="polite"></output>
+      <input type="search" id="search" aria-label="搜索英文、中文或同条收录的词" placeholder="搜索英文、中文或同条收录的词" value="${esc(shelfQuery)}">
+      <div class="word-shelf-filters">
+        ${shelfFilters.map(([id, label]) =>
+          `<button type="button" data-shelf-filter="${id}" aria-pressed="${shelfFilter === id}">${label}</button>`).join('')}
+        ${shelfTiers[book.id] ? '<button type="button" id="shelf-tier">学段</button>' : ''}
+      </div>
+      <button type="button" id="shelf-practice" data-action="shelf-practice" hidden></button>
+    </div>
+    <div id="shelf-words" class="word-shelf-words" role="region" aria-label="单词列表" tabindex="0"></div>
+  </section>`;
+}
+
+export async function referenceView(mode, book, origin) {
   const heading = { words: '随身词册', dictionary: '图解词典', custom: '我的采词簿', curriculum: '课标词表', tools: '旅行手册' }[mode];
+  if (mode === 'words' && portraitMap.matches) return portraitWordShelf(book, origin);
   if (mode === 'catalog') {
     const books = await json('data/books.json');
     return `${title('总词录', '', link('图解词典', 'dictionary', 'search'))}
-      <div class="manual-links">${books.map(book => link(book.label, book.id === 'custom' ? 'custom' : `words/${book.id}`, 'book-open')).join('')}</div>
+      <div class="manual-links">${books.map(book => link(book.label, book.id === 'custom' ? 'custom' : `words/${book.id}/catalog`, 'book-open')).join('')}</div>
       <div class="section-head"><h2>课标</h2><div class="actions">${link('课标词表', 'curriculum', 'list')}${link('旅行手册', 'tools', 'compass')}</div></div>`;
   }
   if (mode === 'tools') {
@@ -18,7 +53,7 @@ export async function referenceView(mode, book) {
       ${link('动词放映机', 'widgets/verbs', 'panel-top', 'btn secondary')}
       ${link('一词两面', 'widgets/senses', 'layers', 'btn secondary')}
       ${link('我的采词簿', 'custom', 'bookmark', 'btn secondary')}
-      ${link('随身词册', `words/${book.id}`, 'book-open', 'btn secondary')}
+      ${link('随身词册', `words/${book.id}/tools`, 'book-open', 'btn secondary')}
       </div>`;
   }
   const actions = mode === 'custom' ? button('采一个词', 'add-word', 'plus', 'btn primary') : '';
@@ -30,7 +65,97 @@ export async function referenceView(mode, book) {
       ${search(mode === 'words' ? '搜索单词、中文或例句' : '搜索英文或中文')}${filters}</div><div id="matches"></div>`;
 }
 
-export async function setupReference(mode, book, showWords) {
+async function setupWordShelf(book, showWords, origin) {
+  const region = main.querySelector('#shelf-words');
+  const count = main.querySelector('#shelf-count');
+  const practice = main.querySelector('#shelf-practice');
+  count.textContent = book.label;
+  const [rows, phonetics] = await Promise.all([
+    allWords(book.id),
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
+  ]);
+  if (!region.isConnected) return;
+  showWords(new Map(rows.map(word => [word.id, word])), book.id);
+  let bookmarks = new Set();
+  let matches = [];
+  let offset = 0;
+  function appendRows() {
+    const batch = matches.slice(offset, offset + 60);
+    offset += batch.length;
+    region.insertAdjacentHTML('beforeend', batch.map(word => {
+      const id = `${book.id}/${enc(word.id)}`;
+      const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+      const bookmarked = bookmarks.has(familiarityKey(word));
+      return `<article class="word-shelf-row">
+        ${lightPicker(word, book.id, familiarity(word)?.light, true)}
+        <button type="button" class="word-shelf-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
+          <strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}<span>${esc(word.meaning)}</span>
+        </button>
+        ${iconButton(bookmarked ? '移除书签' : '添加书签', `shelf-save/${id}`, 'bookmark', `aria-pressed="${bookmarked}"`)}
+      </article>`;
+    }).join(''));
+  }
+  function update(reset = true) {
+    const query = shelfQuery.trim().toLowerCase();
+    bookmarks = new Set(Object.values(state.saved).concat(Object.values(state.custom)).map(familiarityKey));
+    matches = rows.filter(word => {
+      if (shelfFilter === 'saved' && !bookmarks.has(familiarityKey(word))) return false;
+      if (shelfFilter === 'difficult' && familiarity(word)?.light !== 'red') return false;
+      if (shelfTier === 'foundation' && word.foundation !== true) return false;
+      if (shelfTier === 'junior' && word.foundation !== false) return false;
+      if (shelfTier && /^\d+$/.test(shelfTier) && String(word.tier) !== shelfTier) return false;
+      return !query || [word.term, word.meaning, ...(word.aliases || [])].join(' ').toLowerCase().includes(query);
+    });
+    const filterLabel = shelfFilters.find(([id]) => id === shelfFilter)[1];
+    const emptyLabel = shelfFilter === 'all' ? '没有相符的词' : `暂无${filterLabel}词`;
+    count.textContent = `${book.label} · ${matches.length} 词${matches.length ? '' : ` · ${emptyLabel}`}`;
+    practice.hidden = shelfFilter === 'all' || !matches.length;
+    practice.textContent = state.resume?.book === book.id ? '接着上一题' : `练这组词 · ${Math.min(state.settings.goal, matches.length)} 词`;
+    const previous = region.scrollTop;
+    const active = region.contains(document.activeElement) ? document.activeElement : null;
+    const loaded = reset ? 60 : offset;
+    region.replaceChildren();
+    offset = 0;
+    while (offset < Math.min(loaded, matches.length)) appendRows();
+    region.scrollTop = reset ? 0 : previous;
+    if (active?.dataset?.action) {
+      const row = region.querySelector(`[data-action="${CSS.escape(active.dataset.action)}"]`) ||
+        region.querySelector(`[data-action^="light/${CSS.escape(active.dataset.action.split('/').slice(1, 3).join('/'))}/"]`);
+      (row || region).focus({ preventScroll: true });
+    }
+  }
+  region.addEventListener('scroll', () => {
+    if (offset < matches.length && region.scrollHeight - region.scrollTop - region.clientHeight < 240) appendRows();
+  }, { passive: true });
+  const shelf = region.closest('.word-shelf');
+  shelf.querySelectorAll('[data-shelf-filter]').forEach(control => control.addEventListener('click', () => {
+    shelfFilter = control.dataset.shelfFilter;
+    shelf.querySelectorAll('[data-shelf-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === control)));
+    update();
+  }));
+  shelf.querySelector('#shelf-tier')?.addEventListener('click', () => {
+    showDialog('筛选学段', `<div class="word-shelf-tiers">${shelfTiers[book.id].map(([id, label]) =>
+      `<button type="button" data-action="shelf-tier/${id}" aria-pressed="${id === shelfTier}">${label}</button>`).join('')}</div>`);
+  });
+  onSearch(value => { shelfQuery = value; update(); });
+  update();
+  return {
+    book: book.id,
+    route: `words/${book.id}${shelfOrigins.includes(origin) ? `/${origin}` : ''}`,
+    refresh: () => update(false),
+    setTier(tier) {
+      if (!shelfTiers[book.id]?.some(([id]) => id === tier)) return;
+      shelfTier = tier;
+      update();
+    },
+    practiceWords: () => [...matches]
+      .sort((a, b) => String(familiarity(a)?.due || '').localeCompare(String(familiarity(b)?.due || '')))
+      .slice(0, state.settings.goal)
+  };
+}
+
+export async function setupReference(mode, book, showWords, origin) {
+  if (mode === 'words' && main.querySelector('.word-shelf')) return setupWordShelf(book, showWords, origin);
   const region = main.querySelector('#matches');
   if (!region) return;
   region.innerHTML = '<p class="loading">正在整理词条…</p>';
@@ -72,10 +197,13 @@ export async function setupReference(mode, book, showWords) {
   update();
 }
 
-export async function wordDetail(word, book) {
+export async function wordDetail(word, book, fromShelf = false) {
   const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
   const id = `${book}/${enc(word.id)}`;
+  const bookmarked = fromShelf
+    ? Object.values(state.saved).concat(Object.values(state.custom)).some(item => familiarityKey(item) === familiarityKey(word))
+    : state.saved[`${book}/${word.id}`];
   showDialog('单词详情', `<div class="detail-card">
     ${word.art ? art(word.art, 'detail-art') : ''}
     <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${lightPicker(word, book)}${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
@@ -87,7 +215,7 @@ export async function wordDetail(word, book) {
     ${iconButton('听例句', `speak/${id}/example`, 'volume-2')}</blockquote>` : ''}
     ${word.review ? `<blockquote><p lang="en">${esc(word.review)}</p><small>${esc(word.reviewTranslation)}</small>
     ${iconButton('听复习句', `speak/${id}/review`, 'volume-2')}</blockquote>` : ''}
-    <div class="actions">${button(state.saved[`${book}/${word.id}`] ? '移除书签' : '收藏单词', `save/${id}`, 'bookmark')}
+    <div class="actions">${button(bookmarked ? '移除书签' : '收藏单词', `${fromShelf ? 'shelf-save' : 'save'}/${id}`, 'bookmark')}
     ${button('复习这个词', `review-word/${id}`, 'rotate-ccw')}</div></div>`);
   decorateImages(document.querySelector('#dialog'));
 }

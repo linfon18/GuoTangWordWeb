@@ -4,8 +4,9 @@ import { button, drawArt, esc, icon, loadArt, main } from './ui.js';
 export function checkInView(day, settlement = false, origin = 'journal') {
   const records = (state.days[day] || []).map(key => state.records[key]).filter(Boolean);
   const sources = [...new Set(records.map(word => word.art).filter(Boolean))];
+  const finishLabel = origin === 'words' ? '返回随身词册' : '返回地图';
   const back = settlement
-    ? `<button class="icon-btn" type="button" data-action="finish" title="返回地图" aria-label="返回地图">${icon('arrow-left')}</button>`
+    ? `<button class="icon-btn" type="button" data-action="finish" title="${finishLabel}" aria-label="${finishLabel}">${icon('arrow-left')}</button>`
     : `<a class="icon-btn" href="#${origin === 'map' ? 'map' : `journal/days/${esc(day.slice(0, 7))}`}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
   return {
     day, sources, count: records.length,
@@ -22,7 +23,7 @@ export function checkInView(day, settlement = false, origin = 'journal') {
       <button class="check-in-share" type="button" data-action="share-check-in" disabled>分享签到卡 ${icon('upload')}</button>
       <button class="check-in-save" type="button" data-action="save-check-in" disabled>保存图片</button>`
       : '<div class="check-in-empty"><h2>这天还没有签到卡</h2><p>完成一个词的练习后即可生成。</p></div>'}
-      ${settlement ? `<footer class="station-paper-dock">${button('返回地图', 'finish', '', 'check-in-return')}</footer>` : ''}
+      ${settlement ? `<footer class="station-paper-dock">${button(finishLabel, 'finish', '', 'check-in-return')}</footer>` : ''}
     </section>`
   };
 }

@@ -3,17 +3,17 @@ import { json, wordsAt } from './data.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
 
-export function newLesson(book, group, words, mode = 'learn') {
+export function newLesson(book, group, words, mode = 'learn', returnTo) {
   state.resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
-    queue: words.map(word => ({ ...word, book: word.book || book })), results: {}, attempts: {}
+    queue: words.map(word => ({ ...word, book: word.book || book })), results: {}, attempts: {}, returnTo
   };
   save();
 }
 
 function routeBack(lesson) {
-  return lesson.station ? `station/${lesson.book}/${lesson.station}` : 'review';
+  return lesson.returnTo || (lesson.station ? `station/${lesson.book}/${lesson.station}` : 'review');
 }
 
 function answerMode(lesson, word) {
@@ -139,7 +139,7 @@ export async function lessonView() {
     `<i style="--fill:${Math.min(1, Math.max(0, progress * holes / count - i)) * 100}%"></i>`).join('');
   return portrait ? `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
-      <a class="practice-back" href="#${lesson.station ? 'map' : 'review'}" aria-label="${lesson.station ? '返回地图' : '返回复习'}">
+      <a class="practice-back" href="#${esc(lesson.returnTo || (lesson.station ? 'map' : 'review'))}" aria-label="${lesson.returnTo ? '返回随身词册' : lesson.station ? '返回地图' : '返回复习'}">
         ${icon('arrow-left')}<strong>${esc(lesson.title)}</strong></a>
       <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
     </header>

@@ -1,4 +1,4 @@
-import { state, dateKey, decodeBackup, dueWords, mark, restore, save, toggleSaved, wordKey } from './store.js';
+import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, save, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
@@ -21,6 +21,7 @@ let offlineTask;
 let guideBook;
 let guideReplay = false;
 let updateStationProgress;
+let wordShelf;
 let openTicket;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
@@ -94,7 +95,7 @@ async function render(keepScroll = false) {
     } else if (page === 'study') {
       const lesson = state.resume;
       if (portraitMap.matches && lesson && !lesson.queue[lesson.position]) {
-        const checkIn = checkInView(checkInDay(lesson.finishedOn), true);
+        const checkIn = checkInView(checkInDay(lesson.finishedOn), true, lesson.returnTo ? 'words' : 'map');
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
       } else markup = await lessonView();
@@ -122,12 +123,17 @@ async function render(keepScroll = false) {
       markup = widget.markup;
       setup = () => { readings = widget.readings; };
     } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools', 'catalog'].includes(page)) {
-      markup = await referenceView(page, selected);
-      setup = () => !['tools', 'catalog'].includes(page) && setupReference(page, selected, rememberWords);
+      markup = await referenceView(page, selected, extra);
+      setup = async () => {
+        if (['tools', 'catalog'].includes(page)) return;
+        const shelf = await setupReference(page, selected, rememberWords, extra);
+        if (version === renderVersion) wordShelf = shelf;
+      };
     } else markup = empty('compass', '没有找到这个页面', link('回到地图', 'map', 'map'));
     if (version !== renderVersion) return;
     updateStationProgress = null;
     openTicket = null;
+    wordShelf = null;
     setTheme();
     document.body.dataset.page = page;
     document.body.dataset.view = page === 'journal' && arg === 'ticket' ? 'ticket-detail' : '';
@@ -382,8 +388,18 @@ async function act(element) {
     const words = dueWords().slice(0, state.settings.goal);
     newLesson(state.book, null, words, 'review');
     go('study');
+  } else if (action === 'shelf-tier' && wordShelf) {
+    wordShelf.setTier(id);
+    dialog.close();
+  } else if (action === 'shelf-practice' && wordShelf) {
+    const words = wordShelf.practiceWords();
+    if (!words.length) return;
+    if (state.resume?.book !== wordShelf.book) {
+      newLesson(wordShelf.book, null, words, 'review', wordShelf.route);
+    }
+    go('study');
   } else if (action === 'finish') {
-    const page = state.resume.station || portraitMap.matches ? 'map' : 'review';
+    const page = state.resume.returnTo || (state.resume.station || portraitMap.matches ? 'map' : 'review');
     state.resume = null;
     save();
     go(page);
@@ -394,7 +410,9 @@ async function act(element) {
     mark(word, id, kind, { preview: route()[0] !== 'study' });
     save();
     if (kind === 'blue') await refreshTickets([id, state.book]).catch(console.error);
-    if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id);
+    if (wordShelf) wordShelf.refresh();
+    if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, Boolean(wordShelf));
+    else if (wordShelf) return;
     else if (main.querySelector('#familiarity')?.value) main.querySelector('#familiarity').dispatchEvent(new Event('change'));
     else if (element.isConnected) {
       const restoreFocus = document.activeElement === element;
@@ -405,12 +423,26 @@ async function act(element) {
       if (restoreFocus) marker.focus();
     }
     if (updateStationProgress) await updateStationProgress();
-  } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
+  } else if (['word', 'speak', 'save', 'shelf-save', 'review-word', 'remove'].includes(action)) {
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
-    if (action === 'word') await wordDetail(word, id);
+    if (action === 'word') await wordDetail(word, id, Boolean(wordShelf));
     else if (action === 'speak') speak(word, kind || 'term');
-    else if (action === 'save') {
+    else if (action === 'shelf-save' && wordShelf) {
+      const term = familiarityKey(word);
+      let removed = false;
+      for (const collection of [state.saved, state.custom]) {
+        for (const [key, entry] of Object.entries(collection)) {
+          if (familiarityKey(entry) !== term) continue;
+          delete collection[key];
+          removed = true;
+        }
+      }
+      if (removed) save();
+      else toggleSaved(word, id);
+      wordShelf.refresh();
+      if (dialog.open) await wordDetail(word, id, true);
+    } else if (action === 'save') {
       toggleSaved(word, id);
       const saved = Boolean(state.saved[wordKey(id, word.id)]);
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
@@ -608,7 +640,7 @@ dialog.addEventListener('close', () => {
   if (!dialog.open) restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
-portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'settings'].includes(route()[0])) render(); });
+portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'settings', 'words'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 startOffline();
