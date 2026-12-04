@@ -216,7 +216,7 @@ async function render(keepScroll = false, previousWord = null) {
       markup = await referenceView(page, selected, extra);
       setup = async () => {
         if (page === 'tools') return;
-        const shelf = await setupReference(page, selected, rememberWords, extra);
+        const shelf = await setupReference(page, selected, rememberWords);
         if (version === renderVersion) wordShelf = shelf;
       };
     } else markup = empty('compass', '没有找到这个页面', link('回到地图', 'map', 'map'));
@@ -826,11 +826,15 @@ async function act(element) {
     wordShelf.setTier(id);
     dialog.close();
   } else if (action === 'shelf-practice' && wordShelf) {
-    const words = wordShelf.practiceWords();
-    if (!words.length) return;
-    if (state.resume?.returnTo !== wordShelf.route) {
-      pauseDailyReview(true);
-      newLesson(wordShelf.book, null, words, 'review', wordShelf.route);
+    const book = wordShelf.book;
+    const drafts = book === state.book ? state : state.bookDrafts[book];
+    const words = dailyReviewWords(wordShelf.practiceWords(), book);
+    if (!drafts?.resume && !words.length) return toast('今天的复习已收好');
+    selectBook(book);
+    reconcileActiveDraft();
+    if (!state.resume) {
+      if (!words.length) return toast('今天的复习已收好');
+      newLesson(book, null, words, 'review', undefined, true);
     }
     go('study');
   } else if (action === 'finish') {

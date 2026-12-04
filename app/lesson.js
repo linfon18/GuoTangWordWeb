@@ -308,9 +308,10 @@ export async function lessonView(lesson, sentence) {
     const fill = Math.min(1, Math.max(0, progress * holes / Math.max(1, count) - i));
     return `<i${fill === 1 ? ' class="punched"' : ''} style="--fill:${fill * 100}%"></i>`;
   }).join('');
+  const back = lesson.returnTo || (lesson.station || lesson.dailyReview ? 'map' : 'review');
   return `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
-      <div class="practice-bar"><a class="practice-back" href="#${esc(lesson.returnTo || (lesson.station ? 'map' : 'review'))}" aria-label="${lesson.returnTo ? '返回随身词册' : lesson.station ? '返回地图' : '返回复习'}">
+      <div class="practice-bar"><a class="practice-back" href="#${esc(back)}" aria-label="${lesson.returnTo ? '返回随身词册' : back === 'map' ? '返回地图' : '返回复习'}">
         ${icon('chevron-left')}</a><strong>${esc(lesson.title)}</strong></div>
       <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
     </header>
@@ -520,10 +521,18 @@ export function nextQuestion() {
   if (state.resume.answer) advance(state.resume, state.resume.answer.correct);
 }
 
-export function dailyReviewWords(words) {
+export function dailyReviewWords(words, book) {
   const done = reviewedToday();
-  return words.filter(word => !done.has(familiarityKey(word)))
-    .slice(0, Math.max(0, state.settings.goal - done.size));
+  const remaining = Math.max(0, state.settings.goal - done.size);
+  const eligible = [];
+  for (const word of words) {
+    if (eligible.length >= remaining) break;
+    const term = familiarityKey(word);
+    if (done.has(term) || familiarity(word, word.book || book)?.light === 'blue') continue;
+    done.add(term);
+    eligible.push(word);
+  }
+  return eligible;
 }
 
 export async function reviewView(words, book) {

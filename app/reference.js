@@ -1,4 +1,4 @@
-import { state, save, familiarity, familiarityKey } from './store.js';
+import { state, save, familiarity, familiarityKey, wordKey } from './store.js';
 import { allWords, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
@@ -59,7 +59,7 @@ export async function referenceView(mode, book, origin) {
       ${search(mode === 'words' ? '搜索单词、中文或例句' : '搜索英文或中文')}${filters}</div><div id="matches"></div>`;
 }
 
-async function setupWordShelf(book, showWords, origin) {
+async function setupWordShelf(book, showWords) {
   const region = main.querySelector('#shelf-words');
   const count = main.querySelector('#shelf-count');
   const practice = main.querySelector('#shelf-practice');
@@ -104,7 +104,8 @@ async function setupWordShelf(book, showWords, origin) {
     const emptyLabel = shelfFilter === 'all' ? '没有相符的词' : `暂无${filterLabel}词`;
     count.textContent = `${book.label} · ${matches.length} 词${matches.length ? '' : ` · ${emptyLabel}`}`;
     practice.hidden = shelfFilter === 'all' || !matches.length;
-    practice.textContent = state.resume?.book === book.id ? '接着上一题' : `练这组词 · ${Math.min(state.settings.goal, matches.length)} 词`;
+    const drafts = book.id === state.book ? state : state.bookDrafts[book.id];
+    practice.textContent = drafts?.resume ? '接着上一题' : `练这组词 · ${Math.min(state.settings.goal, matches.length)} 词`;
     const previous = region.scrollTop;
     const active = region.contains(document.activeElement) ? document.activeElement : null;
     const loaded = reset ? 60 : offset;
@@ -133,23 +134,21 @@ async function setupWordShelf(book, showWords, origin) {
   });
   onSearch(value => { shelfQuery = value; update(); });
   update();
+  const cardDue = word => state.records[wordKey(book.id, word.id)]?.legacyCard?.due || 0;
   return {
     book: book.id,
-    route: `words/${book.id}${shelfOrigins.includes(origin) ? `/${origin}` : ''}`,
     refresh: () => update(false),
     setTier(tier) {
       if (!shelfTiers[book.id]?.some(([id]) => id === tier)) return;
       shelfTier = tier;
       update();
     },
-    practiceWords: () => [...matches]
-      .sort((a, b) => String(familiarity(a)?.due || '').localeCompare(String(familiarity(b)?.due || '')))
-      .slice(0, state.settings.goal)
+    practiceWords: () => [...matches].sort((a, b) => cardDue(a) - cardDue(b))
   };
 }
 
-export async function setupReference(mode, book, showWords, origin) {
-  if (mode === 'words' && main.querySelector('.word-shelf')) return setupWordShelf(book, showWords, origin);
+export async function setupReference(mode, book, showWords) {
+  if (mode === 'words' && main.querySelector('.word-shelf')) return setupWordShelf(book, showWords);
   const region = main.querySelector('#matches');
   if (!region) return;
   region.innerHTML = '<p class="loading">正在整理词条…</p>';
