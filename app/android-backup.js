@@ -124,7 +124,7 @@ function importRound(round, book, byBook, byStation, historic) {
       resolved < 0 || resolved >= total || typeof review !== 'boolean' || (!review && !group)) return null;
 
   const wordBook = id => Object.hasOwn(round.reviewEditions || {}, id) ? round.reviewEditions[id] : book;
-  const displayWord = word => word.book === 'custom' ? { ...word, id: personalWordID(word) } : word;
+  const displayWord = word => word.book === 'custom' ? { ...word, id: personalWordID(word), sourceId: word.id } : word;
   const auditKeys = new Set();
   for (const id of list(round.auditIDs)) {
     const word = byBook.get(wordBook(id))?.ids.get(id);

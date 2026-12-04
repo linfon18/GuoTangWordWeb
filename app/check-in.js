@@ -1,4 +1,4 @@
-import { decorateImages, json, wordPhonetic } from './data.js';
+import { decorateImages, json, personalWordID, wordPhonetic } from './data.js';
 import { dateKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
 import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
@@ -120,7 +120,9 @@ export function setupCheckIn(data) {
   const avatar = checkInAvatar();
   let version = 0;
   function selected() {
-    return data.choices.find(word => word.id === state.checkInPictures[data.day]);
+    const id = state.checkInPictures[data.day];
+    return data.choices.find(word => (word.sourceId || word.id) === id) ||
+      data.choices.find(word => word.book === 'custom' && personalWordID(word) === id);
   }
   async function render() {
     const current = ++version;
@@ -138,11 +140,11 @@ export function setupCheckIn(data) {
   pickerButton?.addEventListener('click', async () => {
     const phonetics = state.settings.phonetics === false ? {} : await json('data/widget-phonetics.json').catch(() => ({}));
     if (!canvas.isConnected || !pickerButton.isConnected) return;
-    const active = selected()?.id || '';
+    const active = selected();
     const choices = [{ term: '原签到图', id: '', art: 'journal-counter' }, ...data.choices];
     showDialog('当天的词图', `<div class="check-in-art-grid">${choices.map((word, index) => {
       const ipa = word.id && wordPhonetic(phonetics, word);
-      const checked = word.id === active;
+      const checked = active ? word === active : !word.id;
       return `<button type="button" data-picture-index="${index}" aria-pressed="${checked}">
         <span class="check-in-art-preview">${art(word.art)}${checked ? icon('check') : ''}</span>
         <strong>${esc(word.term)}</strong>${ipa ? `<span class="phonetic">${esc(ipa)}</span>` : ''}</button>`;
@@ -163,7 +165,10 @@ export function setupCheckIn(data) {
     };
     header.querySelector('button').addEventListener('click', () => pick(''));
     for (const control of dialog.querySelectorAll('[data-picture-index]')) {
-      control.addEventListener('click', () => pick(choices[Number(control.dataset.pictureIndex)].id));
+      control.addEventListener('click', () => {
+        const word = choices[Number(control.dataset.pictureIndex)];
+        pick(word.sourceId || word.id);
+      });
     }
     dialog.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     decorateImages(dialog);

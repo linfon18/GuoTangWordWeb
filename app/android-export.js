@@ -315,8 +315,14 @@ async function makeArchive(state, editions) {
     visits[day] = [...byStation.values()].map(visit => ({ ...visit, terms: [...visit.terms] }));
     days[day] = [...new Set(visits[day].flatMap(visit => visit.terms))];
   }
-  const checkInPictures = Object.fromEntries(Object.entries(state.checkInPictures).map(([day, id]) => [day, idFor('custom', id)]));
-  const firstStudyWords = Object.fromEntries(Object.entries(state.firstStudyWords).map(([day, id]) => [day, idFor('custom', id)]));
+  const portableDayPictures = selections => Object.fromEntries(Object.entries(selections).map(([day, id]) => {
+    if (!id.startsWith('personal-')) return [day, id];
+    const word = (state.days[day] || []).map(key => state.records[key])
+      .find(word => word?.book === 'custom' && personalWordID(word) === id);
+    return [day, idFor('custom', word?.sourceId || word?.id || id)];
+  }));
+  const checkInPictures = portableDayPictures(state.checkInPictures);
+  const firstStudyWords = portableDayPictures(state.firstStudyWords);
   const edition = state.book;
   const vocabularyCache = new Map();
   const readVocabulary = async (book, id) => {

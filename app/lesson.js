@@ -386,7 +386,7 @@ function finishWord(lesson, word, correct) {
   if (!state.firstStudyWords[day]) {
     const candidates = firstResolved ? lesson.queue : [word];
     const picture = candidates.find(candidate => candidate.art && candidate.art !== 'jacket-custom');
-    if (picture) state.firstStudyWords[day] = picture.id;
+    if (picture) state.firstStudyWords[day] = picture.sourceId || picture.id;
   }
   if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
     if (correct && light === 'blue' && lesson.wordCount == null) record.lastPassDay = day;
