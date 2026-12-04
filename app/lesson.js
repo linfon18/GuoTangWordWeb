@@ -139,26 +139,29 @@ export async function lessonView() {
   }
   const quiz = lesson.phase === 'quiz';
   if (quiz && lesson.wordCount != null) await resolveQuestion(lesson, word);
-  const key = wordKey(word.book, word.id);
   const chosen = lesson.answer;
   const mode = answerMode(lesson, word);
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',
     spell: '把单词拼回来', dictation: '听声音，把单词拼出来', flip: '翻面猜词' }[mode];
-  const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+  const [phonetics, meanings] = await Promise.all([
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
+    !quiz && word.book !== 'custom' && !word.id.startsWith('user-') ? json('data/meanings.json').catch(() => ({})) : {}
+  ]);
   const ipa = wordPhonetic(phonetics, word);
   const pronunciation = ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : '';
   const reaction = art(`reaction-${chosen ? chosen.correct ? 'good' : 'wrong-matte' : 'ask'}`, 'quiz-reaction');
   let dock = '';
   let content;
   if (!quiz) {
-    dock = `<div class="actions">${button('记好了', 'card-next', 'arrow-right', 'btn primary')}
-      ${button('这些词我熟悉，直接测', 'card-quiz', 'zap')}</div>`;
+    dock = `<div class="actions">${button('这些词我熟悉，直接测', 'card-quiz')}
+      ${button('记好了', 'card-next', 'arrow-right', 'btn primary')}</div>`;
+    const basic = [word.pos, word.meaning].filter(Boolean).join(' ').trim();
+    const extra = Object.hasOwn(meanings, word.term) ? meanings[word.term] : '';
+    const meaning = extra && extra !== basic ? `${basic}\n${extra}` : basic;
     content = `${lessonArt(word.art)}
-      <div class="lesson-card-text"><div class="term-head"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
-        ${lightPicker(word, word.book)}
-        ${iconButton('收藏单词', 'lesson-save', 'bookmark', `aria-pressed="${Boolean(state.saved[key])}"`)}</div>
-      <div class="lesson-word-notes"><p class="meaning"><small>${esc(word.pos)}</small> ${esc(word.meaning)}</p>
-        ${button('单词发音', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div>
+      <div class="lesson-card-text"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
+      <div class="lesson-word-notes"><p class="meaning">${esc(meaning)}</p>
+        ${button('听发音', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div>
       ${word.example ? `<blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
         ${button('听例句', 'lesson-audio/example', 'volume-2', 'btn practice-listen')}</blockquote>` : ''}</div>`;
   } else {
@@ -225,8 +228,8 @@ export async function lessonView() {
     `<i style="--fill:${Math.min(1, Math.max(0, progress * holes / count - i)) * 100}%"></i>`).join('');
   return `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
-      <a class="practice-back" href="#${esc(lesson.returnTo || (lesson.station ? 'map' : 'review'))}" aria-label="${lesson.returnTo ? '返回随身词册' : lesson.station ? '返回地图' : '返回复习'}">
-        ${icon('arrow-left')}<strong>${esc(lesson.title)}</strong></a>
+      <div class="practice-bar"><a class="practice-back" href="#${esc(lesson.returnTo || (lesson.station ? 'map' : 'review'))}" aria-label="${lesson.returnTo ? '返回随身词册' : lesson.station ? '返回地图' : '返回复习'}">
+        ${icon('chevron-left')}</a><strong>${esc(lesson.title)}</strong></div>
       <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
     </header>
     <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article></div>

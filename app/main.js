@@ -560,12 +560,6 @@ async function act(element) {
     state.resume.revealed = true;
     save();
     render(true);
-  } else if (action === 'lesson-save' && current) {
-    toggleSaved(current, current.book);
-    const saved = Boolean(state.saved[wordKey(current.book, current.id)]);
-    playCue(saved ? 'bookmark-in' : 'bookmark-out');
-    element.setAttribute('aria-pressed', String(saved));
-    toast(saved ? '已收进采词簿' : '已移除书签');
   } else if (action === 'lesson-audio' && current) {
     clearTimeout(lessonVoiceTimer);
     speak(current, id);
@@ -807,7 +801,7 @@ document.addEventListener('change', async event => {
 });
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
-  'letter-delete', 'remember', 'lesson-save', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
+  'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
   'save', 'shelf-save']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
