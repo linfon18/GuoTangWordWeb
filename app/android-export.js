@@ -274,36 +274,51 @@ async function makeArchive(state, editions) {
     if (ticket.pinned) pins.push([pin, ticket.pinned]);
   }
 
-  const days = {};
-  const visits = {};
-  const lastDay = dateKey();
-  for (const [day, keys] of Object.entries(state.days)) {
-    const byEdition = new Map();
-    for (const key of keys) {
-      const word = state.records[key];
-      if (!ok(word?.book) || !word.term) continue;
-      const term = familiarityKey(word);
-      if (!byEdition.has(word.book)) byEdition.set(word.book, new Set());
-      byEdition.get(word.book).add(term);
-      if (day === lastDay) {
-        const log = journal(word.book);
-        log.studyDay = timestamp(day);
-        (log.today ||= []).push(idFor(word.book, word.id));
-      }
-    }
-    visits[day] = [...byEdition].map(([bookID, terms]) => ({ bookID, terms: [...terms] }));
-    days[day] = [...new Set(visits[day].flatMap(visit => visit.terms))];
-  }
-  const checkInPictures = Object.fromEntries(Object.entries(state.checkInPictures).map(([day, id]) => [day, idFor('custom', id)]));
-  const firstStudyWords = Object.fromEntries(Object.entries(state.firstStudyWords).map(([day, id]) => [day, idFor('custom', id)]));
-  const edition = state.book;
   const rowCache = new Map();
-  const vocabularyCache = new Map();
   const readGroups = book => {
     if (!ok(book)) return [];
     if (!rowCache.has(book)) rowCache.set(book, groups(book).catch(() => []));
     return rowCache.get(book);
   };
+  const historyChapters = new Map();
+  const days = {};
+  const visits = {};
+  const lastDay = dateKey();
+  for (const [day, keys] of Object.entries(state.days)) {
+    const byStation = new Map();
+    for (const key of keys) {
+      const word = state.records[key];
+      if (!ok(word?.book) || !word.term) continue;
+      const { book } = word;
+      if (!historyChapters.has(book)) {
+        const chapters = new Map();
+        for (const row of await readGroups(book)) {
+          for (const id of row.words) {
+            const nativeID = idFor(book, id);
+            if (!chapters.has(nativeID)) chapters.set(nativeID, row.id);
+          }
+        }
+        historyChapters.set(book, chapters);
+      }
+      const id = idFor(book, word.id);
+      const chapter = historyChapters.get(book).get(id) ?? 0;
+      const term = familiarityKey(word);
+      const visitKey = wordKey(book, chapter);
+      if (!byStation.has(visitKey)) byStation.set(visitKey, { bookID: book, chapter, terms: new Set() });
+      byStation.get(visitKey).terms.add(term);
+      if (day === lastDay) {
+        const log = journal(book);
+        log.studyDay = timestamp(day);
+        (log.today ||= []).push(id);
+      }
+    }
+    visits[day] = [...byStation.values()].map(visit => ({ ...visit, terms: [...visit.terms] }));
+    days[day] = [...new Set(visits[day].flatMap(visit => visit.terms))];
+  }
+  const checkInPictures = Object.fromEntries(Object.entries(state.checkInPictures).map(([day, id]) => [day, idFor('custom', id)]));
+  const firstStudyWords = Object.fromEntries(Object.entries(state.firstStudyWords).map(([day, id]) => [day, idFor('custom', id)]));
+  const edition = state.book;
+  const vocabularyCache = new Map();
   const readVocabulary = async (book, id) => {
     if (!vocabularyCache.has(book)) vocabularyCache.set(book, allWords(book).catch(() => null));
     const vocabulary = await vocabularyCache.get(book);

@@ -397,6 +397,18 @@ export async function decodeAndroidBackup(archive) {
     shared[term] = key;
   }
 
+  const historic = layout !== currentStationLayout ? await json('data/station-layout.json') : {};
+  const visitWord = (term, book, chapter) => {
+    const original = Number(chapter);
+    const station = historic[book]?.legacy[original] ?? original;
+    const row = byStation.get(book)?.get(station);
+    const ids = byBook.get(book)?.ids;
+    for (const id of row?.words || []) {
+      const word = ids?.get(id);
+      if (word && familiarityKey(word) === term) return word;
+    }
+    return findTerm(term, book);
+  };
   const importedHistory = new Map();
   const study = (value, term, word) => {
     const date = day(value);
@@ -406,7 +418,9 @@ export async function decodeAndroidBackup(archive) {
     if (!seen.has(term)) seen.set(term, word || { id: `imported-${term}`, term, book: edition });
   };
   for (const [date, visits] of entries(library.visits)) {
-    for (const visit of list(visits)) for (const term of list(visit?.terms)) study(date, term, findTerm(term, visit.bookID));
+    for (const visit of list(visits)) {
+      for (const term of list(visit?.terms)) study(date, term, visitWord(term, visit.bookID, visit.chapter));
+    }
   }
   for (const [book, journal] of journals) {
     for (const [date, terms] of entries(journal?.dayEdits)) {
@@ -417,7 +431,6 @@ export async function decodeAndroidBackup(archive) {
     for (const term of list(terms)) study(date, term, findTerm(term, edition));
   }
 
-  const historic = layout !== currentStationLayout ? await json('data/station-layout.json') : {};
   for (const [book, journal] of journals) {
     if (!isObject(journal)) throw new Error('安卓存档含有无效的词书记录');
     const { ids } = byBook.get(book);
