@@ -32,6 +32,13 @@ export function masteredCount(book, row, terms) {
   return row.words.filter(id => state.records[wordKey(book, id)]?.light === 'blue').length;
 }
 
+function nextUnstudied(book, stations, terms) {
+  const outstanding = record => !record || (record.previewOnly && record.light !== 'blue');
+  return stations.find(row => terms[row.id]
+    ? terms[row.id].some(term => outstanding(familiarityForKey(term)))
+    : row.words.some(id => outstanding(state.records[wordKey(book, id)])));
+}
+
 export function collectTickets(book, stations, terms) {
   let changed = false;
   for (const row of stations) {
@@ -73,11 +80,15 @@ export function mapView(book, stations, page, terms) {
   const today = state.days[dateKey()]?.length || 0;
   const due = dueWords().length;
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
-  const next = stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
+  const portrait = portraitMap.matches;
+  const next = portrait
+    ? stations.find(row => state.resume?.book === book.id && state.resume.station === row.id)
+      || nextUnstudied(book.id, stations, terms)
+      || stations.find(row => masteredCount(book.id, row, terms) < row.count)
+    : stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
   const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
-  const portrait = portraitMap.matches;
   const board = index => {
     const stops = stations.slice(index * 5, index * 5 + 5);
     if (!stops.length) return `<div class="atlas-empty">${link('去书架选词书', 'books', 'library-big')}</div>`;
@@ -130,7 +141,7 @@ export function mapView(book, stations, page, terms) {
       <footer class="atlas-actions">
         ${link('复习模式', 'review', 'rotate-ccw')}
         ${next ? link('继续学习', state.resume?.book === book.id && state.resume.station ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
-          : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
+          : stations.length ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
       </footer>
     </section>
     ${portrait ? '' : `<section class="atlas-directory">
@@ -198,19 +209,69 @@ export function wordRows(words, book, { remove = false } = {}) {
   }).join('')}</div>`;
 }
 
-export function lightPicker(word, book, light = familiarity(word)?.light) {
+export function lightPicker(word, book, light = familiarity(word)?.light, station = false) {
   const id = `${book}/${enc(word.id)}`;
   const states = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
+  if (station && !light) light = 'red';
   const [next] = states[(states.findIndex(([color]) => color === light) + 1) % states.length];
   const label = states.find(([color]) => color === light)?.[1] || '未学习';
-  return `<button type="button" class="word-light" data-light="${light || 'none'}" data-action="light/${id}/${next}"
-    title="${label} · 切换熟悉度" aria-label="${esc(word.term)}：${label}，切换熟悉度"><span></span></button>`;
+  const glyph = station ? `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6.5"/>
+    <circle cx="8" cy="10" r="1"/><circle cx="16" cy="10" r="1"/>
+    <path d="${{ red: 'M9 16 Q12 11 15 16', yellow: 'M9 14 H15', blue: 'M9 14 Q12 18 15 14' }[light]}"/></svg>` : '<span></span>';
+  return `<button type="button" class="word-light${station ? ' station-light' : ''}" data-light="${light || 'none'}" data-action="light/${id}/${next}"
+    title="${label} · 切换熟悉度" aria-label="${esc(word.term)}：${label}，切换熟悉度">${glyph}</button>`;
 }
 
-export function stationView(book, details) {
+export function stationProgress(book, { group, words, collection }, terms) {
+  const key = stageKey(book, group.id);
+  const next = nextUnstudied(book, collection, terms);
+  const draft = state.resume?.book === book && state.resume.station === group.id;
+  const known = words.filter(word => familiarity(word)?.light === 'blue').length;
+  let label = draft ? '继续当前进度' : state.stations[key] ? '重温本站' : '从这站开始';
+  let disabled = true;
+  if (words.length && known === words.length) label = '本站已通关';
+  else if (next && group.id > next.id && !draft) label = '完成前一站后开放';
+  else if (!words.length) label = '本站暂无单词';
+  else disabled = false;
+  return { known, label, disabled, collected: Boolean(state.tickets[key]) };
+}
+
+function portraitStation(book, details, terms, phonetics, fallback) {
+  const { group, words } = details;
+  const { known, label, disabled, collected } = stationProgress(book.id, details, terms);
+  const back = book.id === state.book ? 'map' : `book/${book.id}`;
+  return `<div class="station-paper">
+    <header class="station-paper-header">
+      <a href="#${back}" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a>
+      <span>${esc(book.label)}</span>
+    </header>
+    <section class="station-paper-banner">
+      ${art(words[0]?.art || group.art || fallback)}
+      <div><strong>第 ${esc(group.id)} 站</strong><h1>${esc(group.title)}</h1></div>
+    </section>
+    <div class="station-paper-heading"><h2>本站单词</h2><output id="station-known">已记住 ${known}/${words.length}</output></div>
+    <div class="station-paper-words">${words.map(word => {
+      const id = `${book.id}/${enc(word.id)}`;
+      const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+      return `<article class="station-paper-word">
+        ${lightPicker(word, book.id, familiarity(word)?.light, true)}
+        <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
+          <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
+          <span>${esc(word.meaning)}</span>
+        </button>
+        ${iconButton('收藏单词', `save/${id}`, 'bookmark', `aria-pressed="${Boolean(state.saved[wordKey(book.id, word.id)])}"`)}
+      </article>`;
+    }).join('')}</div>
+    <p id="station-ticket" class="station-paper-ticket">${collected ? '已收藏' : '通关票根'} · ${esc(group.ticket)}</p>
+    <footer class="station-paper-dock"><button id="station-start" type="button" data-action="start/${book.id}/${group.id}" ${disabled ? 'disabled' : ''}>${label}</button></footer>
+  </div>`;
+}
+
+export function stationView(book, details, terms, phonetics) {
   const { group, words, index, collection } = details;
   const done = state.stations[stageKey(book.id, group.id)];
   const fallback = book.id === '01' ? `01-${String(Math.min(index * 5 + 1, 25)).padStart(2, '0')}` : maps[book.id];
+  if (portraitMap.matches) return portraitStation(book, details, terms, phonetics, fallback);
   return `${link('返回地图', book.id === state.book ? 'map' : `book/${book.id}`, 'arrow-left', 'back-link')}
     <section class="station-banner">${art(group.art || fallback)}<div><span class="eyebrow">第 ${esc(group.id)} 站${done ? ' · 已盖章' : ''}</span>
     <h1>${esc(group.title)}</h1><p>${esc(group.ticket)} · ${words.length} 词</p>
