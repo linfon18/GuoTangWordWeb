@@ -1,4 +1,4 @@
-import { state, dateKey, encounter, familiarity, familiarityKey, mark, restore, reviewedToday, save, wordKey } from './store.js';
+import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
@@ -91,7 +91,7 @@ async function resolveQuestion(lesson, word) {
       values.push(text);
     }
   };
-  const book = word.sourceBook || word.book;
+  const book = word.book;
   let candidates = await questionPool(lesson, book);
   if (!candidates.length && lesson.station && book === lesson.book && book !== 'custom') {
     const { byId } = await wordsAt(book, lesson.station).catch(() => ({ byId: new Map() }));
@@ -294,8 +294,9 @@ export function grade(value, direct) {
   lesson.answer = { value, correct };
   if (!lesson.answer.correct && lesson.wordCount != null) {
     lesson.attempts[wordKey(word.book, word.id)] = 1;
-    mark(word, word.book, 'red');
+    markMissedAnswer(word, word.book);
   }
+  lesson.streakBeforeAnswer = lesson.streak || 0;
   lesson.streak = lesson.answer.correct ? (lesson.streak || 0) + 1 : 0;
   delete lesson.selection;
   delete lesson.spelling;
@@ -338,6 +339,7 @@ function advance(lesson, correct) {
   const key = wordKey(word.book, word.id);
   if (lesson.wordCount != null) {
     if (!correct) {
+      markMissedAnswer(word, word.book, true);
       const { questionOptions, ...retry } = word;
       const written = ['spell', 'dictation'].includes(retry.questionKind);
       lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });
@@ -354,6 +356,7 @@ function advance(lesson, correct) {
   }
   lesson.position++;
   lesson.answer = null;
+  delete lesson.streakBeforeAnswer;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
   if (lesson.position === lesson.queue.length) {

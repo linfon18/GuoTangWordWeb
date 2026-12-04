@@ -246,11 +246,27 @@ export function mark(word, book, light, { studied = false, preview = false, revi
   if (reviewPass) state.records[key].lastPassDay = dateKey();
   Object.defineProperty(state.lights, term, { value: key, enumerable: true, writable: true, configurable: true });
   if (studied) {
+    const level = light === 'blue' ? 2 : reviewPass ? 1 : 0;
+    next.setHours(0, 0, 0, 0);
+    state.records[key].legacyCard = { level, due: next.getTime(), difficult: light === 'red' };
     const today = dateKey();
     state.days[today] ||= [];
     if (!state.days[today].some(id => state.records[id] && familiarityKey(state.records[id]) === term)) state.days[today].push(key);
   }
   return state.records[key];
+}
+
+export function markMissedAnswer(word, book, advanced = false) {
+  const previous = state.records[wordKey(book, word.id)];
+  let card = previous?.legacyCard;
+  if (card === undefined && previous?.due && !previous.previewOnly) {
+    const level = previous.light === 'blue' ? 2 : previous.light === 'yellow' && previous.lastPassDay ? 1 : 0;
+    card = { level, due: new Date(`${previous.due}T00:00:00`).getTime() };
+  }
+  const record = mark(word, book, 'red');
+  if (advanced) card = { level: 0, due: new Date(`${record.due}T00:00:00`).getTime() };
+  // A wrong answer can set the shared light before the journal has a card.
+  record.legacyCard = card ? { ...card, difficult: true } : null;
 }
 
 export function markFamiliarity(word, book, light, encountered = false) {

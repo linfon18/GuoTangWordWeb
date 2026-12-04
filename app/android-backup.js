@@ -174,6 +174,7 @@ function importRound(round, book, byBook, byStation, historic) {
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,
     festivalPending: round.earnedFestival === true && !round.festivalPlayed,
+    streakBeforeAnswer: answer ? consecutive : undefined,
     streak: answer?.correct === false ? 0 : consecutive + Number(answer?.correct === true)
   };
 }
@@ -362,6 +363,13 @@ export async function decodeAndroidBackup(archive) {
       if (!word || !Number.isInteger(card?.level) || typeof card.due !== 'number' || !day(card.due)) continue;
       const key = ensureRecord({ ...word, id: displayID(book, word) });
       records[key].legacyCard = { level: card.level, due: card.due, difficult: difficult.has(id) };
+    }
+    for (const id of difficult) {
+      const word = ids.get(id);
+      if (!word) continue;
+      const key = wordKey(book, displayID(book, word));
+      const record = records[key];
+      if (record?.light === 'red' && record.legacyCard === undefined) record.legacyCard = null;
     }
     for (const id of list(journal.saved)) {
       const word = ids.get(id);

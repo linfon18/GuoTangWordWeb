@@ -112,7 +112,7 @@ async function portableRound(draft, idFor, readGroups, readVocabulary) {
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
     selectedID, spelling: draft.spelling || undefined,
     answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,
-    consecutive: Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
+    consecutive: draft.streakBeforeAnswer ?? Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
   };
 }
@@ -186,7 +186,7 @@ async function makeArchive(state, editions) {
       manuallyMastered: word.manuallyMastered, lastPassDay: word.lastPassDay };
     const log = journal(word.book);
     if (!Object.hasOwn(log.cards, id)) {
-      if (due) log.cards[id] = { level, due };
+      if (due && word.legacyCard !== null) log.cards[id] = { level, due };
       if (word.light === 'red') log.difficult.push(id);
     }
   }
