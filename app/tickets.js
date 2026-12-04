@@ -99,8 +99,8 @@ function thanksSeal(motif, ink) {
   return `<span class="ticket-thanks-motif" style="--seal-ink:${ink}" aria-hidden="true"><canvas data-motif="${esc(motif)}"></canvas></span>`;
 }
 
-export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink, full = false }) {
-  return `<div class="ticket-face${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
+export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink, full = false, paper = false }) {
+  return `<div class="ticket-face${paper ? ' ticket-paper' : ''}${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
     ${locked ? '<span class="ticket-locked-label">未收藏</span>' : ''}
@@ -207,7 +207,7 @@ export async function ticketList(books, requestedCategory) {
   };
   const row = (face, inPocket) => {
     const slot = faces.push(face) - 1;
-    const markup = ticketFace(inPocket ? face : { ...face, source: '' });
+    const markup = ticketFace({ ...face, source: inPocket ? face.source : '', full: true, paper: true });
     return `<article class="cabinet-row" data-face="${slot}">
       ${face.key ? `<a href="#journal/ticket/${enc(face.key)}${category ? `/${enc(category)}` : ''}" aria-label="${esc(face.name)}"${inPocket ? ` data-ticket-print="${esc(face.key)}"` : ''}>${markup}</a>` : markup}
       ${face.requirement ? `<p>${esc(face.requirement)}</p>` : ''}
@@ -235,7 +235,7 @@ export async function ticketList(books, requestedCategory) {
   return {
     faces,
     markup: `<section class="ticket-cabinet">
-      <a href="#journal" class="icon-btn" aria-label="返回旅行手帐">${icon('arrow-left')}</a>
+      <div class="cabinet-back"><a href="#journal" class="icon-btn" aria-label="返回旅行手帐">${icon('arrow-left')}</a></div>
       <header><h1>票根收藏</h1>
         ${collected.length ? '' : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}
         <nav class="cabinet-categories" aria-label="票根分类">${categories.map(([id, label]) =>
@@ -258,7 +258,7 @@ export function setupTicketList(root, faces, rememberScroll) {
     if (!active || !row.isConnected) return;
     const print = row.querySelector('[data-ticket-print]');
     if (print && updated.source === face.source && updated.glyph === face.glyph) return;
-    row.querySelector('.ticket-face').outerHTML = ticketFace(updated);
+    row.querySelector('.ticket-face').outerHTML = ticketFace({ ...updated, full: true, paper: true });
     drawTicketMark(row, updated.glyph);
     decorateImages(row);
   }
@@ -299,7 +299,7 @@ function thanksView(key, ticket, returnRoute) {
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
       <div class="ticket-detail-preview">
-        ${ticketFace({ ...face, full: true })}
+        ${ticketFace({ ...face, full: true, paper: true })}
         <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
       </div>
       <div class="ticket-detail-content">
@@ -358,7 +358,7 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
       <div class="ticket-detail-preview">
-        ${ticketFace({ source, label, name, serial, mark, glyph, full: true })}
+        ${ticketFace({ source, label, name, serial, mark, glyph, full: true, paper: true })}
         <div class="ticket-detail-actions">
           ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
           ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
