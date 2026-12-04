@@ -5,12 +5,13 @@ import { lightPicker, portraitMap, stageKey } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false) {
   const terms = new Set();
-  const unique = words.filter(word => {
+  let unique = words.filter(word => {
     const term = familiarityKey(word);
     if (terms.has(term)) return false;
     terms.add(term);
     return true;
   }).map(word => ({ ...word, book: word.book || book }));
+  if (group) unique = unique.slice(0, 25);
   const resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',

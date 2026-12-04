@@ -44,8 +44,11 @@ export function masteredCount(book, row, terms) {
   return row.words.filter(id => state.records[wordKey(book, id)]?.light === 'blue').length;
 }
 
+function outstanding(record) {
+  return !record || (record.previewOnly && record.light !== 'blue');
+}
+
 function stationOutstanding(book, row, terms) {
-  const outstanding = record => !record || (record.previewOnly && record.light !== 'blue');
   return terms[row.id] ? terms[row.id].some(term => outstanding(familiarityForKey(term)))
     : row.words.some(id => outstanding(state.records[wordKey(book, id)]));
 }
@@ -56,6 +59,11 @@ function nextUnstudied(book, stations, terms) {
 
 export function stationFinished(book, row, terms) {
   return Boolean(row?.count) && !stationOutstanding(book, row, terms);
+}
+
+export function stationStudyWords(words) {
+  const unstudied = words.filter(word => outstanding(familiarity(word)));
+  return unstudied.length ? unstudied : words.filter(word => familiarity(word)?.light !== 'blue');
 }
 
 export function collectTickets(book, stations, terms, receipt) {

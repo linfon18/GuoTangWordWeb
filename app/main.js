@@ -2,7 +2,8 @@ import { state, activateStationDraft, dateKey, decodeBackup, dueWords, familiari
   mark, playerAvatar, restore, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
-import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey, stationFinished, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
+import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
+  stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
@@ -640,6 +641,8 @@ async function act(element) {
     const data = pending ? null : await stationLookup({ id }, sub);
     if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
     if (!pending && !data.words.length) return toast('本站暂无单词');
+    const words = data && stationStudyWords(data.words);
+    if (words && !words.length) return toast('本站已通关');
     selectBook(id);
     pauseDailyReview(true);
     if (pending) {
@@ -653,7 +656,7 @@ async function act(element) {
         ${button('重新开始', `restart/${id}/${sub}/${action}`, 'rotate-ccw')}</div>`);
       return;
     }
-    newLesson(id, data.group, data.words, action === 'quiz' ? 'quiz' : 'learn');
+    newLesson(id, data.group, words, action === 'quiz' ? 'quiz' : 'learn');
     go('study');
   } else if (action === 'resume') {
     dialog.close();
@@ -661,8 +664,10 @@ async function act(element) {
   } else if (action === 'restart') {
     const { group, words } = await stationLookup({ id }, sub);
     if (!words.length) return toast('本站暂无单词');
+    const remaining = stationStudyWords(words);
+    if (!remaining.length) return toast('本站已通关');
     dialog.close();
-    newLesson(id, group, words, kind === 'quiz' ? 'quiz' : 'learn');
+    newLesson(id, group, remaining, kind === 'quiz' ? 'quiz' : 'learn');
     go('study');
   } else if (action === 'card-next') {
     await turnWord(nextCard);
