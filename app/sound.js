@@ -12,15 +12,23 @@ let effectsContext;
 const effects = new Map();
 const effectSources = new Set();
 
-export function stopAudio() {
-  generation++;
+function releasePlayer() {
   player.onended = null;
   player.onerror = null;
-  player.pause();
-  onPlaybackChange?.(false);
-  onPlaybackChange = null;
+  if (player.hasAttribute('src')) {
+    player.pause();
+    player.removeAttribute('src');
+    player.load();
+  }
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = null;
+}
+
+export function stopAudio() {
+  generation++;
+  releasePlayer();
+  onPlaybackChange?.(false);
+  onPlaybackChange = null;
   window.speechSynthesis?.cancel();
 }
 
@@ -100,6 +108,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
   onPlaybackChange = playbackChange;
   const complete = () => {
     if (id !== generation) return;
+    releasePlayer();
     onPlaybackChange?.(false);
     onPlaybackChange = null;
     onEnd?.();
@@ -124,7 +133,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
       return;
     } catch {
       if (id !== generation) return;
-      player.onended = null;
+      releasePlayer();
     }
   }
   const synth = window.speechSynthesis;
@@ -145,7 +154,13 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
 
 export function voiceSample(name) {
   stopAudio();
+  const id = generation;
   player.src = url(`assets/VoiceSamples/${name}.m4a`);
   player.playbackRate = Number(state.settings.rate) || 1;
-  player.play().catch(() => toast('这段发音暂时无法播放'));
+  player.onended = releasePlayer;
+  player.play().catch(() => {
+    if (id !== generation) return;
+    releasePlayer();
+    toast('这段发音暂时无法播放');
+  });
 }

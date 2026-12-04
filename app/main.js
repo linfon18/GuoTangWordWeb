@@ -1,5 +1,5 @@
 import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, save, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json, preloadArt } from './data.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
@@ -28,6 +28,7 @@ let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
 let pendingArtPreload;
+let cancelArtSchedule;
 let turningWord = false;
 let closingWordCard;
 const navigation = document.querySelector('#navigation');
@@ -55,6 +56,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null) {
+  cancelArtSchedule?.();
+  cancelArtSchedule = null;
   const version = ++renderVersion;
   const [page, arg, extra] = route();
   const apply = () => Promise.resolve().then(async () => {
@@ -181,6 +184,7 @@ async function render(keepScroll = false, previousWord = null) {
       <a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
       <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
+    releaseImages(main);
     main.innerHTML = markup;
     if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
@@ -192,6 +196,7 @@ async function render(keepScroll = false, previousWord = null) {
     await apply();
   } catch (error) {
     if (version !== renderVersion) return;
+    releaseImages(main);
     main.innerHTML = empty('wifi-off', navigator.onLine ? '暂时打不开这个页面' : '此页尚未下载到设备',
       `${button('重试', 'reload', 'rotate-ccw')}${link('回到地图', 'map', 'map')}`);
     console.error(error);
@@ -236,18 +241,27 @@ function scheduleNextLessonArt(lesson, version) {
 
   function warmNextArt() {
     const start = () => {
+      cancelArtSchedule = null;
       const connection = navigator.connection;
       if (version !== renderVersion || document.hidden || pendingArtPreload ||
           connection?.saveData || /2g$/.test(connection?.effectiveType)) return;
       pendingArtPreload = preloadArt(key).catch(() => {}).finally(() => { pendingArtPreload = null; });
     };
-    if (window.requestIdleCallback) window.requestIdleCallback(start, { timeout: 1000 });
-    else setTimeout(start, 120);
+    if (window.requestIdleCallback) {
+      const idle = window.requestIdleCallback(start, { timeout: 1000 });
+      cancelArtSchedule = () => window.cancelIdleCallback(idle);
+    } else {
+      const timer = setTimeout(start, 120);
+      cancelArtSchedule = () => clearTimeout(timer);
+    }
   }
 
   const current = main.querySelector('.lesson-card .lesson-art');
   if (!current || (current.complete && current.naturalWidth)) warmNextArt();
-  else current.addEventListener('load', warmNextArt, { once: true });
+  else {
+    current.addEventListener('load', warmNextArt, { once: true });
+    cancelArtSchedule = () => current.removeEventListener('load', warmNextArt);
+  }
 }
 
 function playLessonPrompt(word, automatic = false) {
@@ -903,10 +917,16 @@ dialog.addEventListener('cancel', event => {
   closeWordCard();
 });
 dialog.addEventListener('close', () => {
+  if (!dialog.open) releaseImages(dialog);
   if (dialog.dataset.view === 'word-card') stopAudio();
   offlineTask?.pending?.abort();
   offlineTask = null;
   if (!dialog.open) restorePending = null;
+});
+window.addEventListener('pagehide', () => {
+  cancelArtSchedule?.();
+  cancelArtSchedule = null;
+  stopLessonVoice();
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {

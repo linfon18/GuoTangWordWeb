@@ -1,5 +1,5 @@
 import { state, save, familiarity, familiarityKey } from './store.js';
-import { allWords, decorateImages, json, wordPhonetic } from './data.js';
+import { allWords, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
@@ -202,6 +202,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
   const ipa = wordPhonetic(phonetics, word);
   const id = `${book}/${enc(word.id)}`;
   if (portraitMap.matches) {
+    releaseImages(dialog);
     dialog.dataset.view = 'word-card';
     dialog.setAttribute('aria-labelledby', 'word-card-title');
     dialog.innerHTML = `<header class="word-card-header">

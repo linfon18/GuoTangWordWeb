@@ -2,6 +2,7 @@ import { familiarityKey, state } from './store.js';
 
 const requests = new Map();
 const packRequests = new Map();
+const imageSessions = new WeakMap();
 const base = new URL('../', import.meta.url);
 export const url = path => new URL(path, base).href;
 
@@ -146,31 +147,54 @@ export async function preloadArt(key) {
   }
 }
 
-export async function decorateImages(root) {
-  const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
+export function releaseImages(root) {
+  imageSessions.get(root)?.();
+  imageSessions.delete(root);
+}
+
+export function decorateImages(root) {
+  releaseImages(root);
+  const images = root.querySelectorAll('img[data-art]');
+  if (!images.length) return;
+  const pending = new Set();
+  let active = true;
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
     entries.forEach(entry => {
       if (!entry.isIntersecting) return;
       observer.unobserve(entry.target);
       load(entry.target);
     });
-  }, { rootMargin: '250px' });
+  }, { rootMargin: '250px' }) : null;
+  imageSessions.set(root, () => {
+    active = false;
+    observer?.disconnect();
+    for (const release of pending) release();
+  });
   async function load(img) {
     try {
       const { blob, original } = await displayArt(img.dataset.art, img.hasAttribute('data-full-art'));
-      if (!blob || !img.isConnected) return;
+      if (!active || !blob || !img.isConnected) return;
       const source = URL.createObjectURL(blob);
-      img.addEventListener('load', () => {
+      const release = () => {
+        img.removeEventListener('load', loaded);
+        img.removeEventListener('error', release);
         URL.revokeObjectURL(source);
+        pending.delete(release);
+      };
+      const loaded = () => {
+        release();
         if (original) {
           img.dataset.originalArt = '';
           img.style.setProperty('--original-art-width', `${img.naturalWidth}px`);
         }
-      }, { once: true });
-      img.addEventListener('error', () => URL.revokeObjectURL(source), { once: true });
+      };
+      pending.add(release);
+      img.addEventListener('load', loaded);
+      img.addEventListener('error', release);
       img.src = source;
     } catch {}
   }
-  root.querySelectorAll('img[data-art]').forEach(img => {
+  images.forEach(img => {
     if (observer) observer.observe(img);
     else load(img);
   });

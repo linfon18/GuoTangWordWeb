@@ -1,4 +1,4 @@
-import { artPath, media } from './data.js';
+import { artPath, media, releaseImages } from './data.js';
 
 export const main = document.querySelector('main');
 export const dialog = document.querySelector('#dialog');
@@ -56,6 +56,7 @@ export function toast(message) {
 }
 
 export function showDialog(heading, content) {
+  releaseImages(dialog);
   delete dialog.dataset.view;
   dialog.removeAttribute('aria-labelledby');
   dialog.innerHTML = `<header><h2>${esc(heading)}</h2>${iconButton('关闭', 'close', 'x')}</header>${content}`;
