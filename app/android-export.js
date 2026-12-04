@@ -137,6 +137,7 @@ async function makeArchive(state, editions) {
   const journals = Object.create(null);
   const progress = Object.create(null);
   const pins = [];
+  const souvenirLetters = [];
   const supported = new Set(editions);
   const ok = book => supported.has(book);
   const journal = book => journals[book] ||= { cards: Object.create(null), stickers: [], saved: [], difficult: [] };
@@ -224,6 +225,11 @@ async function makeArchive(state, editions) {
   }
   for (const [key, ticket] of Object.entries(state.tickets)) {
     const { book, id } = ticket;
+    if (book === 'thanks' && ticket.souvenir) {
+      souvenirLetters.push(ticket.souvenir);
+      if (ticket.pinned) pins.push([key, ticket.pinned]);
+      continue;
+    }
     if (!ok(book) || !Number.isSafeInteger(id) || id <= 0) continue;
     const log = journal(book);
     const filed = timestamp(ticket.date);
@@ -323,6 +329,7 @@ async function makeArchive(state, editions) {
     library: {
       format: 6, activeBook: edition, completedGuide: state.guideComplete, journals, changes, progress, days, visits,
       reviewed: state.reviewed, checkInPictures, firstStudyWords, hasSettled: state.hasSettled,
+      souvenirLetters,
       homeTicketIDs: pins.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([pin]) => pin),
       festivalRemainder: state.festivalRemainder, reviewLimit: settings.goal, playerName: settings.name,
       auditBlue: settings.auditBlue === true,

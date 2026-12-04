@@ -1,7 +1,7 @@
 import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
-import { pocketTickets } from './tickets.js';
+import { collectedTickets, pocketTickets } from './tickets.js';
 
 export function journalHome(catalog, atlas) {
   const now = new Date();
@@ -15,7 +15,7 @@ export function journalHome(catalog, atlas) {
       <span class="week-star" aria-hidden="true">${count ? '★' : '✦'}</span>
       <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
   }).join('');
-  const tickets = Object.values(state.tickets).reverse();
+  const tickets = collectedTickets();
   const albums = catalog.map(book => {
     const details = atlas.books[book.id];
     const color = /^[a-f\d]{6}$/i.test(details?.color) ? `#${details.color}` : '#214d68';
@@ -38,7 +38,7 @@ export function journalHome(catalog, atlas) {
     </section>
     <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
     <a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
-      <div class="journal-pocket-fan">${tickets.length ? pocketTickets().map(ticket =>
+      <div class="journal-pocket-fan">${tickets.length ? pocketTickets(tickets).map(ticket =>
         `<span>${art(ticket.art || 'guide-mail')}<strong>${esc(ticket.name)}</strong></span>`).join('') : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
       <div class="journal-pocket-tab">${icon('ticket')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div></a>
   </div>`;

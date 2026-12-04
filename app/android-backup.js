@@ -1,5 +1,6 @@
 import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
 import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordSnapshot } from './store.js';
+import { thanksDesign } from './thanks.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
 
@@ -244,6 +245,18 @@ export async function decodeAndroidBackup(archive) {
   const byTerm = new Map();
   const byStation = new Map();
   const pins = list(library.homeTicketIDs);
+  for (const letter of list(library.souvenirLetters)) {
+    if (!isObject(letter)) continue;
+    const id = String(letter.serial ?? letter.id ?? '');
+    if (!id) continue;
+    const key = `thanks/${id}`;
+    if (Object.hasOwn(tickets, key)) continue;
+    const face = thanksDesign(letter);
+    tickets[key] = {
+      book: 'thanks', id, name: face.name, art: face.source, date: timestamp(letter.date) || undefined,
+      pinned: pins.indexOf(key) + 1 || undefined, souvenir: letter
+    };
+  }
   const journals = entries(library.journals);
   const progress = entries(library.progress);
   const origins = new Set([edition, ...journals.map(([book]) => book)]);
@@ -493,7 +506,6 @@ export async function decodeAndroidBackup(archive) {
     notices.push('部分练习或结算');
   }
   if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
-  if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,

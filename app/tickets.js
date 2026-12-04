@@ -1,17 +1,36 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { dateKey, state } from './store.js';
+import { offeredThanks, thanksDesign } from './thanks.js';
 import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
-const collectedTickets = () => Object.entries(state.tickets).sort(([, a], [, b]) => filedDate(b) - filedDate(a));
+
+export function collectedTickets() {
+  const tickets = [];
+  const letters = new Map();
+  for (const entry of Object.entries(state.tickets)) {
+    const [, ticket] = entry;
+    if (ticket.book !== 'thanks') {
+      tickets.push(entry);
+      continue;
+    }
+    const { group } = thanksDesign(ticket.souvenir);
+    const previous = letters.get(group)?.[1];
+    if (!previous || (ticket.pinned && !previous.pinned) ||
+        (Boolean(ticket.pinned) === Boolean(previous.pinned) && filedDate(ticket) < filedDate(previous))) {
+      letters.set(group, entry);
+    }
+  }
+  return [...letters.values(), ...tickets].sort(([, a], [, b]) => filedDate(b) - filedDate(a));
+}
 
 function featuredTickets(tickets) {
   const pinned = tickets.filter(([, ticket]) => ticket.pinned).sort(([, a], [, b]) => a.pinned - b.pinned);
   return [...pinned, ...tickets.filter(([, ticket]) => !ticket.pinned)].slice(0, 3);
 }
 
-export const pocketTickets = () => featuredTickets(collectedTickets()).map(([, ticket]) => ticket);
+export const pocketTickets = tickets => featuredTickets(tickets).map(([, ticket]) => ticket);
 export const ticketListRoute = category => `journal/tickets${category ? `/${enc(category)}` : ''}`;
 const ticketInk = [34, 87, 106];
 
@@ -20,12 +39,13 @@ export function drawTicketMark(root, glyph) {
   if (canvas && glyph) {
     drawStamp(canvas, glyph, { size: Math.round(31 * Math.min(devicePixelRatio || 1, 3)), ink: ticketInk });
   }
-  const motif = root.querySelector('.ticket-thanks-motif canvas');
-  if (motif) drawThanksMotif(motif, motif.dataset.motif);
+  for (const motif of root.querySelectorAll('.ticket-thanks-motif canvas')) {
+    drawThanksMotif(motif, motif.dataset.motif, motif.closest('.thanks-letter') ? 33 : 25);
+  }
 }
 
-function drawThanksMotif(canvas, motif) {
-  const size = Math.round(25 * Math.min(devicePixelRatio || 1, 3));
+function drawThanksMotif(canvas, motif, width) {
+  const size = Math.round(width * Math.min(devicePixelRatio || 1, 3));
   if (motif !== 'soda' && motif !== 'lamp') {
     drawStamp(canvas, motif, { size, ink: [255, 255, 255] });
     return;
@@ -60,20 +80,21 @@ function drawThanksMotif(canvas, motif) {
   }
 }
 
-export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif }) {
+function thanksSeal(motif, ink) {
+  return `<span class="ticket-thanks-motif" style="--seal-ink:${ink}" aria-hidden="true"><canvas data-motif="${esc(motif)}"></canvas></span>`;
+}
+
+export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink }) {
   return `<div class="ticket-face${locked ? ' ticket-face-locked' : ''}">${source ? art(source) : ''}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
     ${locked ? '<span class="ticket-locked-label">未收藏</span>' : ''}
-    ${motif ? `<span class="ticket-thanks-motif" aria-hidden="true"><canvas data-motif="${esc(motif)}"></canvas></span>` :
+    ${motif ? thanksSeal(motif, locked ? '#6c6c6c' : ink) :
       `<div class="ticket-face-stamp" aria-hidden="true">${glyph ? '<canvas></canvas>' : icon('award')}<small>${esc(mark)}</small></div>`}
   </div>`;
 }
 
-const thanksDesigns = [
-  ['橘子汽水', 'soda', 'soda'], ['海岸邮戳', 'coast', '\u26f5'], ['星灯小站', 'lamp', 'lamp'],
-  ['潮汐灯塔', 'lighthouse', '\u224b'], ['月亮邮航', 'voyage', '\u263e']
-];
+const datedSerial = (serial, date) => `${serial}${date ? ` · ${dateKey(new Date(date)).replaceAll('-', '/')}` : ''}`;
 
 export async function ticketList(books, requestedCategory) {
   const categories = [['', '全部'], ['thanks', '感谢来信'], ...books.map(book => [book.id, book.label])];
@@ -87,14 +108,18 @@ export async function ticketList(books, requestedCategory) {
   const labels = new Map(categories);
   const faces = [];
   const earnedFace = ([key, ticket]) => {
+    const date = filedDate(ticket);
+    if (ticket.book === 'thanks') {
+      const face = thanksDesign(ticket.souvenir);
+      return { ...face, key, serial: datedSerial(face.serial, date) };
+    }
     const chapter = chapters.get(ticket.book)?.find(row => row.id === (ticket.destination || ticket.id));
     const label = labels.get(ticket.book) || '旅行票根';
-    const date = filedDate(ticket);
     const mark = `${String(ticket.book || '').toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
     const archived = key !== `${ticket.book}/${ticket.id}`;
     return {
       key, ticket, chapter, archived, label, mark, name: ticket.name || ticket.title || label,
-      serial: `№ ${String(ticket.id).padStart(3, '0')}${date ? ` · ${dateKey(new Date(date)).replaceAll('-', '/')}` : ''}`,
+      serial: datedSerial(`№ ${String(ticket.id).padStart(3, '0')}`, date),
       source: ticket.art || chapter?.art || `jacket-${ticket.book}`,
       glyph: archived ? '\u2726' : chapter ? stampGlyph(chapter) || defaultMark : defaultMark
     };
@@ -113,9 +138,10 @@ export async function ticketList(books, requestedCategory) {
   let content = section(collected.some(([, ticket]) => ticket.pinned) ? '首页票根' : '最近收藏', featured.map(earnedFace));
   content += section('其余收藏', earned.map(earnedFace));
   if (!category || category === 'thanks') {
-    content += section('感谢来信', thanksDesigns.map(([name, art, motif], index) => ({
-      name, source: `thank-${art}`, label: '赞助感谢票', serial: `0${index + 1} / 05`, locked: true, motif
-    })));
+    const claimed = new Set(collected.filter(([, ticket]) => ticket.book === 'thanks')
+      .map(([, ticket]) => thanksDesign(ticket.souvenir).group));
+    const locked = offeredThanks.filter(face => !claimed.has(face.group));
+    content += section('感谢来信', locked.map(face => ({ ...face, locked: true })));
   }
   for (const book of availableBooks) {
     content += section(book.label, chapters.get(book.id).filter(chapter => !Object.hasOwn(state.tickets, `${book.id}/${chapter.id}`)).map(chapter => ({
@@ -187,9 +213,34 @@ export function setupTicketList(root, faces, rememberScroll) {
   };
 }
 
+function thanksView(key, ticket, returnRoute) {
+  const design = thanksDesign(ticket.souvenir);
+  const date = filedDate(ticket);
+  const face = { ...design, serial: datedSerial(design.serial, date) };
+  const letterDate = date ? dateKey(new Date(date)).split('-').map(Number) : null;
+  return {
+    ...face, key, ticket, illustrations: [],
+    markup: `<section class="ticket-detail-view">
+      <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
+      ${ticketFace(face)}
+      <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
+      <section class="thanks-letter" style="--seal-ink:${face.ink}">
+        <header><span>${icon('mail')} 果糖的感谢信</span>
+          ${letterDate ? `<time datetime="${dateKey(new Date(date))}">${letterDate[0]}年${letterDate[1]}月${letterDate[2]}日</time>` : ''}</header>
+        <div class="thanks-letter-heading">${thanksSeal(face.motif, face.ink)}<div><h2>${esc(face.name)}</h2><small>感谢票  ${esc(design.serial)}</small></div></div>
+        <p><strong>亲爱的小旅人，</strong></p>
+        <p>${esc(face.message)} 谢谢你支持免费的学习软件。</p>
+        <p class="thanks-letter-signature"><strong>果糖</strong></p>
+      </section>
+      <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+    </section>`
+  };
+}
+
 export async function ticketView(key, books, returnRoute = ticketListRoute('')) {
   const ticket = Object.hasOwn(state.tickets, key) ? state.tickets[key] : null;
   if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', returnRoute, 'arrow-left')) };
+  if (ticket.book === 'thanks') return thanksView(key, ticket, returnRoute);
   const book = books.find(book => book.id === ticket.book);
   const station = ticket.destination || ticket.id;
   const [details, phonetics, archiveWords] = await Promise.all([
@@ -210,8 +261,8 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
   const chapter = details?.group;
-  const glyph = key !== `${ticket.book}/${ticket.id}` && ticket.book !== 'thanks' ? '\u2726'
-    : chapter && ticket.book !== 'thanks' && Number(ticket.id) > 0
+  const glyph = key !== `${ticket.book}/${ticket.id}` ? '\u2726'
+    : chapter && Number(ticket.id) > 0
     ? stampGlyph(chapter, byId?.get(chapter.words[0]) || details.byId.get(chapter.words[0])) || defaultMark
     : '';
   const ipa = word && wordPhonetic(phonetics, word);
@@ -263,6 +314,22 @@ export async function printTicket(ticket) {
   context.fillText(ticket.name, 17, 151, 260);
   context.font = '700 10px monospace';
   context.fillText(ticket.serial, 17, 166, 260);
+  if (ticket.motif) {
+    const motif = document.createElement('canvas');
+    drawThanksMotif(motif, ticket.motif, 25);
+    context.translate(323.5, 149);
+    context.fillStyle = ticket.ink;
+    context.beginPath();
+    context.ellipse(0, 0, 20.5, 21, 0, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = '#fffc';
+    context.setLineDash([2, 2]);
+    context.beginPath();
+    context.ellipse(0, 0, 17, 17.5, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.drawImage(motif, -12.5, -12.5, 25, 25);
+    return new Promise(resolve => canvas.toBlob(resolve));
+  }
   context.translate(314, 144);
   context.rotate(-8 * Math.PI / 180);
   context.textAlign = 'center';

@@ -1400,7 +1400,7 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 .ticket-face-locked .ticket-face-stamp:has(canvas) { background: #dedbd3; }
 .ticket-thanks-motif {
   position: absolute; right: 16px; bottom: 13px; display: grid; place-items: center;
-  width: 41px; height: 42px; border-radius: 50%; background: #6c6c6c;
+  width: 41px; height: 42px; border-radius: 50%; background: var(--seal-ink);
 }
 .ticket-thanks-motif::before {
   content: ""; position: absolute; inset: 3px; border: 1px dashed #fffc; border-radius: 50%;
@@ -1570,6 +1570,26 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 48px; }
+.thanks-letter {
+  padding: 20px; border: 1px dashed var(--seal-ink); border-radius: 15px;
+  background: var(--panel); font-size: 17px;
+}
+.thanks-letter header {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 6px 12px; font-size: 12px; font-weight: 700;
+}
+.thanks-letter :is(time, small) { color: var(--muted); font-size: 12px; font-weight: 400; }
+.thanks-letter-heading {
+  display: flex; align-items: center; gap: 10px; padding-block: 14px;
+  border-bottom: 1px solid var(--stroke);
+}
+.thanks-letter-heading h2 { font-size: 22px; }
+.thanks-letter-heading .ticket-thanks-motif {
+  position: relative; inset: auto; flex: none; width: 58px; height: 58px;
+}
+.thanks-letter-heading canvas { width: 33px; height: 33px; }
+.thanks-letter p { margin: 14px 0 0; }
+.thanks-letter-signature { text-align: end; }
 .ticket-note { padding: 17px; background: var(--sand); border-radius: 8px; }
 .ticket-note header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .ticket-note h2 { font-size: 13px; color: var(--leaf); }

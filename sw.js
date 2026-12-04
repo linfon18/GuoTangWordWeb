@@ -1,11 +1,11 @@
-const shell = 'fructose-shell-v85';
+const shell = 'fructose-shell-v86';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/lesson.js', 'app/kitten-voice.js',
   'app/reference.js', 'app/journal.js', 'app/check-in.js', 'app/tickets.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/station-layout.js',
-  'app/android-backup.js', 'app/android-export.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
+  'app/android-backup.js', 'app/android-export.js', 'app/thanks.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
   'app/album.js', 'app/album-curl.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js',
   'data/ArtFull-packs.json', 'data/meanings.json', 'data/review-art.json',
   'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
@@ -15,7 +15,9 @@ const files = [
   'data/books/junior/0.json', 'data/books/junior/14.json', 'data/books/primary/0.json',
   ...['primary', 'junior', 'senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `data/books/${id}/index.json`),
   ...['senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `assets/Art/jacket-${id}.webp`),
-  ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage'].map(id => `assets/Art/${id}.webp`),
+  ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage', 'thank-custom',
+    'sponsor-postbox', 'sponsor-bindery', 'junior-01', 'school-greenhouse', 'school-a5ad89565607', 'school-f683740cded6',
+    'school-116f54c41d04', 'school-e5d5b971139e', 'school-9e78b43ea00e', 'school-525eca1d5089'].map(id => `assets/Art/${id}.webp`),
   ...['portrait-P', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
   ...['ask', 'good', 'wrong-matte'].map(name => `assets/Art/reaction-${name}.webp`),
   ...['A-Heart', 'B-Michael', 'C-Emma', 'Kitten-Jasper', 'Kitten-Bella'].map(name => `assets/VoiceSamples/${name}.m4a`),
