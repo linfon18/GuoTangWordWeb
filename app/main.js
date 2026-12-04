@@ -189,6 +189,14 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     } else if (page === 'study') {
       const lesson = state.resume;
       if (lesson?.finishedOn) {
+        if (lesson.station && !lesson.dailyReview && !lesson.legacyStation && !lesson.impressed) {
+          const { book, stations, terms } = await awardStations(lesson.book);
+          if (version !== renderVersion) return;
+          if (state.resume === lesson && stationFinished(book, stations.find(row => row.id === lesson.station), terms)) {
+            lesson.impressed = true;
+            save();
+          }
+        }
         const checkIn = checkInView(checkInDay(lesson.finishedOn), true);
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
@@ -860,6 +868,7 @@ async function act(element) {
         if (state.resume === lesson && stationFinished(book, row, terms)) {
           const station = stageKey(book, row.id);
           lesson.earnedStamp = !state.stations[station] && !state.tickets[station];
+          lesson.impressed = true;
           state.stations[station] ||= new Date(`${lesson.finishedOn}T00:00:00`).getTime();
           save();
         }

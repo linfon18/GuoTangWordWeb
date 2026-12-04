@@ -33,7 +33,8 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
     issued, chapter, reviewing: Boolean(dailyReview), count,
     wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions, pictureWordID: draft.receiptPicture?.id,
     stampActor: !dailyReview && ['G', 'P', 'S'].includes(draft.stampActor) ? draft.stampActor : undefined,
-    earnedStamp: draft.earnedStamp === true, impressed: Boolean(station && state.stations[wordKey(book, station)]),
+    earnedStamp: draft.earnedStamp === true,
+    impressed: !dailyReview && (draft.impressed ?? Boolean(station && state.stations[wordKey(book, station)])),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
   };
 }

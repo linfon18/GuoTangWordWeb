@@ -217,7 +217,7 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
     reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
     wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords, receiptPicture,
-    earnedStamp: receipt.earnedStamp === true,
+    earnedStamp: receipt.earnedStamp === true, impressed: !review && receipt.impressed === true,
     stampActor: !review && ['G', 'P', 'S'].includes(receipt.stampActor) ? receipt.stampActor : undefined,
     festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
   };
