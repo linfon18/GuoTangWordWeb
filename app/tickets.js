@@ -26,6 +26,21 @@ export function collectedTickets() {
   return [...letters.values(), ...tickets].sort(([, a], [, b]) => filedDate(b) - filedDate(a));
 }
 
+export function fileLegacyTicket(ticket) {
+  const prefix = `android/${ticket.book}/`;
+  const matchesWords = existing => {
+    const useNativeIDs = existing.androidArchive?.wordIDs && ticket.androidArchive?.wordIDs;
+    const incoming = useNativeIDs ? ticket.androidArchive.wordIDs : ticket.wordIDs;
+    const filed = useNativeIDs ? existing.androidArchive.wordIDs : existing.wordIDs;
+    return JSON.stringify(filed) === JSON.stringify(incoming);
+  };
+  if (Object.entries(state.tickets).some(([key, existing]) =>
+    key.startsWith(prefix) && existing.name === ticket.name && matchesWords(existing))) return;
+  let index = 0;
+  while (Object.hasOwn(state.tickets, prefix + index)) index++;
+  state.tickets[prefix + index] = { ...ticket, date: new Date().toISOString() };
+}
+
 function featuredTickets(tickets) {
   const pinned = tickets.filter(([, ticket]) => ticket.pinned).sort(([, a], [, b]) => a.pinned - b.pinned);
   return [...pinned, ...tickets.filter(([, ticket]) => !ticket.pinned)].slice(0, 3);
@@ -318,7 +333,8 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
     byId = new Map([...byId, ...vocabulary.map(word => [word.id, word])]);
   }
   const words = wordIDs.map(id => byId.get(id)).filter(Boolean);
-  const word = byId.get(ticket.pictureWord) || byId.get(wordIDs[0]);
+  const defaultPicture = ticket.androidArchive ? ticket.androidArchive.firstWord : wordIDs[0];
+  const word = byId.get(ticket.pictureWord) || byId.get(defaultPicture);
   const recovered = recoveredIDs.map(id => byId.get(id)).filter(Boolean);
   const illustrations = words.filter(word => word.art);
   const source = word?.art || ticket.art || details?.group.art || `jacket-${ticket.book}`;

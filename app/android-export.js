@@ -8,10 +8,28 @@ function timestamp(value) {
   return date.getTime() || undefined;
 }
 
+function portableArchivedTicket(ticket, idFor) {
+  const { book, androidArchive } = ticket;
+  return {
+    chapter: ticket.id, legacyTitle: ticket.name || ticket.title || '旅行票根',
+    wordIDs: androidArchive?.wordIDs || (ticket.wordIDs || []).map(id => idFor(book, id)),
+    recovered: androidArchive?.recovered || (ticket.recovered || []).map(id => idFor(book, id)),
+    pictureWordID: idFor(book, ticket.pictureWord) || androidArchive?.pictureWordID,
+    reviewing: false, issued: androidArchive?.issued || timestamp(ticket.date)
+  };
+}
+
 async function portableReceipt(draft, state, idFor, supported, readGroups) {
-  if (!draft?.finishedOn || draft.legacyStation || draft.returnTo) return null;
+  if (!draft?.finishedOn || draft.returnTo || !supported.has(draft.book)) return null;
+  if (draft.legacyTicket) {
+    return {
+      ...portableArchivedTicket(draft.legacyTicket, idFor), count: draft.wordCount,
+      earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+    };
+  }
+  if (draft.legacyStation) return null;
   const { book, station, dailyReview, attempts } = draft;
-  if (!supported.has(book) || (!dailyReview && (!Number.isSafeInteger(station) || station < 1))) return null;
+  if (!dailyReview && (!Number.isSafeInteger(station) || station < 1)) return null;
   const issued = timestamp(draft.finishedOn);
   if (!issued) return null;
   const wordIDs = new Set();
@@ -231,13 +249,14 @@ async function makeArchive(state, editions) {
       if (ticket.pinned) pins.push([key, ticket.pinned]);
       continue;
     }
-    if (!ok(book) || !Number.isSafeInteger(id) || id <= 0) continue;
+    const isStationTicket = key === wordKey(book, id);
+    if (!ok(book) || !Number.isSafeInteger(id) || id < (isStationTicket ? 1 : 0)) continue;
     const log = journal(book);
     const filed = timestamp(ticket.date);
-    const picture = idFor(book, ticket.pictureWord);
-    const recovered = (ticket.recovered || []).map(word => idFor(book, word));
     let pin;
-    if (key === wordKey(book, id)) {
+    if (isStationTicket) {
+      const picture = idFor(book, ticket.pictureWord);
+      const recovered = (ticket.recovered || []).map(word => idFor(book, word));
       log.stickers.push(id);
       if (filed) {
         (log.ticketDates ||= {})[id] ||= filed;
@@ -249,9 +268,8 @@ async function makeArchive(state, editions) {
     } else {
       const oldTickets = log.oldTickets ||= [];
       pin = `${book}/archive-${oldTickets.length}`;
-      oldTickets.push({ chapter: id, legacyTitle: ticket.name || ticket.title || '旅行票根',
-        wordIDs: (ticket.wordIDs || []).map(word => idFor(book, word)),
-        pictureWordID: picture, recovered, reviewing: false, issued: filed || Date.now(), filed });
+      const archived = portableArchivedTicket(ticket, idFor);
+      oldTickets.push({ ...archived, issued: archived.issued || Date.now(), filed });
     }
     if (ticket.pinned) pins.push([pin, ticket.pinned]);
   }

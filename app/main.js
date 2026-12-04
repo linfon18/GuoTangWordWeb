@@ -18,7 +18,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
+import { drawTicketMark, fileLegacyTicket, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
   ticketListRoute, ticketPocket, ticketView } from './tickets.js';
 import { captureTicketScene, flyTickets, restorePocketScroll } from './ticket-flight.js';
 import { clearMilestone, showMilestone } from './milestone.js';
@@ -189,7 +189,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     } else if (page === 'study') {
       const lesson = state.resume;
       if (lesson?.finishedOn) {
-        if (lesson.station && !lesson.dailyReview && !lesson.legacyStation && !lesson.impressed) {
+        if (lesson.station && !lesson.dailyReview && !lesson.legacyStation && !lesson.legacyTicket && !lesson.impressed) {
           const { book, stations, terms } = await awardStations(lesson.book);
           if (version !== renderVersion) return;
           if (state.resume === lesson && stationFinished(book, stations.find(row => row.id === lesson.station), terms)) {
@@ -393,6 +393,7 @@ async function awardForWord(word) {
 }
 
 async function receiptStations(lesson) {
+  if (lesson.legacyTicket) return [];
   if (lesson.station && !lesson.legacyStation) {
     const { book, stations, terms } = await awardStations(lesson.book);
     return [{ book, stations: stations.filter(row => row.id === lesson.station), terms }];
@@ -955,6 +956,7 @@ async function act(element) {
     if (!lesson?.finishedOn) return;
     const editions = await receiptStations(lesson);
     if (state.resume !== lesson || route()[0] !== 'study') return;
+    if (lesson.legacyTicket) fileLegacyTicket(lesson.legacyTicket);
     const awards = editions.flatMap(({ book, stations, terms }) => collectTickets(book, stations, terms, lesson));
     state.resume = (lesson.dailyReview && state.pausedStation) || takeNextStationDraft();
     if (lesson.dailyReview) state.pausedStation = null;

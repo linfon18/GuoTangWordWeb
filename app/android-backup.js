@@ -190,14 +190,39 @@ function importRound(round, book, byBook, byStation, historic) {
   };
 }
 
+function archivedTicket(book, archive, byBook, byStation) {
+  const id = Number(archive.chapter ?? 0);
+  if (!Number.isSafeInteger(id) || id < 0) return null;
+  const ids = byBook.get(book).ids;
+  const wordIDs = list(archive.wordIDs).filter(id => typeof id === 'string');
+  const recovered = list(archive.recovered).filter(id => typeof id === 'string');
+  const known = wordIDs.filter(id => ids.has(id));
+  const destination = [...byStation.get(book).values()].find(row => row.words.includes(known[0]))?.id;
+  const pictureWordID = typeof archive.pictureWordID === 'string' ? archive.pictureWordID : undefined;
+  const picture = ids.get(pictureWordID);
+  const first = ids.get(wordIDs[0]);
+  const issued = timestamp(archive.issuedMillis) || timestamp(archive.issued);
+  const filed = timestamp(archive.filed) || issued;
+  return {
+    book, id, destination, name: typeof archive.legacyTitle === 'string' ? archive.legacyTitle : '旅行票根',
+    wordIDs: known.map(id => displayID(book, ids.get(id))),
+    recovered: recovered.map(id => displayID(book, ids.get(id))).filter(Boolean),
+    pictureWord: displayID(book, picture), art: picture?.art || first?.art || `jacket-${book}`,
+    date: filed ? new Date(filed).toISOString() : undefined,
+    androidArchive: { issued: issued || undefined, wordIDs, recovered, pictureWordID, firstWord: displayID(book, first) || null }
+  };
+}
+
 function importReceipt(receipt, book, byBook, byStation, historic, study) {
-  const finishedOn = day(receipt.issued);
+  const finishedOn = day(receipt.issued) || day(receipt.issuedMillis);
   const review = receipt.reviewing ?? receipt.review;
   const { chapter, count } = receipt;
   const destination = historic[book]?.legacy[chapter] || chapter;
   const group = byStation.get(book)?.get(destination);
+  const legacy = !review && Object.hasOwn(receipt, 'legacyTitle');
+  const legacyTicket = legacy ? archivedTicket(book, receipt, byBook, byStation) : undefined;
   if (!finishedOn || typeof review !== 'boolean' || !Number.isSafeInteger(count) || count < 1 ||
-      Object.hasOwn(receipt, 'legacyTitle') || (!review && !group)) return null;
+      (legacy ? !legacyTicket : !review && !group)) return null;
 
   const recovered = new Set(list(receipt.recovered));
   const wordIDs = new Set(list(receipt.wordIDs));
@@ -213,10 +238,11 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
   }
   const missed = [...wordIDs].filter(id => recovered.has(id)).length;
   return {
-    book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
+    book, station: review ? null : legacy ? legacyTicket.id : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
     wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords, receiptPicture,
+    legacyTicket,
     earnedStamp: receipt.earnedStamp === true, impressed: !review && receipt.impressed === true,
     stampActor: !review && ['G', 'P', 'S'].includes(receipt.stampActor) ? receipt.stampActor : undefined,
     festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
@@ -451,20 +477,11 @@ export async function decodeAndroidBackup(archive) {
     }
     for (const [index, old] of list(journal.oldTickets).entries()) {
       if (!isObject(old)) continue;
-      const words = list(old.wordIDs).filter(id => ids.has(id));
-      const number = Number(old.chapter);
-      if (!Number.isSafeInteger(number) || number < 1) continue;
-      const row = [...byStation.get(book).values()].find(row => row.words.includes(words[0]));
-      const word = ids.get(old.pictureWordID) || ids.get(words[0]);
-      const filed = timestamp(old.filed) || timestamp(old.issued);
+      const ticket = archivedTicket(book, old, byBook, byStation);
+      if (!ticket) continue;
       const pin = pins.indexOf(`${book}/archive-${index}`);
-      tickets[`android/${book}/${index}`] = {
-        book, id: number, destination: row?.id, name: typeof old.legacyTitle === 'string' ? old.legacyTitle : '旅行票根',
-        pictureWord: displayID(book, word), art: word?.art || `jacket-${book}`,
-        wordIDs: words.map(id => displayID(book, ids.get(id))),
-        recovered: list(old.recovered).map(id => displayID(book, ids.get(id))).filter(Boolean),
-        date: filed ? new Date(filed).toISOString() : undefined, pinned: pin >= 0 ? pin + 1 : undefined
-      };
+      if (pin >= 0) ticket.pinned = pin + 1;
+      tickets[`android/${book}/${index}`] = ticket;
     }
   }
 
