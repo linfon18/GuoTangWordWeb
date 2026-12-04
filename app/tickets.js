@@ -31,7 +31,6 @@ function featuredTickets(tickets) {
   return [...pinned, ...tickets.filter(([, ticket]) => !ticket.pinned)].slice(0, 3);
 }
 
-export const pocketTickets = tickets => featuredTickets(tickets).map(([, ticket]) => ticket);
 export const ticketListRoute = category => `journal/tickets${category ? `/${enc(category)}` : ''}`;
 const ticketInk = [34, 87, 106];
 
@@ -97,6 +96,85 @@ export function ticketFace({ source, label, name, serial, mark, glyph, locked, m
 
 const datedSerial = (serial, date) => `${serial}${date ? ` · ${dateKey(new Date(date)).replaceAll('-', '/')}` : ''}`;
 
+function earnedFace([key, ticket], label = '旅行票根', chapter) {
+  const date = filedDate(ticket);
+  if (ticket.book === 'thanks') {
+    const face = thanksDesign(ticket.souvenir);
+    return { ...face, key, serial: datedSerial(face.serial, date) };
+  }
+  const archived = key !== `${ticket.book}/${ticket.id}`;
+  return {
+    key, ticket, chapter, archived, label, name: ticket.name || ticket.title || label,
+    mark: `${String(ticket.book || '').toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`,
+    serial: datedSerial(`№ ${String(ticket.id).padStart(3, '0')}`, date),
+    source: ticket.art || chapter?.art || `jacket-${ticket.book}`,
+    glyph: archived ? '\u2726' : chapter ? stampGlyph(chapter) || defaultMark : defaultMark
+  };
+}
+
+async function resolveFace(face, chapter = face.chapter) {
+  if (!chapter || face.archived) return face;
+  const info = await wordsAt(face.ticket?.book || face.book, chapter.id).catch(() => null);
+  const first = info?.byId.get(chapter.words[0]);
+  const word = info?.byId.get(face.ticket?.pictureWord) || first;
+  return { ...face, source: word?.art || face.source, glyph: stampGlyph(chapter, first) || defaultMark };
+}
+
+export function ticketPocket(books) {
+  const tickets = collectedTickets();
+  const faces = featuredTickets(tickets).map(entry =>
+    earnedFace(entry, books.find(book => book.id === entry[1].book)?.label));
+  const slots = faces.map((face, index) =>
+    `<div class="journal-ticket-slot" data-ticket-slot="${esc(face.key)}" data-angle="${[-7, 2, 8][index]}">${ticketFace(face)}</div>`);
+  return {
+    faces,
+    markup: `<a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
+      <div class="journal-pocket-fan" aria-hidden="true">${slots.join('') || '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
+      <div class="journal-pocket-tab">${icon('luggage')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div>
+    </a>`
+  };
+}
+
+export function setupTicketPocket(root, faces) {
+  const fan = root.querySelector('.journal-pocket-fan');
+  const slots = [...fan.querySelectorAll('[data-ticket-slot]')];
+  let active = true;
+  function layout() {
+    const available = fan.clientWidth - 18;
+    const width = Math.max(1, Math.min(178, Math.round(available / (slots.length >= 3 ? 1.89 : 1.48))));
+    const height = Math.round(173 * width / 340);
+    const stride = Math.min(.69 * width, Math.max(0, available - 1.07 * width) / Math.max(1, slots.length - 1));
+    slots.forEach((slot, index) => {
+      const x = Math.round((fan.clientWidth - width) / 2 + (index - (slots.length - 1) / 2) * stride);
+      const y = Math.round((index % 2 ? 90 : 94) - .14 * width - height / 2);
+      Object.assign(slot.style, {
+        left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`,
+        transform: `rotate(${slot.dataset.angle}deg)`
+      });
+      slot.style.setProperty('--ticket-scale', width / 340);
+    });
+  }
+  layout();
+  const observer = slots.length && typeof ResizeObserver === 'function' ? new ResizeObserver(layout) : null;
+  observer?.observe(fan);
+  slots.forEach(async (slot, index) => {
+    const face = faces[index];
+    drawTicketMark(slot, face.glyph);
+    if (!face.ticket || face.archived) return;
+    const chapters = await groups(face.ticket.book).catch(() => []);
+    const updated = await resolveFace(face, chapters.find(chapter => chapter.id === face.ticket.id));
+    if (!active || !slot.isConnected || (updated.source === face.source && updated.glyph === face.glyph)) return;
+    slot.innerHTML = ticketFace(updated);
+    drawTicketMark(slot, updated.glyph);
+    decorateImages(slot);
+  });
+  return () => {
+    active = false;
+    observer?.disconnect();
+    for (const slot of slots) releaseImages(slot);
+  };
+}
+
 export async function ticketList(books, requestedCategory) {
   const categories = [['', '全部'], ['thanks', '感谢来信'], ...books.map(book => [book.id, book.label])];
   const category = categories.some(([id]) => id === requestedCategory) ? requestedCategory : '';
@@ -108,36 +186,23 @@ export async function ticketList(books, requestedCategory) {
   const earned = collected.filter(([key, ticket]) => !featuredKeys.has(key) && (!category || category === ticket.book));
   const labels = new Map(categories);
   const faces = [];
-  const earnedFace = ([key, ticket]) => {
-    const date = filedDate(ticket);
-    if (ticket.book === 'thanks') {
-      const face = thanksDesign(ticket.souvenir);
-      return { ...face, key, serial: datedSerial(face.serial, date) };
-    }
+  const faceFor = ([key, ticket]) => {
     const chapter = chapters.get(ticket.book)?.find(row => row.id === (ticket.destination || ticket.id));
-    const label = labels.get(ticket.book) || '旅行票根';
-    const mark = `${String(ticket.book || '').toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
-    const archived = key !== `${ticket.book}/${ticket.id}`;
-    return {
-      key, ticket, chapter, archived, label, mark, name: ticket.name || ticket.title || label,
-      serial: datedSerial(`№ ${String(ticket.id).padStart(3, '0')}`, date),
-      source: ticket.art || chapter?.art || `jacket-${ticket.book}`,
-      glyph: archived ? '\u2726' : chapter ? stampGlyph(chapter) || defaultMark : defaultMark
-    };
+    return earnedFace([key, ticket], labels.get(ticket.book), chapter);
   };
-  const row = face => {
+  const row = (face, inPocket) => {
     const slot = faces.push(face) - 1;
-    const markup = ticketFace({ ...face, source: '' });
+    const markup = ticketFace(inPocket ? face : { ...face, source: '' });
     return `<article class="cabinet-row" data-face="${slot}">
-      ${face.key ? `<a href="#journal/ticket/${enc(face.key)}${category ? `/${enc(category)}` : ''}" aria-label="${esc(face.name)}">${markup}</a>` : markup}
+      ${face.key ? `<a href="#journal/ticket/${enc(face.key)}${category ? `/${enc(category)}` : ''}" aria-label="${esc(face.name)}"${inPocket ? ` data-ticket-print="${esc(face.key)}"` : ''}>${markup}</a>` : markup}
       ${face.requirement ? `<p>${esc(face.requirement)}</p>` : ''}
     </article>`;
   };
-  const section = (title, items) => items.length
-    ? `<section class="cabinet-section">${!category && title ? `<h2>${esc(title)}</h2>` : ''}<div>${items.map(row).join('')}</div></section>`
+  const section = (title, items, inPocket = false) => items.length
+    ? `<section class="cabinet-section">${!category && title ? `<h2>${inPocket ? `${icon('inbox')} ` : ''}${esc(title)}</h2>` : ''}<div>${items.map(face => row(face, inPocket)).join('')}</div></section>`
     : '';
-  let content = section(collected.some(([, ticket]) => ticket.pinned) ? '首页票根' : '最近收藏', featured.map(earnedFace));
-  content += section('其余收藏', earned.map(earnedFace));
+  let content = section(collected.some(([, ticket]) => ticket.pinned) ? '首页票根' : '最近收藏', featured.map(faceFor), true);
+  content += section('其余收藏', earned.map(faceFor));
   if (!category || category === 'thanks') {
     const claimed = new Set(collected.filter(([, ticket]) => ticket.book === 'thanks')
       .map(([, ticket]) => thanksDesign(ticket.souvenir).group));
@@ -174,18 +239,12 @@ export function setupTicketList(root, faces, rememberScroll) {
   async function paint(row) {
     hydrated.add(row);
     const face = faces[row.dataset.face];
-    let { source, glyph } = face;
-    if (face.chapter && !face.archived) {
-      const book = face.ticket?.book || face.book;
-      const info = await wordsAt(book, face.chapter.id).catch(() => null);
-      const first = info?.byId.get(face.chapter.words[0]);
-      const word = info?.byId.get(face.ticket?.pictureWord) || first;
-      source = word?.art || source;
-      glyph = stampGlyph(face.chapter, first) || defaultMark;
-    }
+    const updated = await resolveFace(face);
     if (!active || !row.isConnected) return;
-    row.querySelector('.ticket-face').outerHTML = ticketFace({ ...face, source, glyph });
-    drawTicketMark(row, glyph);
+    const print = row.querySelector('[data-ticket-print]');
+    if (print && updated.source === face.source && updated.glyph === face.glyph) return;
+    row.querySelector('.ticket-face').outerHTML = ticketFace(updated);
+    drawTicketMark(row, updated.glyph);
     decorateImages(row);
   }
   const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
@@ -196,6 +255,7 @@ export function setupTicketList(root, faces, rememberScroll) {
     }
   }, { rootMargin: '210px' }) : null;
   for (const row of rows) {
+    if (row.querySelector('[data-ticket-print]')) drawTicketMark(row, faces[row.dataset.face].glyph);
     if (observer) observer.observe(row);
     else paint(row);
   }

@@ -1,9 +1,8 @@
 import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
-import { collectedTickets, pocketTickets } from './tickets.js';
 
-export function journalHome(catalog, atlas) {
+export function journalHome(catalog, atlas, pocket) {
   const now = new Date();
   const today = dateKey(now);
   const days = Array.from({ length: 7 }, (_, index) => {
@@ -15,7 +14,6 @@ export function journalHome(catalog, atlas) {
       <span class="week-star" aria-hidden="true">${count ? '★' : '✦'}</span>
       <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
   }).join('');
-  const tickets = collectedTickets();
   const albums = catalog.map(book => {
     const details = atlas.books[book.id];
     const color = /^[a-f\d]{6}$/i.test(details?.color) ? `#${details.color}` : '#214d68';
@@ -37,10 +35,7 @@ export function journalHome(catalog, atlas) {
       <div class="journal-week-foot">${state.days[today]?.length ? button('生成今日签到卡', 'check-in', 'image') : '今天背了 0 个词'}</div>
     </section>
     <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
-    <a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
-      <div class="journal-pocket-fan">${tickets.length ? pocketTickets(tickets).map(ticket =>
-        `<span>${art(ticket.art || 'guide-mail')}<strong>${esc(ticket.name)}</strong></span>`).join('') : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
-      <div class="journal-pocket-tab">${icon('ticket')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div></a>
+    ${pocket}
   </div>`;
 }
 

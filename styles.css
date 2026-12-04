@@ -902,14 +902,44 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 .journal-album { flex: 0 0 116px; min-height: 164px; display: grid; place-content: center; justify-items: center; gap: 3px; padding: 8px; color: #fff7d9; background: var(--album); border: 1px solid #0004; box-shadow: inset 0 0 0 4px #0003, inset 0 0 0 5px #ffffff59; border-radius: 6px; }
 .journal-album small { font-size: 11px; }
 .journal-album .icon { width: 40px; height: 36px; }
-.journal-pocket { border-radius: 8px; overflow: hidden; background: #15364c; color: #fff; }
-.journal-pocket-fan { height: 90px; display: flex; justify-content: center; align-items: center; padding: 10px 12px 0; text-align: center; font-size: 13px; }
-.journal-pocket-fan span { display: grid; overflow: hidden; min-width: 0; width: 130px; height: 72px; border-radius: 6px; background: #fff9e8; color: #2a3542; transform: rotate(-4deg); }
-.journal-pocket-fan span:nth-child(even) { transform: rotate(5deg); }
-.journal-pocket-fan img { width: 100%; height: 43px; }
-.journal-pocket-fan strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; }
-.journal-pocket-tab { display: flex; align-items: center; padding: 0 18px; gap: 10px; min-height: 58px; background: #0f2e41; border-top: 1px dashed #f4ddae84; }
+.journal-pocket {
+  position: relative; display: block; isolation: isolate; height: 148px;
+  border-radius: 20px; overflow: hidden; background: #122c36; color: #fff;
+}
+.journal-pocket-fan {
+  position: absolute; inset: 0; display: grid; place-items: start center;
+  text-align: center; font-size: 13px;
+}
+.journal-pocket-fan p { display: grid; place-items: center; height: 90px; margin: 0; padding-inline: 14px; }
+.journal-ticket-slot { position: absolute; }
+.journal-ticket-slot .ticket-face, .ticket-flight-pocket-face .ticket-face {
+  width: 340px; height: 173px; min-height: 0; transform-origin: top left;
+  transform: scale(var(--ticket-scale, var(--flight-scale, 1)));
+}
+.journal-pocket-tab {
+  position: absolute; inset: auto 0 0; display: flex; align-items: center; height: 58px;
+  padding: 0 18px; gap: 10px;
+  background: linear-gradient(#d4af70, #d4af70) 0 2px / 100% 2px no-repeat,
+    linear-gradient(109deg, #286774, #10343d);
+}
+.journal-pocket-tab::before {
+  content: ""; position: absolute; inset: 8px 6px 5px;
+  border: 1px dashed #c2c0ae; border-radius: 6px; pointer-events: none;
+}
+.journal-pocket-tab::after {
+  content: ""; position: absolute; top: 0; left: calc(50% - 11px); width: 22px; height: 10px;
+  border-radius: 2px; background: linear-gradient(#896c3f, #896c3f) center / 8px 2px no-repeat, #e6bf77;
+}
+.journal-pocket-tab > .icon { width: 23px; height: 23px; color: #f7d69b; }
 .journal-pocket-tab strong { flex: 1; font-size: 22px; }
+.journal-pocket-tab span { white-space: nowrap; }
+.ticket-flight, .ticket-flight-cards { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.ticket-flight { z-index: 9; }
+.ticket-flight-pocket, .ticket-flight-card { position: absolute; }
+.ticket-flight-card { top: 0; left: 0; border-radius: 16px; box-shadow: 0 4px 12px #0004; }
+.ticket-flight-paper { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+.ticket-flight-paper > div { position: absolute; inset: 0; }
+.ticket-flight-drawer-face .ticket-face { width: 100%; height: 100%; min-height: 0; }
 .journal-thanks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 118px), 1fr)); gap: 10px; }
 .album-view { width: min(100%, 616px); margin-inline: auto; display: grid; gap: 7px; }
 .album-actions { display: flex; align-items: center; gap: 9px; min-height: 45px; }
@@ -1418,8 +1448,8 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 1.97;
   min-height: 130px; border-radius: 8px; background: #213a40; color: #fff;
 }
-.ticket-face img, .ticket-face::before { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
-.ticket-face img { z-index: -2; }
+.ticket-face :is(img, .ticket-art-copy), .ticket-face::before { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
+.ticket-face :is(img, .ticket-art-copy) { z-index: -2; object-fit: cover; }
 .ticket-face::before { content: ""; background: linear-gradient(#0002, #0001, #000c); }
 .ticket-face-label {
   position: absolute; top: 12px; left: 17px; background: #000a;

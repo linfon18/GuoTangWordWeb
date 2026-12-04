@@ -18,7 +18,9 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, printTicket, setupTicketList, showTicketPicker, ticketList, ticketListRoute, ticketView } from './tickets.js';
+import { drawTicketMark, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
+  ticketListRoute, ticketPocket, ticketView } from './tickets.js';
+import { captureTicketScene, flyTickets, restorePocketScroll } from './ticket-flight.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
@@ -41,6 +43,9 @@ let openTicket;
 let stopAlbum;
 let stopTicketList;
 let ticketListScroll;
+let stopTicketPocket;
+let stopTicketFlight;
+let pocketScroll;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
@@ -82,6 +87,16 @@ function syncArtworkDensity() {
 
 async function render(keepScroll = false, previousWord = null) {
   cancelWordTurn?.();
+  stopTicketFlight?.();
+  stopTicketFlight = undefined;
+  const [page, arg, extra, category] = route();
+  const openingPocket = page === 'journal' && arg === 'tickets' && !extra && Boolean(main.querySelector('.journal-pocket'));
+  const closingPocket = page === 'journal' && !arg && Boolean(main.querySelector('.ticket-cabinet'));
+  if (openingPocket) pocketScroll = window.scrollY;
+  const ticketScene = !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    && (openingPocket || closingPocket) ? captureTicketScene(main, openingPocket, true) : null;
+  stopTicketPocket?.();
+  stopTicketPocket = undefined;
   stopAlbum?.();
   stopAlbum = undefined;
   stopTicketList?.();
@@ -91,8 +106,10 @@ async function render(keepScroll = false, previousWord = null) {
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   const version = ++renderVersion;
-  const [page, arg, extra, category] = route();
-  if (page !== 'journal' || !['tickets', 'ticket'].includes(arg)) ticketListScroll = undefined;
+  if (page !== 'journal' || !['tickets', 'ticket'].includes(arg)) {
+    ticketListScroll = undefined;
+    if (!closingPocket) pocketScroll = undefined;
+  }
   if (page !== 'map') clearArrival();
   const apply = () => Promise.resolve().then(async () => {
     upgrade ||= upgradeStationLayout(state).then(changed => { if (changed) save(); }).catch(error => {
@@ -108,7 +125,7 @@ async function render(keepScroll = false, previousWord = null) {
         reconcileActiveDraft();
       }
     }
-    if (keepScroll !== true) window.scrollTo(0, 0);
+    if (keepScroll !== true && !openingPocket && !closingPocket) window.scrollTo(0, 0);
     lookup = new Map();
     readings = [];
     const catalog = await books();
@@ -199,7 +216,17 @@ async function render(keepScroll = false, previousWord = null) {
       markup = checkIn.markup;
       setup = () => setupCheckIn(checkIn);
     } else if (page === 'review') markup = await reviewView(reviewWords(catalog), active);
-    else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
+    else if (page === 'journal' && !arg) {
+      const pocket = ticketPocket(catalog);
+      markup = journalHome(catalog, await atlas(), pocket.markup);
+      setup = () => {
+        stopTicketPocket = setupTicketPocket(main, pocket.faces);
+        if (closingPocket) {
+          restorePocketScroll(main, pocketScroll);
+          pocketScroll = undefined;
+        }
+      };
+    }
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
       const [stations, design] = await Promise.all([groups(book.id), atlas()]);
@@ -280,6 +307,7 @@ async function render(keepScroll = false, previousWord = null) {
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
+    if (keepScroll !== true && (openingPocket || closingPocket)) window.scrollTo({ top: 0, behavior: 'instant' });
     syncStudyKeyboard();
     if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
@@ -287,6 +315,9 @@ async function render(keepScroll = false, previousWord = null) {
     else clearMilestone();
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
+    if (ticketScene && version === renderVersion) {
+      stopTicketFlight = flyTickets(main, ticketScene, openingPocket, () => { stopTicketFlight = undefined; });
+    }
     if (['map', 'station', 'review', 'study'].includes(page) && version === renderVersion && state.resume) {
       const lesson = state.resume;
       prepareLessonOptions(lesson, {
@@ -1370,6 +1401,10 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopTicketFlight?.();
+  stopTicketFlight = undefined;
+  stopTicketPocket?.();
+  stopTicketPocket = undefined;
   stopAlbum?.();
   stopAlbum = undefined;
   stopTicketList?.();
