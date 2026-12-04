@@ -1,24 +1,25 @@
-import { dateKey, playerAvatar, state, streak } from './store.js';
-import { button, drawArt, esc, icon, loadArt, main } from './ui.js';
+import { decorateImages, json, wordPhonetic } from './data.js';
+import { dateKey, playerAvatar, restore, state, streak } from './store.js';
+import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
 export function checkInView(day, settlement = false, origin = 'journal') {
   const records = (state.days[day] || []).map(key => state.records[key]).filter(Boolean);
-  const sources = [...new Set(records.map(word => word.art).filter(Boolean))];
+  const choices = records.filter(word => word.art && word.id).sort((a, b) => {
+    const first = a.term.toLowerCase();
+    const second = b.term.toLowerCase();
+    return first < second ? -1 : first > second ? 1 : 0;
+  });
   const finishLabel = { words: '返回随身词册', review: '返回复习模式' }[origin] || '返回地图';
   const back = settlement
     ? `<button class="icon-btn" type="button" data-action="finish" title="${finishLabel}" aria-label="${finishLabel}">${icon('arrow-left')}</button>`
     : `<a class="icon-btn" href="#${origin === 'map' ? 'map' : `journal/days/${esc(day.slice(0, 7))}`}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
   return {
-    day, sources, count: records.length,
+    day, choices, count: records.length,
     markup: `<section class="check-in-view">
       <header class="check-in-header">${back}<h1>学习签到卡</h1></header>
       ${records.length ? `<div class="check-in-print">
         <canvas width="1080" height="1350" aria-label="旅行签到，${esc(day)}，${records.length} 词"></canvas>
-        ${sources.length ? `<label class="check-in-art">
-          <span>换插画</span><select aria-label="换插画">
-            <option value="">手帐柜台</option>
-            ${sources.map((source, index) => `<option value="${index}" ${index === 0 ? 'selected' : ''}>${esc(records.find(word => word.art === source).term)}</option>`).join('')}
-          </select></label>` : ''}
+        ${choices.length ? '<button type="button" class="check-in-art" aria-haspopup="dialog">换插画</button>' : ''}
       </div>
       <button class="check-in-share" type="button" data-action="share-check-in" disabled>分享签到卡 ${icon('upload')}</button>
       <button class="check-in-save" type="button" data-action="save-check-in" disabled>保存图片</button>`
@@ -83,15 +84,17 @@ function print(canvas, { day, count }, illustration, avatar) {
 export function setupCheckIn(data) {
   const canvas = main.querySelector('.check-in-print canvas');
   if (!canvas) return;
-  const select = main.querySelector('.check-in-art select');
+  const pickerButton = main.querySelector('.check-in-art');
   const controls = [...main.querySelectorAll('.check-in-share, .check-in-save')];
   const counter = loadArt('journal-counter');
   const avatar = loadArt(playerAvatar());
   let version = 0;
+  function selected() {
+    return data.choices.find(word => word.id === state.checkInPictures[data.day]);
+  }
   async function render() {
     const current = ++version;
-    const value = select?.value;
-    const key = value ? data.sources[Number(value)] : null;
+    const key = selected()?.art;
     controls.forEach(control => { control.disabled = true; });
     const illustration = key ? await loadArt(key).catch(() => null) : null;
     const [background, portrait] = await Promise.all([illustration || counter, avatar]);
@@ -102,7 +105,39 @@ export function setupCheckIn(data) {
     canvas.printFile = new File([blob], `果糖签到卡-${data.day}.png`, { type: 'image/png' });
     controls.forEach(control => { control.disabled = false; });
   }
-  select?.addEventListener('change', render);
+  pickerButton?.addEventListener('click', async () => {
+    const phonetics = state.settings.phonetics === false ? {} : await json('data/widget-phonetics.json').catch(() => ({}));
+    if (!canvas.isConnected || !pickerButton.isConnected) return;
+    const active = selected()?.id || '';
+    const choices = [{ term: '原签到图', id: '', art: 'journal-counter' }, ...data.choices];
+    showDialog('当天的词图', `<div class="check-in-art-grid">${choices.map((word, index) => {
+      const ipa = word.id && wordPhonetic(phonetics, word);
+      const checked = word.id === active;
+      return `<button type="button" data-picture-index="${index}" aria-pressed="${checked}">
+        <span class="check-in-art-preview">${art(word.art)}${checked ? icon('check') : ''}</span>
+        <strong>${esc(word.term)}</strong>${ipa ? `<span class="phonetic">${esc(ipa)}</span>` : ''}</button>`;
+    }).join('')}</div>`);
+    dialog.dataset.view = 'check-in-picker';
+    const header = dialog.querySelector('header');
+    header.querySelector('h2').id = 'check-in-picker-title';
+    dialog.setAttribute('aria-labelledby', 'check-in-picker-title');
+    header.querySelector('button').outerHTML = '<button type="button" class="check-in-original">用原图</button>';
+    const pick = async id => {
+      try {
+        restore({ ...state, checkInPictures: { ...state.checkInPictures, [data.day]: id } });
+        dialog.close();
+        await render();
+      } catch (error) {
+        toast(error.message);
+      }
+    };
+    header.querySelector('button').addEventListener('click', () => pick(''));
+    for (const control of dialog.querySelectorAll('[data-picture-index]')) {
+      control.addEventListener('click', () => pick(choices[Number(control.dataset.pictureIndex)].id));
+    }
+    dialog.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    decorateImages(dialog);
+  });
   return render();
 }
 

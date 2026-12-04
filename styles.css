@@ -1096,10 +1096,32 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 .check-in-print canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; }
 .check-in-art {
   position: absolute; right: 11px; top: calc(59.6% - 46px); min-height: 36px; padding: 6px 12px;
-  display: flex; align-items: center; background: #000b; color: white; border-radius: 18px;
+  border: 0; background: #000b; color: white; border-radius: 18px;
 }
-.check-in-art select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-.check-in-art:focus-within { outline: 2px solid #fff; }
+.check-in-art:focus-visible { outline: 2px solid #fff; }
+dialog[data-view="check-in-picker"] { max-width: min(560px, calc(100% - 24px)); }
+dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
+.check-in-original {
+  border: 0; border-radius: 18px; padding: 6px 12px; min-height: 34px;
+  background: var(--sand); color: var(--leaf); white-space: nowrap;
+}
+.check-in-art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 14px 10px; }
+.check-in-art-grid button {
+  display: grid; align-content: start; gap: 3px; min-width: 0; padding: 0;
+  border: 0; background: transparent; color: var(--ink); text-align: left; overflow-wrap: anywhere;
+}
+.check-in-art-preview { position: relative; overflow: hidden; border-radius: 8px; background: var(--sand); }
+.check-in-art-preview img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.check-in-art-preview .icon {
+  position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 3px;
+  border-radius: 50%; background: #165ba0; color: white;
+}
+@media (orientation: portrait) {
+  dialog[data-view="check-in-picker"] {
+    position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 560px); max-width: 100%;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0;
+  }
+}
 .check-in-share, .check-in-return {
   display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px;
   padding: 0 18px; border: 0; border-radius: 17px; font-size: 17px; font-weight: 700;

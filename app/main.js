@@ -1052,10 +1052,13 @@ document.addEventListener('input', event => {
 });
 
 dialog.addEventListener('click', event => {
-  if (event.target === dialog && dialog.dataset.view === 'word-card') {
+  if (event.target === dialog && ['word-card', 'check-in-picker'].includes(dialog.dataset.view)) {
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
-        event.clientY < bounds.top || event.clientY > bounds.bottom) closeWordCard();
+        event.clientY < bounds.top || event.clientY > bounds.bottom) {
+      if (dialog.dataset.view === 'word-card') closeWordCard();
+      else dialog.close();
+    }
   }
 });
 dialog.addEventListener('cancel', event => {
@@ -1078,7 +1081,7 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
   restoreRead++;
-  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
+  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'check-in-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();

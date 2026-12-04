@@ -12,6 +12,7 @@ const defaults = () => ({
   custom: {},
   bookChanges: {},
   pictures: {},
+  checkInPictures: {},
   days: {},
   reviewed: {},
   tickets: {},
@@ -58,6 +59,11 @@ export function decodeBackup(text) {
   }
   for (const [key, src] of Object.entries(value.pictures || {})) {
     if (/^drawing-[\w-]+$/.test(key) && isPicture(src)) result.pictures[key] = src;
+  }
+  if (validObject(value.checkInPictures)) {
+    for (const [day, id] of Object.entries(value.checkInPictures)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof id === 'string') result.checkInPictures[day] = id;
+    }
   }
   if (validObject(value.lights)) result.lights = value.lights;
   else {
