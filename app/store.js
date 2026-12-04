@@ -10,6 +10,8 @@ const defaults = () => ({
   stations: {},
   saved: {},
   custom: {},
+  bookChanges: {},
+  pictures: {},
   days: {},
   reviewed: {},
   tickets: {},
@@ -46,6 +48,17 @@ export function decodeBackup(text) {
   for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'reviewed', 'tickets']) {
     if (validObject(value[key])) result[key] = value[key];
   }
+  for (const [book, changes] of Object.entries(value.bookChanges || {})) {
+    if (!/^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(book) || !validObject(changes)) continue;
+    result.bookChanges[book] = {
+      removed: Array.isArray(changes.removed) ? changes.removed.filter(id => typeof id === 'string') : [],
+      extras: Array.isArray(changes.extras) ? changes.extras.filter(word => /^user-[\w-]+$/.test(word?.id) &&
+        typeof word.term === 'string' && word.term.trim()) : []
+    };
+  }
+  for (const [key, src] of Object.entries(value.pictures || {})) {
+    if (/^drawing-[\w-]+$/.test(key) && isPicture(src)) result.pictures[key] = src;
+  }
   if (validObject(value.lights)) result.lights = value.lights;
   else {
     for (const [key, record] of Object.entries(result.records)) {
@@ -73,6 +86,10 @@ try {
 }
 
 export let state = initial;
+
+export function isPicture(src) {
+  return typeof src === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(src);
+}
 
 export function save() {
   try {
@@ -114,9 +131,9 @@ export function wordKey(book, id) {
 
 export function wordSnapshot(word, book) {
   const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
-    sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings } = word;
+    sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings, actor, cue, symbol } = word;
   return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
-    book, sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings };
+    book, sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings, actor, cue, symbol };
 }
 
 export function familiarityKey(word) {
@@ -150,8 +167,10 @@ export function mark(word, book, light, { studied = false, preview = false } = {
 }
 
 export function dueWords() {
+  const excluded = new Map(Object.entries(state.bookChanges).map(([book, edit]) => [book, new Set(edit.removed)]));
   return Object.values(state.lights).map(key => state.records[key])
-    .filter(record => record && !record.previewOnly && record.light !== 'blue')
+    .filter(record => record && !record.previewOnly && record.light !== 'blue' &&
+      !excluded.get(record.book)?.has(record.id))
     .sort((a, b) => Number(a.light === 'yellow') - Number(b.light === 'yellow') || a.term.localeCompare(b.term));
 }
 

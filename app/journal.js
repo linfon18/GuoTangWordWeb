@@ -118,6 +118,7 @@ export function settingsView(offline, book) {
         <label>每日复习目标<input type="number" name="goal" min="1" max="100" value="${esc(goal)}" required></label>
       </section><button class="btn primary">${icon('check')}保存设置</button>
     </form>
+    <section class="settings-section"><h2>当前词书</h2>${link('编辑当前词书', 'word-editor', 'book-open')}</section>
     <section class="settings-section"><h2>存档备份与转移</h2>${backupControls()}
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </section>
@@ -162,6 +163,7 @@ function portraitSettings(offline, book) {
       ${section('学习', 'book-open', `
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${action('当前词书', 'settings-books', book.label)}
+        <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>
         <label class="settings-row"><span>每日复习目标</span><input name="goal" type="number" min="1" max="100" value="${esc(goal)}" required></label>
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
       ${section('声音与动效', 'volume-2', `

@@ -12,9 +12,11 @@ import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { printTicket, ticketView } from './tickets.js';
+import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
 
 let lookup = new Map();
 let lookupBook;
+let refreshWordEditor;
 let readings = [];
 let renderVersion = 0;
 let offlineTask;
@@ -38,7 +40,7 @@ let upgrade;
 const nav = [
   ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
-  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings']]
+  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'word-editor']]
 ];
 const reviewGoals = [5, 10, 15, 25, 50];
 
@@ -154,6 +156,13 @@ async function render(keepScroll = false, previousWord = null) {
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
     else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []), active);
+    else if (page === 'word-editor') {
+      markup = wordEditorView(active);
+      setup = async () => {
+        const refresh = await setupWordEditor(active, rememberWords);
+        if (version === renderVersion) refreshWordEditor = refresh;
+      };
+    }
     else if (page === 'widgets') {
       const widget = await widgetsView(arg, extra);
       markup = widget.markup;
@@ -170,6 +179,7 @@ async function render(keepScroll = false, previousWord = null) {
     updateStationProgress = null;
     openTicket = null;
     wordShelf = null;
+    refreshWordEditor = null;
     setTheme();
     document.body.dataset.page = page;
     document.body.dataset.view = page === 'journal' && arg === 'ticket' ? 'ticket-detail' : '';
@@ -209,6 +219,8 @@ function rememberWords(words, book) {
 }
 
 async function findWord(book, id) {
+  const extra = state.bookChanges[book]?.extras.find(word => word.id === id);
+  if (extra) return extra;
   const current = state.resume?.queue[state.resume.position];
   if (current?.id === id && current.book === book) return current;
   return (lookupBook === book && lookup.get(id)) || state.saved[wordKey(book, id)] || state.records[wordKey(book, id)]
@@ -526,6 +538,7 @@ async function act(element) {
   } else if (action === 'start' || action === 'quiz') {
     const { group, words } = await stationLookup({ id }, sub);
     if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
+    if (!words.length) return toast('本站暂无单词');
     if (state.resume?.book === id && String(state.resume.station) === sub && state.resume.queue[state.resume.position]) {
       if (portraitMap.matches) {
         go('study');
@@ -646,6 +659,10 @@ async function act(element) {
     mark(word, id, kind, { preview: route()[0] !== 'study' });
     save();
     if (kind === 'blue') await refreshTickets([id, state.book]).catch(console.error);
+    if (refreshWordEditor) {
+      refreshWordEditor();
+      return;
+    }
     if (wordShelf) wordShelf.refresh();
     if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, Boolean(wordShelf));
     else if (wordShelf) return;
@@ -708,6 +725,36 @@ async function act(element) {
       delete state.custom[word.term.toLowerCase()];
       save();
       render(true);
+    }
+  } else if (action === 'editor-add' && route()[0] === 'word-editor' && state.book !== 'custom') {
+    editorAdd(state.book);
+  } else if (action.startsWith('editor-') && route()[0] === 'word-editor' && id === state.book) {
+    const word = await findWord(id, sub);
+    if (!word || route()[0] !== 'word-editor' || id !== state.book) return;
+    if (action === 'editor-actions') editorActions(id, word);
+    else if (action === 'editor-confirm') editorConfirm(id, word);
+    else if (action === 'editor-remove') {
+      editorRemove(id, word);
+      dialog.close();
+      await refreshTickets([id]).catch(console.error);
+      refreshWordEditor?.();
+    } else if (action === 'editor-picture') {
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = 'image/*';
+      picker.hidden = true;
+      picker.addEventListener('change', async () => {
+        try {
+          if (await editorPicture(id, sub, picker.files[0])) {
+            if (picker.isConnected) dialog.close();
+            if (route()[0] === 'word-editor') render(true);
+          }
+        } catch (error) { toast(error.message); }
+        finally { picker.remove(); }
+      }, { once: true });
+      picker.addEventListener('cancel', () => picker.remove(), { once: true });
+      dialog.append(picker);
+      picker.click();
     }
   } else if (action === 'add-word') addWord();
   else if (action === 'journal-shop') {
@@ -868,11 +915,10 @@ main.addEventListener('mousedown', event => {
   if (document.activeElement === main.querySelector('#spell-form input')) event.preventDefault();
 });
 
-document.addEventListener('submit', event => {
+document.addEventListener('submit', async event => {
   const form = event.target;
-  if (!['settings', 'new-word', 'spell-form'].includes(form.id)) return;
+  if (!['settings', 'new-word', 'editor-add', 'spell-form'].includes(form.id)) return;
   event.preventDefault();
-  const fields = new FormData(form);
   try {
     if (form.id === 'settings') {
       const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = form.elements;
@@ -882,13 +928,25 @@ document.addEventListener('submit', event => {
       save();
       render(true);
       toast('已保存设置');
+    } else if (form.id === 'editor-add') {
+      const submit = form.querySelector('button[type="submit"], button:not([type])');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      try {
+        if (await editorSave(form)) {
+          dialog.close();
+          await render(true);
+        }
+      } finally {
+        submit.disabled = false;
+      }
     } else if (form.id === 'new-word') {
       saveNewWord(form);
       dialog.close();
       render(true);
       toast('已收进采词簿');
     } else {
-      submitLesson(fields.get('answer'));
+      submitLesson(new FormData(form).get('answer'));
     }
   } catch (error) { toast(error.message); }
 });
@@ -930,7 +988,7 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
-  if (dialog.open && dialog.dataset.view === 'word-card') dialog.close();
+  if (dialog.open && (dialog.dataset.view === 'word-card' || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();

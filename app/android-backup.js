@@ -1,5 +1,5 @@
-import { allWords, books, groups, json, personalWordID } from './data.js';
-import { currentStationLayout, dateKey, familiarityKey, wordKey, wordSnapshot } from './store.js';
+import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey, wordSnapshot } from './store.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
 
@@ -70,15 +70,16 @@ function preferences(library, settings) {
   return result;
 }
 
-function personalWord(word) {
+function personalWord(word, book, pictures) {
   if (!isObject(word) || typeof word.id !== 'string' || typeof word.term !== 'string' || !word.id || !word.term.trim()) {
     throw new Error('安卓存档含有无效的个人词条');
   }
-  const value = { id: word.id, term: word.term.trim(), book: 'custom' };
-  for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context']) {
+  const value = { id: word.id, term: word.term.trim(), book };
+  for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context', 'cue', 'symbol']) {
     if (typeof word[key] === 'string') value[key] = word[key];
   }
-  if (typeof word.art === 'string' && /^[a-z0-9_/-]+$/i.test(word.art) && !word.art.startsWith('drawing-')) value.art = word.art;
+  if (typeof word.art === 'string' && (Object.hasOwn(pictures, word.art) ||
+      (/^[a-z0-9_/-]+$/i.test(word.art) && !word.art.startsWith('drawing-')))) value.art = word.art;
   if (['G', 'P', 'S'].includes(word.actor)) value.actor = word.actor;
   if (word.caseSensitiveSpelling === true) value.caseSensitiveSpelling = true;
   return value;
@@ -93,6 +94,8 @@ export async function decodeAndroidBackup(archive) {
   if (!catalog.has(edition)) throw new Error('找不到安卓存档对应的词书');
   const saved = Object.create(null);
   const custom = Object.create(null);
+  const bookChanges = Object.create(null);
+  const pictures = Object.create(null);
   const records = Object.create(null);
   const shared = Object.create(null);
   const stations = Object.create(null);
@@ -106,8 +109,19 @@ export async function decodeAndroidBackup(archive) {
   const progress = entries(library.progress);
   const origins = new Set([edition, ...journals.map(([book]) => book)]);
 
-  for (const [book] of entries(library.changes)) {
+  for (const [key, value] of entries(payload.pictures)) {
+    const src = `data:image/jpeg;base64,${value}`;
+    if (typeof value === 'string' && /^drawing-[\w-]+$/.test(key) && isPicture(src)) pictures[key] = src;
+  }
+  for (const [book, changes] of entries(library.changes)) {
     if (!catalog.has(book)) throw new Error('安卓存档含有未知词书');
+    if (book === 'custom') continue;
+    const extras = list(changes?.extras).map(word => personalWord(word, book, pictures));
+    if (extras.some(word => !/^user-[\w-]+$/.test(word.id)) || new Set(extras.map(word => word.id)).size !== extras.length) {
+      throw new Error('安卓存档含有无效或重复的自定义单词');
+    }
+    const removed = [...new Set(list(changes?.removed).filter(id => typeof id === 'string'))];
+    if (extras.length || removed.length) bookChanges[book] = { extras, removed };
   }
   for (const [, record] of progress) {
     if (!catalog.has(record?.origin) || !lights.has(record.light)) throw new Error('安卓存档含有无效的熟悉度记录');
@@ -118,7 +132,7 @@ export async function decodeAndroidBackup(archive) {
   }
   const personal = library.changes.custom;
   const removed = new Set(list(personal?.removed));
-  const customSource = list(personal?.extras).map(personalWord);
+  const customSource = list(personal?.extras).map(word => personalWord(word, 'custom', pictures));
   function indexBook(book, words) {
     const ids = new Map();
     const terms = new Map();
@@ -136,9 +150,10 @@ export async function decodeAndroidBackup(archive) {
     if (!catalog.has(book)) throw new Error('安卓存档含有未知词书');
     if (book === 'custom') continue;
     try {
-      const [words, locations] = await Promise.all([allWords(book), groups(book)]);
-      indexBook(book, words);
-      byStation.set(book, new Map(locations.map(row => [row.id, row])));
+      const [words, locations] = await Promise.all([baseWords(book), baseGroups(book)]);
+      const changes = bookChanges[book];
+      indexBook(book, words.concat(changes?.extras || []));
+      byStation.set(book, new Map(editedGroups(locations, changes).map(row => [row.id, row])));
     } catch {
       throw new Error(`无法读取 ${book} 词书。请先下载词书，再恢复安卓存档`);
     }
@@ -207,7 +222,7 @@ export async function decodeAndroidBackup(archive) {
     const { ids } = byBook.get(book);
     for (const id of list(journal.saved)) {
       const word = ids.get(id);
-      if (word && !removed.has(id)) saved[wordKey(book, id)] = wordSnapshot(word, book);
+      if (word && (book !== 'custom' || !removed.has(id))) saved[wordKey(book, id)] = wordSnapshot(word, book);
     }
     for (const id of list(journal.today)) {
       const word = ids.get(id);
@@ -259,15 +274,13 @@ export async function decodeAndroidBackup(archive) {
   const notices = [];
   const draftFields = ['round', 'receipt', 'savedRoundBeforeReview', 'savedReceiptBeforeReview', 'interruptedRound', 'interruptedReceipt', 'pausedReview'];
   if (journals.some(([, journal]) => draftFields.some(key => journal[key]))) notices.push('未结束的练习');
-  if (Object.keys(payload.pictures).length) notices.push('个人配图');
+  if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
   if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
-  if (entries(library.changes).some(([book, value]) => book !== 'custom' && (list(value?.extras).length || list(value?.removed).length))) {
-    notices.push('内置词书的个性化修改');
-  }
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
-      saved, custom, records, lights: shared, stations, tickets, days, reviewed, settings: preferences(library, payload.preferences)
+      saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
+      settings: preferences(library, payload.preferences)
     },
     notices
   };

@@ -1,5 +1,5 @@
 import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey } from './store.js';
-import { allWords, artPath, groups, json, wordPhonetic, wordsAt } from './data.js';
+import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -22,9 +22,21 @@ export const portraitMap = matchMedia('(orientation: portrait)');
 
 export async function stationTerms(book) {
   if (!Object.keys(state.lights).length) return {};
-  if (book !== 'custom') return (await json('data/mastery-index.json').catch(() => ({})))[book] || {};
-  const terms = (await allWords(book)).map(familiarityKey);
-  return Object.fromEntries(Array.from({ length: Math.ceil(terms.length / 25) }, (_, i) => [i + 1, terms.slice(i * 25, i * 25 + 25)]));
+  const index = book === 'custom' ? {} : (await json('data/mastery-index.json').catch(() => ({})))[book] || {};
+  if (book !== 'custom' && !state.bookChanges[book]) return index;
+  const byId = new Map();
+  if (book !== 'custom') {
+    for (const row of await baseGroups(book)) {
+      row.words.forEach((id, i) => {
+        const term = index[row.id]?.[i];
+        if (term) byId.set(id, term);
+      });
+    }
+    for (const word of state.bookChanges[book].extras) byId.set(word.id, familiarityKey(word));
+  } else {
+    for (const word of await allWords(book)) byId.set(word.id, familiarityKey(word));
+  }
+  return Object.fromEntries((await groups(book)).map(row => [row.id, row.words.map(id => byId.get(id))]));
 }
 
 export function masteredCount(book, row, terms) {

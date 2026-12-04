@@ -52,18 +52,48 @@ function customWords() {
   return [...words.values()];
 }
 
-export async function groups(book) {
-  if (book !== 'custom') return json(`data/books/${book}/index.json`);
-  const words = customWords();
+export function baseGroups(book) {
+  return json(`data/books/${book}/index.json`);
+}
+
+function customGroups(words) {
   const result = [];
   for (let start = 0; start < words.length; start += 25) {
     const id = result.length + 1;
     const terms = words.slice(start, start + 25);
     result.push({ id, title: `手写词签 ${id}`, ticket: `采词纪念签 ${id}`,
       count: terms.length, words: terms.map(word => word.id), terms: terms.map(word => word.term).join(' '),
-      art: 'jacket-custom' });
+      art: 'jacket-custom', shards: [] });
   }
   return result;
+}
+
+export function editedGroups(original, changes) {
+  if (!changes?.extras.length && !changes?.removed.length) return original;
+  const result = original.slice();
+  const removed = new Set(changes.removed);
+  for (let index = 0; index < changes.extras.length;) {
+    let group = result.at(-1);
+    if (!group || group.words.length >= 25) {
+      group = { id: (group?.id || 0) + 1, title: '我的采词簿', ticket: '手写词签',
+        words: [], terms: '', art: 'jacket-custom', shards: [] };
+      result.push(group);
+    }
+    const batch = changes.extras.slice(index, index + 25 - group.words.length);
+    const words = group.words.concat(batch.map(word => word.id));
+    result[result.length - 1] = { ...group, words, count: words.length,
+      terms: [group.terms, ...batch.map(word => word.term)].filter(Boolean).join(' ') };
+    index += batch.length;
+  }
+  return result.map(group => {
+    const words = group.words.filter(id => !removed.has(id));
+    return words.length === group.words.length ? group : { ...group, words, count: words.length };
+  });
+}
+
+export async function groups(book) {
+  const original = book === 'custom' ? customGroups(customWords()) : await baseGroups(book);
+  return editedGroups(original, state.bookChanges[book]);
 }
 
 export async function wordsAt(book, station, stations = null) {
@@ -75,19 +105,31 @@ export async function wordsAt(book, station, stations = null) {
     ? group.shards.map(shard => `data/books/${book}/${shard}.json`)
     : [groupPath(book, index)];
   const words = book === 'custom' ? customWords() : (await Promise.all(pages.map(json))).flat();
+  words.push(...(state.bookChanges[book]?.extras || []));
   const byId = new Map(words.map(word => [word.id, word]));
   return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
 }
 
-export async function allWords(book) {
+export async function baseWords(book) {
   if (book === 'custom') return customWords();
-  const locations = await groups(book);
+  const locations = await baseGroups(book);
   const pages = await Promise.all(wordFiles(book, locations).map(json));
   return [...new Map(pages.flat().map(word => [word.id, word])).values()];
 }
 
+export async function allWords(book, { includeRemoved = false } = {}) {
+  const original = await baseWords(book);
+  const changes = state.bookChanges[book];
+  if (!changes) return original;
+  const words = original.concat(changes.extras);
+  if (includeRemoved) return words;
+  const removed = new Set(changes.removed);
+  return words.filter(word => !removed.has(word.id));
+}
+
 export function artPath(key) {
-  return `assets/Art/${key}.webp`;
+  return /^drawing-[\w-]+$/.test(key) ? state.pictures[key] || 'assets/Art/jacket-custom.webp'
+    : `assets/Art/${key}.webp`;
 }
 
 export function reviewArtKey(word, picturedWords) {

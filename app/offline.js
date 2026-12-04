@@ -1,4 +1,4 @@
-import { allWords, artPath, groups, json, mediaIndex, packPath, reviewArtKey, url, wordFiles } from './data.js';
+import { artPath, baseGroups, baseWords, json, mediaIndex, packPath, reviewArtKey, url, wordFiles } from './data.js';
 import { terrain } from './travel.js';
 
 const library = 'fructose-library-v1';
@@ -25,7 +25,7 @@ export async function offlineBooks() {
 
 export async function requiredFiles(book) {
   const [locations, words, illustrations, originals, recordings, reviewPictures] = await Promise.all([
-    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio'), json('data/review-art.json')
+    baseGroups(book), baseWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio'), json('data/review-art.json')
   ]);
   const files = new Set([...common, `data/books/${book}/index.json`, artPath(`jacket-${book}`)]);
   function addArt(key) {
