@@ -1,7 +1,7 @@
 import { state, dateKey, decodeBackup, dueWords, restore, save, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups } from './data.js';
 import { art, button, dialog, download, empty, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
-import { bookView, mapView, setupMap, shelfView, stationLookup, stationView, wordRows } from './travel.js';
+import { bookView, mapView, portraitMap, setupMap, shelfView, stationLookup, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { checkIn, journalView, settingsView } from './journal.js';
@@ -330,6 +330,7 @@ dialog.addEventListener('close', () => {
   restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
+portraitMap.addEventListener('change', () => { if (route()[0] === 'map') render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 startOffline();
