@@ -1,6 +1,6 @@
 import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordPhonetic } from './data.js';
 import { playCue, stopAudio } from './sound.js';
-import { familiarity, familiarityForKey, familiarityKey, mark, save, state, toggleSaved, wordKey } from './store.js';
+import { familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
 import { art, button, enc, esc, icon, iconButton } from './ui.js';
 
@@ -371,7 +371,7 @@ export function setupCatalog(page, books) {
     markLight(book, id, color, control) {
       const word = lookup(book, id);
       if (!word || !control.isConnected) return;
-      mark(word, book, color, { preview: true });
+      markFamiliarity(word, book, color);
       save();
       playCue(`lamp-${color}`);
       const replacement = document.createElement('template');
@@ -385,6 +385,7 @@ export function setupCatalog(page, books) {
       pop(control, true);
       clearTimeout(filterTimer);
       if (filter && filter !== color) filterTimer = setTimeout(() => refresh(false), reduce ? 0 : 325);
+      return word;
     },
     bookmark(book, id, control) {
       const word = lookup(book, id);

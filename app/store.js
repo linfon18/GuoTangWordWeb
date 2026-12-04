@@ -253,6 +253,19 @@ export function mark(word, book, light, { studied = false, preview = false, revi
   return state.records[key];
 }
 
+export function markFamiliarity(word, book, light, encountered = false) {
+  const previous = familiarityForKey(familiarityKey(word));
+  if (encountered) encounter(word, book);
+  const record = mark(word, book, light, { preview: !encountered });
+  record.origin = previous?.origin || previous?.book || book;
+  record.manuallyMastered = light === 'blue';
+  const tomorrow = new Date(record.updated);
+  tomorrow.setHours(0, 0, 0, 0);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  record.legacyCard = { level: light === 'blue' ? 2 : 0, due: tomorrow.getTime(), difficult: light === 'red' };
+  return record;
+}
+
 export function reviewWords(catalog) {
   const excluded = new Map(Object.entries(state.bookChanges).map(([book, edit]) => [book, new Set(edit.removed)]));
   const priority = new Map([...new Set([state.book, ...catalog.map(book => book.id)])].map((book, index) => [book, index]));
@@ -262,7 +275,8 @@ export function reviewWords(catalog) {
     const term = familiarityKey(record);
     const sharedKey = Object.hasOwn(state.lights, term) ? state.lights[term] : undefined;
     const shared = state.records[sharedKey];
-    const eligible = record.encountered || (shared ? sharedKey === key && !shared.previewOnly : record.legacyCard);
+    const fromOrigin = shared?.origin ? record.book === shared.origin : sharedKey === key;
+    const eligible = record.encountered || (shared ? fromOrigin && !shared.previewOnly : record.legacyCard);
     if (!eligible || shared?.light === 'blue') continue;
     const light = shared?.light || legacyFamiliarity(state.book, record.id)?.light || 'red';
     const previous = words.get(term);

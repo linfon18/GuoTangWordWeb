@@ -243,11 +243,11 @@ export function bookView(book, stations) {
     <div id="trail" class="trail">${stationRows(book, stations, '')}</div>`;
 }
 
-export function wordRows(words, book, { remove = false } = {}) {
+export function wordRows(words, book, { remove = false, initialLight } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
-    const light = familiarity(word, book || word.book)?.light;
+    const light = familiarity(word, book || word.book)?.light || initialLight;
     return `<article class="word-row">
       <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
       ${lightPicker(word, book || word.book, light)}
@@ -332,7 +332,7 @@ export function stationView(book, details, terms, phonetics) {
     <div class="section-head"><h2>本站单词</h2><div class="actions">
       ${index > 0 ? link('上一站', `station/${book.id}/${collection[index - 1].id}`, 'arrow-left', 'text-btn') : ''}
       ${index + 1 < collection.length ? link('下一站', `station/${book.id}/${collection[index + 1].id}`, 'arrow-right', 'text-btn') : ''}
-    </div></div>${wordRows(words, book.id)}`;
+    </div></div>${wordRows(words, book.id, { initialLight: 'red' })}`;
 }
 
 export async function stationLookup(book, id) {

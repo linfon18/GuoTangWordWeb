@@ -81,7 +81,7 @@ async function setupWordShelf(book, showWords, origin) {
       const ipa = wordPhonetic(phonetics, word);
       const bookmarked = bookmarks.has(familiarityKey(word));
       return `<article class="word-shelf-row">
-        ${lightPicker(word, book.id, familiarity(word)?.light, true)}
+        ${lightPicker(word, book.id, undefined, true)}
         <button type="button" class="word-shelf-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
           <strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}<span>${esc(word.meaning)}</span>
         </button>
@@ -182,7 +182,9 @@ export async function setupReference(mode, book, showWords, origin) {
     const more = results.length > limit ? `<button class="btn secondary" id="load-more">再显示 ${Math.min(40, results.length - limit)} 词</button>` : '';
     const list = results.slice(0, limit);
     const modeBook = mode === 'dictionary' || mode === 'curriculum' ? mode : activeBook;
-    region.innerHTML = list.length ? `${wordRows(list, modeBook, { remove: mode === 'custom' })}${more}`
+    region.innerHTML = list.length ? `${wordRows(list, modeBook, {
+      remove: mode === 'custom', initialLight: mode === 'words' ? 'red' : undefined
+    })}${more}`
       : empty(mode === 'custom' ? 'bookmark' : 'search', mode === 'custom' && !query ? '还没有收藏的单词' : '没有找到符合条件的单词');
     region.querySelector('#load-more')?.addEventListener('click', () => { limit += 40; update(); });
   }

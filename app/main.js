@@ -1,5 +1,5 @@
 import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
-  mark, playerAvatar, restore, reviewWords, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
+  markFamiliarity, playerAvatar, restore, reviewWords, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
@@ -816,15 +816,21 @@ async function act(element) {
     go(page);
   } else if (action === 'light') {
     if (!['red', 'yellow', 'blue'].includes(kind)) return;
-    if (wordCatalog && route()[0] === 'catalog') {
-      wordCatalog.markLight(id, sub, kind, element);
+    const [page, section] = route();
+    if (wordCatalog && page === 'catalog') {
+      const word = wordCatalog.markLight(id, sub, kind, element);
+      if (word && kind === 'blue') await awardForWord(word).catch(console.error);
       return;
     }
-    playCue(`lamp-${kind}`);
+    const encountered = (main.contains(element) && ['station', 'words'].includes(page)) ||
+      (page === 'journal' && section === 'days');
+    const currentAction = element.dataset.action;
     const word = await findWord(id, sub);
+    if (!element.isConnected || element.dataset.action !== currentAction) return;
     if (!word) throw new Error('找不到这个词条');
-    mark(word, id, kind, { preview: route()[0] !== 'study' });
+    markFamiliarity(word, id, kind, encountered);
     save();
+    playCue(`lamp-${kind}`);
     if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
       refreshWordEditor();

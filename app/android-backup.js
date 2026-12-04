@@ -317,10 +317,12 @@ export async function decodeAndroidBackup(archive) {
     if (!term) throw new Error('安卓存档含有空的熟悉度词条');
     const key = ensureRecord(word);
     Object.assign(records[key], {
+      origin: record.origin,
       light: record.light,
       due: day(record.due) || null,
       updated: timestamp(record.updatedAt),
       previewOnly: record.previewOnly === true,
+      manuallyMastered: typeof record.manuallyMastered === 'boolean' ? record.manuallyMastered : undefined,
       lastPassDay: day(record.lastPassDay) || undefined
     });
     shared[term] = key;
