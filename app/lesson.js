@@ -1,18 +1,36 @@
 import { state, dateKey, familiarity, familiarityKey, mark, reviewedToday, save, wordKey } from './store.js';
-import { json, wordPhonetic, wordsAt } from './data.js';
+import { allWords, json, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false) {
+  const terms = new Set();
+  const unique = words.filter(word => {
+    const term = familiarityKey(word);
+    if (terms.has(term)) return false;
+    terms.add(term);
+    return true;
+  }).map(word => ({ ...word, book: word.book || book }));
   state.resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
-    queue: words.map(word => ({ ...word, book: word.book || book })), results: {}, attempts: {}, returnTo, dailyReview
+    queue: mode === 'learn' ? unique : recallQueue(unique), wordCount: unique.length,
+    results: {}, attempts: {}, returnTo, dailyReview
   };
   save();
 }
 
+function recallQueue(words) {
+  return words.flatMap((word, index) => {
+    const { exercise, context } = word;
+    const kind = exercise === 'context' && context ? 'context'
+      : ['listen', 'meaning'].includes(exercise) ? exercise : index % 2 === 0 ? 'listen' : 'meaning';
+    return [{ ...word, questionKind: kind }, { ...word, questionKind: 'spell' }];
+  });
+}
+
 export function answerMode(lesson, word) {
+  if (lesson.wordCount != null) return word.questionKind;
   if (lesson.type === 'review') return ['flip', 'spell', 'context'][lesson.position % 3];
   return { listen: 'listen', spell: 'spell', spelling: 'spell', context: 'context', dictation: 'dictation' }[word.exercise] || 'meaning';
 }
@@ -35,6 +53,71 @@ export async function lessonOptions(lesson, word, mode) {
   return values.sort((a, b) => hash(word.id + a) - hash(word.id + b));
 }
 
+const questionPools = new WeakMap();
+
+function questionPool(lesson, book) {
+  if (!questionPools.has(lesson)) questionPools.set(lesson, new Map());
+  const pools = questionPools.get(lesson);
+  if (!pools.has(book)) {
+    pools.set(book, allWords(book).catch(() => {
+      pools.delete(book);
+      return [];
+    }));
+  }
+  return pools.get(book);
+}
+
+async function resolveQuestion(lesson, word) {
+  if (!['meaning', 'listen', 'context'].includes(word.questionKind) || word.questionOptions) return;
+  const context = word.questionKind === 'context';
+  const value = candidate => (context ? candidate.term : candidate.meaning)?.trim();
+  const correct = value(word);
+  const labels = new Set([correct?.toLowerCase()]);
+  const terms = new Set([familiarityKey(word)]);
+  const values = [];
+  const add = candidates => {
+    for (const candidate of candidates) {
+      if (values.length >= 3) break;
+      const text = value(candidate);
+      const term = familiarityKey(candidate);
+      const label = text?.toLowerCase();
+      if (!label || labels.has(label) || terms.has(term) || familiarity(candidate)?.light === 'blue') continue;
+      labels.add(label);
+      terms.add(term);
+      values.push(text);
+    }
+  };
+  const book = word.sourceBook || word.book;
+  let candidates = await questionPool(lesson, book);
+  if (!candidates.length && lesson.station && book === lesson.book && book !== 'custom') {
+    const { byId } = await wordsAt(book, lesson.station).catch(() => ({ byId: new Map() }));
+    candidates = [...byId.values()];
+  }
+  if (!candidates.length) candidates = lesson.queue.filter(candidate => candidate.book === word.book);
+  if (book === 'custom') {
+    candidates = [...candidates, ...lesson.queue.filter(candidate => candidate.book === 'custom')];
+  }
+  const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
+  add((word.distractors || []).map(id => byId.get(id)).filter(Boolean));
+  const start = Math.floor(Math.random() * candidates.length);
+  if (values.length < 3) add(candidates.slice(start));
+  if (values.length < 3) add(candidates.slice(0, start));
+
+  if (state.resume !== lesson || lesson.queue[lesson.position] !== word ||
+    !['meaning', 'listen', 'context'].includes(word.questionKind) || word.questionOptions) return;
+  if (values.length === 3 && correct) {
+    const options = [correct, ...values];
+    for (let index = options.length - 1; index > 0; index--) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [options[index], options[swap]] = [options[swap], options[index]];
+    }
+    word.questionOptions = options;
+  } else {
+    word.questionKind = word.questionRetry ? 'spell' : 'dictation';
+  }
+  save();
+}
+
 function lessonArt(key) {
   return key ? `<div class="lesson-media">${art(key, 'lesson-art', '', true)}</div>` : '';
 }
@@ -54,12 +137,13 @@ export async function lessonView() {
       <div class="actions">${button(lesson.station ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
       ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
   }
+  const quiz = lesson.phase === 'quiz';
+  if (quiz && lesson.wordCount != null) await resolveQuestion(lesson, word);
   const key = wordKey(word.book, word.id);
   const chosen = lesson.answer;
   const mode = answerMode(lesson, word);
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',
     spell: '把单词拼回来', dictation: '听声音，把单词拼出来', flip: '翻面猜词' }[mode];
-  const quiz = lesson.phase === 'quiz';
   const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   const ipa = wordPhonetic(phonetics, word);
   const pronunciation = ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : '';
@@ -83,7 +167,7 @@ export async function lessonView() {
     const spelling = mode === 'spell' || mode === 'dictation';
     const listening = mode === 'listen' || mode === 'dictation';
     const flip = mode === 'flip' || (mode === 'context' && !context);
-    const options = !spelling && !flip ? await lessonOptions(lesson, word, mode) : [];
+    const options = !spelling && !flip ? word.questionOptions || await lessonOptions(lesson, word, mode) : [];
     const optionsView = options.map((option, i) => {
       const answer = mode === 'context' ? word.term : word.meaning;
       const style = !answered ? '' : option === answer.trim() ? 'right' : chosen.value === option ? 'wrong' : '';
@@ -134,7 +218,7 @@ export async function lessonView() {
         ${!chosen.correct && optionsView ? `<details><summary>查看本题选项</summary><div class="options">${optionsView}</div></details>` : ''}
         ` : ''}</div>`;
   }
-  const count = lesson.queue.length - Object.keys(lesson.attempts).length;
+  const count = lesson.wordCount ?? lesson.queue.length - Object.keys(lesson.attempts).length;
   const progress = quiz ? total : lesson.position;
   const holes = Math.min(5, count);
   const strip = Array.from({ length: holes }, (_, i) =>
@@ -175,6 +259,10 @@ export function grade(value, direct) {
   };
   const answers = mode === 'context' || written ? [word.term, ...(word.caseSensitiveSpelling ? [] : word.spellings || word.aliases || [])] : [word.meaning];
   lesson.answer = { value, correct: direct ?? answers.some(answer => normalize(answer) === normalize(value)) };
+  if (!lesson.answer.correct && lesson.wordCount != null) {
+    lesson.attempts[wordKey(word.book, word.id)] = 1;
+    mark(word, word.book, 'red');
+  }
   lesson.streak = lesson.answer.correct ? (lesson.streak || 0) + 1 : 0;
   delete lesson.selection;
   delete lesson.spelling;
@@ -182,8 +270,7 @@ export function grade(value, direct) {
   return lesson.answer;
 }
 
-function advance(lesson, correct) {
-  const word = lesson.queue[lesson.position];
+function finishWord(lesson, word, correct) {
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
   const previous = familiarity(word);
@@ -191,17 +278,37 @@ function advance(lesson, correct) {
   const term = familiarityKey(word);
   const reviewed = reviewedToday();
   const passedToday = reviewed.has(term) || previous?.lastPassDay === day;
+  const needsReviewPass = lesson.wordCount != null
+    ? !previous?.lastPassDay || previous.lastPassDay === day
+    : previous?.light === 'red' || passedToday;
   const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
-    : lesson.type === 'review' && (previous?.light === 'red' || passedToday) ? 'yellow' : 'blue';
+    : lesson.type === 'review' && needsReviewPass ? 'yellow' : 'blue';
   const record = mark(word, word.book, light, { studied: true });
-  if (correct && lesson.type === 'review') {
-    record.lastPassDay = day;
+  if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
+    if (correct && (light === 'yellow' || lesson.wordCount == null)) record.lastPassDay = day;
     reviewed.add(term);
     state.reviewed[day] = [...reviewed];
   }
-  if (!correct && !lesson.attempts[key]) {
-    lesson.attempts[key] = 1;
-    lesson.queue.push(word);
+}
+
+function advance(lesson, correct) {
+  const word = lesson.queue[lesson.position];
+  const key = wordKey(word.book, word.id);
+  if (lesson.wordCount != null) {
+    if (!correct) {
+      const { questionOptions, ...retry } = word;
+      const written = ['spell', 'dictation'].includes(retry.questionKind);
+      lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });
+    }
+    if (!lesson.queue.slice(lesson.position + 1).some(next => wordKey(next.book, next.id) === key)) {
+      finishWord(lesson, word, !lesson.attempts[key]);
+    }
+  } else {
+    finishWord(lesson, word, correct);
+    if (!correct && !lesson.attempts[key]) {
+      lesson.attempts[key] = 1;
+      lesson.queue.push(word);
+    }
   }
   lesson.position++;
   lesson.answer = null;
@@ -219,15 +326,13 @@ export function nextCard() {
   const lesson = state.resume;
   lesson.recognized ||= lesson.queue.length;
   lesson.position++;
-  if (lesson.position >= lesson.recognized) {
-    lesson.phase = 'quiz';
-    lesson.position = 0;
-  }
+  if (lesson.position >= lesson.recognized) return enterQuiz();
   save();
 }
 
 export function enterQuiz() {
   const lesson = state.resume;
+  if (lesson.phase === 'card' && lesson.wordCount != null) lesson.queue = recallQueue(lesson.queue);
   lesson.phase = 'quiz';
   lesson.position = 0;
   save();

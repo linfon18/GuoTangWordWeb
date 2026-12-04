@@ -114,9 +114,9 @@ export function wordKey(book, id) {
 
 export function wordSnapshot(word, book) {
   const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
-    sourceBook, sourceId, caseSensitiveSpelling } = word;
+    sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings } = word;
   return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
-    book, sourceBook, sourceId, caseSensitiveSpelling };
+    book, sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings };
 }
 
 export function familiarityKey(word) {
