@@ -1,4 +1,4 @@
-import { allWords, artPath, groups, json, mediaIndex, packPath, url, wordFiles } from './data.js';
+import { allWords, artPath, groups, json, mediaIndex, packPath, reviewArtKey, url, wordFiles } from './data.js';
 import { terrain } from './travel.js';
 
 const library = 'fructose-library-v1';
@@ -8,7 +8,7 @@ const common = [
   'assets/tts/wasi/strace.js', 'assets/tts/wasi/wasi.js', 'assets/tts/wasi/wasi_defs.js',
   'data/meanings.json', 'data/word-art.json', 'data/widget-phonetics.json', 'data/widget-lessons.json',
   'data/Curriculum/2025.json', 'data/Curriculum/appendices.json', 'data/Curriculum/exam-sources.json',
-  'data/Audio-packs.json', 'data/Art-packs.json', 'data/ArtFull-packs.json',
+  'data/Audio-packs.json', 'data/Art-packs.json', 'data/ArtFull-packs.json', 'data/review-art.json',
   'assets/Art/guide-mail.webp', 'assets/Art/journal-counter.webp'
 ];
 
@@ -24,8 +24,8 @@ export async function offlineBooks() {
 }
 
 export async function requiredFiles(book) {
-  const [locations, words, illustrations, originals, recordings] = await Promise.all([
-    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio')
+  const [locations, words, illustrations, originals, recordings, reviewPictures] = await Promise.all([
+    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio'), json('data/review-art.json')
   ]);
   const files = new Set([...common, `data/books/${book}/index.json`, artPath(`jacket-${book}`)]);
   function addArt(key) {
@@ -46,8 +46,9 @@ export async function requiredFiles(book) {
   locations.forEach(group => addArt(group.art));
   words.forEach(word => {
     addArt(word.art);
+    addArt(reviewArtKey(word, reviewPictures));
     for (const type of ['term', 'example', 'review']) {
-      const recorded = recordings.index[`${word.id}-${type}`];
+      const recorded = recordings.index[`${word.sourceId || word.id}-${type}`];
       if (recorded) files.add(packPath('Audio', recorded[0]));
     }
   });

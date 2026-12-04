@@ -2,7 +2,7 @@ import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, 
 import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { backupControls, journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -122,11 +122,12 @@ async function render(keepScroll = false, previousWord = null) {
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
       } else {
-        markup = await lessonView();
+        const sentence = await lessonSentence(lesson);
+        markup = await lessonView(lesson, sentence);
         setup = () => {
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
-          scheduleLessonVoice(lesson);
+          scheduleLessonVoice(lesson, sentence);
         };
       }
     } else if (page === 'check-in') {
@@ -226,7 +227,7 @@ function stopLessonVoice() {
   stopAudio();
 }
 
-function scheduleLessonVoice(lesson) {
+function scheduleLessonVoice(lesson, sentence) {
   const word = lesson?.queue[lesson.position];
   if (!word) return;
   const { phase, answer, position } = lesson;
@@ -238,7 +239,7 @@ function scheduleLessonVoice(lesson) {
   const isCurrent = () => route()[0] === 'study' && state.resume === lesson &&
     lesson.position === position && lesson.phase === phase && lesson.answer === answer;
   const example = () => {
-    if (isCurrent() && state.settings.sentences && word.example) speak(word, 'example', true);
+    if (isCurrent() && state.settings.sentences && sentence) speak(word, sentence.type, true);
   };
   if (phase === 'card') {
     lessonVoiceTimer = setTimeout(() => {

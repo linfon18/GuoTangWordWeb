@@ -89,6 +89,12 @@ export function artPath(key) {
   return `assets/Art/${key}.webp`;
 }
 
+export function reviewArtKey(word, picturedWords) {
+  if (!word.review || word.review === word.example) return '';
+  const id = word.sourceId || word.id;
+  return picturedWords.includes(id) ? `review-${id}` : '';
+}
+
 export function mediaIndex(folder) {
   return json(`data/${folder}-packs.json`);
 }

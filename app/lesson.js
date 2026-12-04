@@ -1,5 +1,5 @@
 import { state, dateKey, familiarity, familiarityKey, mark, reviewedToday, save, wordKey } from './store.js';
-import { allWords, json, wordPhonetic, wordsAt } from './data.js';
+import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
 
@@ -122,8 +122,19 @@ function lessonArt(key) {
   return key ? `<div class="lesson-media">${art(key, 'lesson-art', '', true)}</div>` : '';
 }
 
-export async function lessonView() {
-  const lesson = state.resume;
+export async function lessonSentence(lesson) {
+  const word = lesson?.queue[lesson.position];
+  if (!word || (lesson.phase === 'quiz' && !lesson.answer)) return null;
+  const picture = lesson.phase === 'quiz' && lesson.dailyReview && word.review && word.review !== word.example
+    ? reviewArtKey(word, await json('data/review-art.json').catch(() => [])) : '';
+  if (picture) return { type: 'review', text: word.review, translation: word.reviewTranslation, art: picture };
+  if (!word.example) return null;
+  const key = word.art ?? word.sourceId ?? word.id;
+  const art = key.startsWith('user-') || key === 'jacket-custom' ? '' : key;
+  return { type: 'example', text: word.example, translation: word.translation, art };
+}
+
+export async function lessonView(lesson, sentence) {
   if (!lesson) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
   const word = lesson.queue[lesson.position];
   const total = Object.keys(lesson.results).length;
@@ -162,8 +173,8 @@ export async function lessonView() {
       <div class="lesson-card-text"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
       <div class="lesson-word-notes"><p class="meaning">${esc(meaning)}</p>
         ${button('听发音', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div>
-      ${word.example ? `<blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
-        ${button('听例句', 'lesson-audio/example', 'volume-2', 'btn practice-listen')}</blockquote>` : ''}</div>`;
+      ${sentence ? `<blockquote><p lang="en">${esc(sentence.text)}</p><small>${esc(sentence.translation)}</small>
+        ${button('听例句', `lesson-audio/${sentence.type}`, 'volume-2', 'btn practice-listen')}</blockquote>` : ''}</div>`;
   } else {
     const answered = Boolean(chosen);
     const context = word.context || word.example?.replace(new RegExp(`\\b${word.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '____');
@@ -215,9 +226,9 @@ export async function lessonView() {
           ${chosen.correct && lesson.streak >= 3 ? `<p>连续答对 ${lesson.streak} 道题</p>` : ''}
           ${!chosen.correct ? `<p class="feedback-given">刚才的回答 · ${esc(chosen.value || '想不起来')}</p>` : ''}
           ${button('听单词', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div></div>
-        ${word.example ? `<section class="quiz-example">${lessonArt(word.art)}
-          <blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
-          ${button('听例句', 'lesson-audio/example', 'volume-2', 'btn practice-listen')}</blockquote></section>` : ''}
+        ${sentence ? `<section class="quiz-example">${lessonArt(sentence.art)}
+          <blockquote><p lang="en">${esc(sentence.text)}</p><small>${esc(sentence.translation)}</small>
+          ${button('听例句', `lesson-audio/${sentence.type}`, 'volume-2', 'btn practice-listen')}</blockquote></section>` : ''}
         ${!chosen.correct && optionsView ? `<details><summary>查看本题选项</summary><div class="options">${optionsView}</div></details>` : ''}
         ` : ''}</div>`;
   }
