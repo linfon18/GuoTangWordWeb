@@ -681,7 +681,7 @@ async function act(element) {
     const data = pending ? null : await stationLookup({ id }, sub);
     if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
     if (!pending && !data.words.length) return toast('本站暂无单词');
-    const words = data && stationStudyWords(data.words);
+    const words = data && stationStudyWords(data.words, id);
     if (words && !words.length) return toast('本站已通关');
     selectBook(id);
     pauseDailyReview(true);
@@ -704,7 +704,7 @@ async function act(element) {
   } else if (action === 'restart') {
     const { group, words } = await stationLookup({ id }, sub);
     if (!words.length) return toast('本站暂无单词');
-    const remaining = stationStudyWords(words);
+    const remaining = stationStudyWords(words, id);
     if (!remaining.length) return toast('本站已通关');
     dialog.close();
     newLesson(id, group, remaining, kind === 'quiz' ? 'quiz' : 'learn');

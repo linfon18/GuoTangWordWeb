@@ -103,7 +103,7 @@ export function decodeBackup(text) {
   else {
     for (const [key, record] of Object.entries(result.records)) {
       if (typeof record?.term !== 'string') continue;
-      if (record.encountered && !record.light && record.level == null) continue;
+      if ((record.encountered || record.legacyCard) && !record.light && record.level == null) continue;
       const term = familiarityKey(record);
       const previous = result.records[result.lights[term]];
       if ((previous?.updated ?? -1) > (record.updated ?? 0)) continue;
@@ -217,8 +217,13 @@ export function familiarityForKey(term) {
   return Object.hasOwn(state.lights, term) ? state.records[state.lights[term]] : undefined;
 }
 
-export function familiarity(word) {
-  return familiarityForKey(familiarityKey(word));
+export function legacyFamiliarity(book, id) {
+  const card = state.records[wordKey(book, id)]?.legacyCard;
+  if (card) return { light: card.difficult ? 'red' : 'yellow', due: dateKey(new Date(card.due)) };
+}
+
+export function familiarity(word, book = word.book || state.book) {
+  return familiarityForKey(familiarityKey(word)) || legacyFamiliarity(book, word.id);
 }
 
 export function encounter(word, book) {
@@ -257,8 +262,9 @@ export function reviewWords(catalog) {
     const term = familiarityKey(record);
     const sharedKey = Object.hasOwn(state.lights, term) ? state.lights[term] : undefined;
     const shared = state.records[sharedKey];
-    const light = shared?.light || 'red';
-    if (light === 'blue' || (!record.encountered && (sharedKey !== key || shared.previewOnly))) continue;
+    const eligible = record.encountered || (shared ? sharedKey === key && !shared.previewOnly : record.legacyCard);
+    if (!eligible || shared?.light === 'blue') continue;
+    const light = shared?.light || legacyFamiliarity(state.book, record.id)?.light || 'red';
     const previous = words.get(term);
     if (!previous || priority.get(record.book) < priority.get(previous.book)) {
       words.set(term, { ...record, light });

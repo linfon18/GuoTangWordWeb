@@ -354,6 +354,13 @@ export async function decodeAndroidBackup(archive) {
       const word = ids.get(id);
       if (word) records[ensureRecord({ ...word, id: displayID(book, word) })].encountered = true;
     }
+    const difficult = new Set(list(journal.difficult));
+    for (const [id, card] of entries(journal.cards)) {
+      const word = ids.get(id);
+      if (!word || !Number.isInteger(card?.level) || typeof card.due !== 'number' || !day(card.due)) continue;
+      const key = ensureRecord({ ...word, id: displayID(book, word) });
+      records[key].legacyCard = { level: card.level, due: card.due, difficult: difficult.has(id) };
+    }
     for (const id of list(journal.saved)) {
       const word = ids.get(id);
       if (word && (book !== 'custom' || !removed.has(id))) saved[wordKey(book, id)] = wordSnapshot(word, book);

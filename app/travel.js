@@ -1,4 +1,4 @@
-import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, stationDraft } from './store.js';
+import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, stationDraft } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -39,9 +39,14 @@ export async function stationTerms(book) {
   return Object.fromEntries((await groups(book)).map(row => [row.id, row.words.map(id => byId.get(id))]));
 }
 
+function stationFamiliarity(book, id, term) {
+  if (term) return familiarityForKey(term) || legacyFamiliarity(book, id);
+  const record = state.records[wordKey(book, id)];
+  return record && familiarity(record, book);
+}
+
 export function masteredCount(book, row, terms) {
-  if (terms[row.id]) return terms[row.id].filter(term => familiarityForKey(term)?.light === 'blue').length;
-  return row.words.filter(id => state.records[wordKey(book, id)]?.light === 'blue').length;
+  return row.words.filter((id, i) => stationFamiliarity(book, id, terms[row.id]?.[i])?.light === 'blue').length;
 }
 
 function outstanding(record) {
@@ -49,8 +54,7 @@ function outstanding(record) {
 }
 
 function stationOutstanding(book, row, terms) {
-  return terms[row.id] ? terms[row.id].some(term => outstanding(familiarityForKey(term)))
-    : row.words.some(id => outstanding(state.records[wordKey(book, id)]));
+  return row.words.some((id, i) => outstanding(stationFamiliarity(book, id, terms[row.id]?.[i])));
 }
 
 function nextUnstudied(book, stations, terms) {
@@ -61,9 +65,9 @@ export function stationFinished(book, row, terms) {
   return Boolean(row?.count) && !stationOutstanding(book, row, terms);
 }
 
-export function stationStudyWords(words) {
-  const unstudied = words.filter(word => outstanding(familiarity(word)));
-  return unstudied.length ? unstudied : words.filter(word => familiarity(word)?.light !== 'blue');
+export function stationStudyWords(words, book) {
+  const unstudied = words.filter(word => outstanding(familiarity(word, book)));
+  return unstudied.length ? unstudied : words.filter(word => familiarity(word, book)?.light !== 'blue');
 }
 
 export function collectTickets(book, stations, terms, receipt) {
@@ -243,7 +247,7 @@ export function wordRows(words, book, { remove = false } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
-    const light = familiarity(word)?.light;
+    const light = familiarity(word, book || word.book)?.light;
     return `<article class="word-row">
       <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
       ${lightPicker(word, book || word.book, light)}
@@ -254,7 +258,7 @@ export function wordRows(words, book, { remove = false } = {}) {
   }).join('')}</div>`;
 }
 
-export function lightPicker(word, book, light = familiarity(word)?.light, station = false) {
+export function lightPicker(word, book, light = familiarity(word, book)?.light, station = false) {
   const id = `${book}/${enc(word.id)}`;
   const states = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
   if (station && !light) light = 'red';
@@ -271,7 +275,7 @@ export function stationProgress(book, { group, words, collection }, terms) {
   const key = stageKey(book, group.id);
   const next = nextUnstudied(book, collection, terms);
   const draft = stationDraft(book, group.id);
-  const known = words.filter(word => familiarity(word)?.light === 'blue').length;
+  const known = words.filter(word => familiarity(word, book)?.light === 'blue').length;
   let label = draft ? '继续当前进度' : state.stations[key] ? '重温本站' : '从这站开始';
   let disabled = true;
   if (draft) {
@@ -302,7 +306,7 @@ function portraitStation(book, details, terms, phonetics, fallback) {
       const id = `${book.id}/${enc(word.id)}`;
       const ipa = wordPhonetic(phonetics, word);
       return `<article class="station-paper-word">
-        ${lightPicker(word, book.id, familiarity(word)?.light, true)}
+          ${lightPicker(word, book.id, undefined, true)}
         <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
           <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
           <span>${esc(word.meaning)}</span>
