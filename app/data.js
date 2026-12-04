@@ -216,7 +216,7 @@ export async function media(folder, key, priority = 'auto') {
   return new Blob([new Uint8Array(buffer, start, length)], { type: folder === 'Audio' ? 'audio/mp4' : 'image/webp' });
 }
 
-async function displayArt(key, full, priority) {
+export async function displayArt(key, full, priority) {
   if (full) {
     const original = await media('ArtFull', key, priority).catch(() => null);
     if (original) return { blob: original, original: true };

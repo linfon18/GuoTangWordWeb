@@ -1,4 +1,4 @@
-import { artPath, media, releaseImages, url } from './data.js';
+import { artPath, displayArt, releaseImages, url } from './data.js';
 
 export const main = document.querySelector('main');
 export const dialog = document.querySelector('#dialog');
@@ -23,9 +23,9 @@ export const number = value => Number(value || 0).toLocaleString('zh-CN');
 export const art = (key, cls = '', alt = '', full = false) => key?.includes('/')
   ? `<img class="${cls}" data-art="${esc(key)}"${full ? ' data-full-art' : ''} alt="${esc(alt)}">`
   : `<img class="${cls}" src="${esc(artPath(key || 'cover'))}" alt="${esc(alt)}">`;
-export async function loadArt(key) {
+export async function loadArt(key, full = false) {
   const packed = key.includes('/');
-  const blob = packed ? await media('Art', key) : null;
+  const blob = packed ? (await displayArt(key, full)).blob : null;
   if (!blob && packed) return null;
   const image = new Image();
   image.src = blob ? URL.createObjectURL(blob) : artPath(key);

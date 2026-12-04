@@ -128,7 +128,7 @@ export function setupCheckIn(data) {
     const current = ++version;
     const key = selected()?.art;
     controls.forEach(control => { control.disabled = true; });
-    const illustration = key ? await loadArt(key).catch(() => null) : null;
+    const illustration = key ? await loadArt(key, true).catch(() => null) : null;
     const [background, portrait] = await Promise.all([illustration || counter, avatar]);
     if (current !== version || !canvas.isConnected) return;
     print(canvas, data, background, portrait);
