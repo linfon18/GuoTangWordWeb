@@ -1,7 +1,7 @@
 import { state, save, familiarity, familiarityKey } from './store.js';
 import { allWords, decorateImages, json, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
+import { art, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
 const shelfTiers = {
@@ -197,10 +197,35 @@ export async function setupReference(mode, book, showWords, origin) {
   update();
 }
 
-export async function wordDetail(word, book, fromShelf = false) {
+export async function wordDetail(word, book, fromShelf = false, canReview = false) {
   const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   const ipa = wordPhonetic(phonetics, word);
   const id = `${book}/${enc(word.id)}`;
+  if (portraitMap.matches) {
+    dialog.dataset.view = 'word-card';
+    dialog.setAttribute('aria-labelledby', 'word-card-title');
+    dialog.innerHTML = `<header class="word-card-header">
+      <div><h2 id="word-card-title" lang="en">${esc(word.term)}</h2>${ipa ? `<span class="phonetic" lang="en">/${esc(ipa)}/</span>` : ''}</div>
+      ${button('收好', 'close', '', 'btn word-card-listen')}</header>
+      <div class="detail-card word-card-body" tabindex="0" role="region" aria-label="词条正文">
+        ${word.art ? art(word.art, 'detail-art') : ''}
+        <p class="word-card-meaning">${esc([word.pos, word.meaning].filter(Boolean).join('  '))}</p>
+        ${word.example ? `<p class="word-card-example" lang="en">${esc(word.example)}</p>
+          ${word.translation ? `<p class="word-card-translation">${esc(word.translation)}</p>` : ''}
+          ${button('听例句', `speak/${id}/example`, 'volume-2', 'btn word-card-listen')}` : ''}
+        ${button('单词发音', `speak/${id}/term`, 'volume-2', 'btn word-card-listen')}
+        <div class="word-card-notes">
+          ${word.aliases?.length ? `<p>课标同条收录 · ${esc(word.aliases.join(' / '))}</p>` : ''}
+          ${word.caption ? `<p class="word-card-caption">${esc(word.caption)}</p>` : ''}
+          ${word.juniorPage ? `<p>${word.foundation ? '小学基础' : '初中新增'} · 义教三级词表第 ${esc(word.juniorPage)} 页</p>` : ''}
+          ${word.usage ? `<p>${esc(word.usage)}</p>` : ''}
+          ${word.page ? `<p>${esc(word.sourceLabel || '课标词表')}第 ${esc(word.page)} 页</p>` : ''}
+        </div>
+      </div>${canReview ? button('复习这个词', `review-word/${id}`, '', 'btn word-card-review') : ''}`;
+    decorateImages(dialog);
+    if (!dialog.open) dialog.showModal();
+    return;
+  }
   const bookmarked = fromShelf
     ? Object.values(state.saved).concat(Object.values(state.custom)).some(item => familiarityKey(item) === familiarityKey(word))
     : state.saved[`${book}/${word.id}`];
@@ -217,7 +242,7 @@ export async function wordDetail(word, book, fromShelf = false) {
     ${iconButton('听复习句', `speak/${id}/review`, 'volume-2')}</blockquote>` : ''}
     <div class="actions">${button(bookmarked ? '移除书签' : '收藏单词', `${fromShelf ? 'shelf-save' : 'save'}/${id}`, 'bookmark')}
     ${button('复习这个词', `review-word/${id}`, 'rotate-ccw')}</div></div>`);
-  decorateImages(document.querySelector('#dialog'));
+  decorateImages(dialog);
 }
 
 export function addWord() {

@@ -27,6 +27,7 @@ let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
 let turningWord = false;
+let closingWordCard;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
@@ -282,6 +283,30 @@ function submitLesson(value, direct) {
   render(true);
 }
 
+function closeWordCard() {
+  if (closingWordCard) return closingWordCard;
+  if (!dialog.open || dialog.dataset.view !== 'word-card') return;
+  const close = () => {
+    if (dialog.dataset.view === 'word-card') dialog.close();
+    closingWordCard = null;
+  };
+  if (!dialog.animate || state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    close();
+    return;
+  }
+  const { opacity, transform } = getComputedStyle(dialog);
+  for (const animation of dialog.getAnimations()) animation.cancel();
+  const animation = dialog.animate([
+    { opacity, transform },
+    { opacity: 0, transform: 'translateY(20px) scale(.96)' }
+  ], { duration: 170, easing: 'cubic-bezier(.4,0,.72,.5)', fill: 'forwards' });
+  closingWordCard = animation.finished.catch(() => {}).then(() => {
+    close();
+    animation.cancel();
+  });
+  return closingWordCard;
+}
+
 function pauseDailyReview() {
   if (!state.resume?.dailyReview) return;
   state.pausedReview = state.resume;
@@ -354,7 +379,10 @@ async function act(element) {
   const id = decodeURIComponent(encoded || '');
   const sub = decodeURIComponent(third || '');
   const current = state.resume?.queue[state.resume.position];
-  if (action === 'close') dialog.close();
+  if (action === 'close') {
+    if (dialog.dataset.view === 'word-card') await closeWordCard();
+    else dialog.close();
+  }
   else if (action === 'reload') await render();
   else if (action === 'guide-step') go(`guide/${id}`);
   else if (action === 'guide-book') {
@@ -573,9 +601,12 @@ async function act(element) {
     if (updateStationProgress) await updateStationProgress();
     if (route()[0] === 'review' && portraitMap.matches) await render(true);
   } else if (['word', 'speak', 'save', 'shelf-save', 'review-word', 'remove'].includes(action)) {
+    if (action === 'word' && portraitMap.matches) playCue('paper-open');
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
-    if (action === 'word') await wordDetail(word, id, Boolean(wordShelf));
+    if (action === 'word') {
+      await wordDetail(word, id, Boolean(wordShelf), route()[0] === 'review');
+    }
     else if (action === 'speak') speak(word, kind || 'term');
     else if (action === 'shelf-save' && wordShelf) {
       const term = familiarityKey(word);
@@ -604,6 +635,7 @@ async function act(element) {
     } else if (action === 'review-word') {
       if (route()[0] === 'review' && portraitMap.matches) {
         const candidate = dueWords().find(entry => familiarityKey(entry) === familiarityKey(word));
+        await closeWordCard();
         return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
       }
       newLesson(state.book, null, [{ ...word, book: id }], 'review');
@@ -759,7 +791,7 @@ document.addEventListener('click', event => {
   if (control && !control.disabled) {
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
-    if (!dedicatedFeedback.has(action) && control.form?.id !== 'spell-form') {
+    if (!dedicatedFeedback.has(action) && !(action === 'word' && portraitMap.matches) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       playCue(target && target !== location.hash ? 'paper-open' : 'choice-tap');
     }
@@ -803,12 +835,26 @@ document.addEventListener('input', event => {
   save();
 });
 
+dialog.addEventListener('click', event => {
+  if (event.target === dialog && dialog.dataset.view === 'word-card') {
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) closeWordCard();
+  }
+});
+dialog.addEventListener('cancel', event => {
+  if (dialog.dataset.view !== 'word-card') return;
+  event.preventDefault();
+  closeWordCard();
+});
 dialog.addEventListener('close', () => {
+  if (dialog.dataset.view === 'word-card') stopAudio();
   offlineTask?.pending?.abort();
   offlineTask = null;
   if (!dialog.open) restorePending = null;
 });
 window.addEventListener('hashchange', () => {
+  if (dialog.open && dialog.dataset.view === 'word-card') dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();
