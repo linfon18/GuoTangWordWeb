@@ -115,7 +115,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
   }
   const chapter = station || ownerRows.find(row => row.words.includes(steps[0].id))?.id || ownerRows[0].id;
   return {
-    chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: isStation,
+    chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: draft.stationPractice ?? isStation,
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
     auditIDs: auditIDs.size ? [...auditIDs] : undefined,
     selectedID, spelling: draft.spelling || undefined,

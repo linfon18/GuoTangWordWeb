@@ -14,6 +14,7 @@ export function newLesson(book, group, words, mode = 'learn', returnTo, dailyRev
   if (group) unique = unique.slice(0, 25);
   const resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
+    stationPractice: Boolean(group),
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
     queue: mode === 'learn' ? unique : recallQueue(unique), wordCount: unique.length,
     results: {}, attempts: {}, returnTo, dailyReview
@@ -425,7 +426,10 @@ export function reconcileLesson(lesson) {
     const audit = lesson.type === 'review' && lesson.auditKeys?.includes(key) &&
       state.settings.auditBlue === true && !record?.manuallyMastered;
     const mastered = (lesson.dailyReview || lesson.station) && record?.light === 'blue' && !audit;
-    if (removed || reviewed || mastered) dropped.add(key);
+    const origin = record?.origin || record?.book;
+    const studiedElsewhere = lesson.station && lesson.stationPractice === false &&
+      origin && origin !== lesson.book && !record.previewOnly;
+    if (removed || reviewed || mastered || studiedElsewhere) dropped.add(key);
     else accepted++;
   }
   const current = lesson.queue[lesson.position];
