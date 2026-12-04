@@ -16,7 +16,7 @@ function routeBack(lesson) {
   return lesson.returnTo || (lesson.station ? `station/${lesson.book}/${lesson.station}` : 'review');
 }
 
-function answerMode(lesson, word) {
+export function answerMode(lesson, word) {
   if (lesson.type === 'review') return ['flip', 'spell', 'context'][lesson.position % 3];
   return { listen: 'listen', spell: 'spell', spelling: 'spell', context: 'context' }[word.exercise] || 'meaning';
 }
@@ -173,6 +173,7 @@ export function grade(value, direct) {
   delete lesson.selection;
   delete lesson.spelling;
   save();
+  return lesson.answer;
 }
 
 function advance(lesson, correct) {

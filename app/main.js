@@ -2,12 +2,12 @@ import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, 
 import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
-import { dailyReviewWords, enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
-import { speak, stopAudio, voiceSample } from './sound.js';
+import { playCue, speak, stopAudio, tapFeedback, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
@@ -23,6 +23,9 @@ let guideReplay = false;
 let updateStationProgress;
 let wordShelf;
 let openTicket;
+let voicedLesson;
+let voicedStep;
+let lessonVoiceTimer;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
@@ -102,7 +105,10 @@ async function render(keepScroll = false) {
         const checkIn = checkInView(checkInDay(lesson.finishedOn), true, origin);
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
-      } else markup = await lessonView();
+      } else {
+        markup = await lessonView();
+        setup = () => scheduleLessonVoice(lesson);
+      }
     } else if (page === 'check-in') {
       const checkIn = checkInView(checkInDay(arg), false, extra);
       markup = checkIn.markup;
@@ -192,11 +198,45 @@ function go(page) {
   else location.hash = page;
 }
 
-function renderLesson(autoplay = false) {
+function stopLessonVoice() {
+  clearTimeout(lessonVoiceTimer);
+  stopAudio();
+}
+
+function scheduleLessonVoice(lesson) {
+  const word = lesson?.queue[lesson.position];
+  if (!word) return;
+  const { phase, answer, position } = lesson;
+  const step = `${phase}/${position}/${Boolean(answer)}`;
+  if (voicedLesson === lesson && voicedStep === step) return;
+  voicedLesson = lesson;
+  voicedStep = step;
+  stopLessonVoice();
+  const isCurrent = () => route()[0] === 'study' && state.resume === lesson &&
+    lesson.position === position && lesson.phase === phase && lesson.answer === answer;
+  const example = () => {
+    if (isCurrent() && state.settings.sentences && word.example) speak(word, 'example', true);
+  };
+  if (phase === 'card') {
+    lessonVoiceTimer = setTimeout(() => {
+      if (!isCurrent()) return;
+      if (state.settings.autoplay) speak(word, 'term', true, example);
+      else example();
+    }, 230);
+  } else if (answer) {
+    lessonVoiceTimer = setTimeout(example, 430);
+  } else if (answerMode(lesson, word) === 'listen') {
+    lessonVoiceTimer = setTimeout(() => { if (isCurrent()) speak(word, 'term', true); }, 150);
+  }
+}
+
+function submitLesson(value, direct) {
+  if (!state.resume) return;
+  const answer = grade(value, direct);
+  if (!answer) return;
+  stopLessonVoice();
+  playCue(answer.correct ? 'answer-right' : 'answer-retry');
   render(true);
-  const lesson = state.resume;
-  const current = lesson?.queue[lesson.position];
-  if (autoplay && current && lesson.phase === 'card' && state.settings.autoplay) speak(current, 'term', true);
 }
 
 function pauseDailyReview() {
@@ -356,7 +396,6 @@ async function act(element) {
     }
     newLesson(id, group, words, action === 'quiz' ? 'quiz' : 'learn');
     go('study');
-    if (state.settings.autoplay && action !== 'quiz' && words[0]) speak(words[0], 'term', true);
   } else if (action === 'resume') {
     dialog.close();
     go('study');
@@ -365,23 +404,31 @@ async function act(element) {
     dialog.close();
     await act({ dataset: { action: `${kind}/${id}/${sub}` } });
   } else if (action === 'card-next') {
+    stopLessonVoice();
+    playCue('paper-turn');
     nextCard();
-    renderLesson(true);
+    render(true);
   } else if (action === 'card-quiz') {
+    stopLessonVoice();
+    playCue('paper-turn');
     enterQuiz();
-    renderLesson();
+    render(true);
   } else if (action === 'quiz-next') {
     const lesson = state.resume;
+    if (!lesson?.answer) return;
+    stopLessonVoice();
+    playCue('paper-turn');
     nextQuestion();
-    if (lesson && !lesson.queue[lesson.position]) {
+    if (!lesson.queue[lesson.position]) {
       await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
     }
-    renderLesson();
+    render(true);
   } else if (action === 'check-answer') {
     if (!state.resume || state.resume.selection == null) return;
-    grade(state.resume.selection);
-    renderLesson();
+    submitLesson(state.resume.selection);
   } else if (action === 'answer' && portraitMap.matches) {
+    if (!current || state.resume.answer) return;
+    playCue('choice-tap');
     state.resume.selection = element.dataset.value;
     for (const option of main.querySelectorAll('.option')) option.setAttribute('aria-pressed', String(option === element));
     const check = main.querySelector('[data-action="check-answer"]');
@@ -397,19 +444,23 @@ async function act(element) {
     } else {
       field.setRangeText(id, start, end, 'end');
     }
-    field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (field.value !== state.resume.spelling) field.dispatchEvent(new Event('input', { bubbles: true }));
   } else if (action === 'answer' || action === 'remember') {
-    grade(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
-    renderLesson();
+    submitLesson(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
   } else if (action === 'reveal') {
     state.resume.revealed = true;
     save();
-    renderLesson();
+    render(true);
   } else if (action === 'lesson-save' && current) {
     toggleSaved(current, current.book);
-    element.setAttribute('aria-pressed', String(Boolean(state.saved[wordKey(current.book, current.id)])));
-    toast(state.saved[wordKey(current.book, current.id)] ? '已收进采词簿' : '已移除书签');
-  } else if (action === 'lesson-audio' && current) speak(current, id);
+    const saved = Boolean(state.saved[wordKey(current.book, current.id)]);
+    playCue(saved ? 'bookmark-in' : 'bookmark-out');
+    element.setAttribute('aria-pressed', String(saved));
+    toast(saved ? '已收进采词簿' : '已移除书签');
+  } else if (action === 'lesson-audio' && current) {
+    clearTimeout(lessonVoiceTimer);
+    speak(current, id);
+  }
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {
     if (portraitMap.matches || state.resume?.dailyReview || state.pausedReview) return startDailyReview(dailyReviewWords(dueWords()));
@@ -444,6 +495,7 @@ async function act(element) {
     go(page);
   } else if (action === 'light') {
     if (!['red', 'yellow', 'blue'].includes(kind)) return;
+    playCue(`lamp-${kind}`);
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     mark(word, id, kind, { preview: route()[0] !== 'study' });
@@ -480,11 +532,13 @@ async function act(element) {
       }
       if (removed) save();
       else toggleSaved(word, id);
+      playCue(removed ? 'bookmark-out' : 'bookmark-in');
       wordShelf.refresh();
       if (dialog.open) await wordDetail(word, id, true);
     } else if (action === 'save') {
       toggleSaved(word, id);
       const saved = Boolean(state.saved[wordKey(id, word.id)]);
+      playCue(saved ? 'bookmark-in' : 'bookmark-out');
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
         if (control.dataset.action === element.dataset.action) control.setAttribute('aria-pressed', String(saved));
       }
@@ -597,7 +651,7 @@ document.addEventListener('change', async event => {
     if (control.dataset.setting === 'name') {
       state.settings.name = control.value.trim() || '小旅人';
       control.value = state.settings.name;
-    } else if (['phonetics', 'autoplay', 'reduceMotion'].includes(control.name)) {
+    } else if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
       state.settings[control.name] = control.checked;
       setTheme();
     } else if (control.name === 'goal') {
@@ -639,8 +693,20 @@ document.addEventListener('change', async event => {
   }
 });
 
+const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
+  'letter-delete', 'remember', 'lesson-save', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
+  'save', 'shelf-save']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
+  const control = element || event.target.closest('button, a[href^="#"]');
+  if (control && !control.disabled) {
+    tapFeedback();
+    const action = element?.dataset.action.split('/')[0];
+    if (!dedicatedFeedback.has(action) && control.form?.id !== 'spell-form') {
+      const target = control.getAttribute('href');
+      playCue(target && target !== location.hash ? 'paper-open' : 'choice-tap');
+    }
+  }
   if (element) act(element).catch(error => toast(error.message || '操作没有完成'));
 });
 
@@ -651,10 +717,10 @@ document.addEventListener('submit', event => {
   const fields = new FormData(form);
   try {
     if (form.id === 'settings') {
-      const { name, theme, rate, autoplay, reduceMotion, goal, voice } = form.elements;
+      const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = form.elements;
       state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
         rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
-        goal: Number(goal.value), voice: voice.value };
+        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked, goal: Number(goal.value), voice: voice.value };
       save();
       render(true);
       toast('已保存设置');
@@ -664,14 +730,14 @@ document.addEventListener('submit', event => {
       render(true);
       toast('已收进采词簿');
     } else {
-      grade(fields.get('answer'));
-      renderLesson();
+      submitLesson(fields.get('answer'));
     }
   } catch (error) { toast(error.message); }
 });
 
 document.addEventListener('input', event => {
   if (event.target.form?.id !== 'spell-form' || !state.resume) return;
+  playCue('letter-key');
   state.resume.spelling = event.target.value;
   const remove = main.querySelector('[data-action="letter-delete"]');
   if (remove) remove.disabled = !event.target.value;
@@ -683,7 +749,11 @@ dialog.addEventListener('close', () => {
   offlineTask = null;
   if (!dialog.open) restorePending = null;
 });
-window.addEventListener('hashchange', () => { stopAudio(); render(); });
+window.addEventListener('hashchange', () => {
+  voicedLesson = null;
+  stopLessonVoice();
+  render();
+});
 portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'review', 'settings', 'words'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();

@@ -16,7 +16,8 @@ const defaults = () => ({
   resume: null,
   pausedReview: null,
   pausedStation: null,
-  settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: false, reduceMotion: false, goal: 10 }
+  settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: true, sentences: true, effects: true,
+    haptics: true, reduceMotion: false, goal: 10 }
 });
 
 function validObject(value) {

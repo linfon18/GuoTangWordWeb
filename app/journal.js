@@ -99,7 +99,7 @@ export function journalView(tab, month, records) {
 
 export function settingsView(offline, book) {
   if (portraitMap.matches) return portraitSettings(offline, book);
-  const { name, theme, rate, autoplay, reduceMotion, goal, voice } = state.settings;
+  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
@@ -111,6 +111,9 @@ export function settingsView(offline, book) {
         ${button('试听当前声线', 'preview-voice', 'headphones', 'text-btn')}
         <label>朗读速度<select name="rate">${options([[0.65, '0.65×'], [0.8, '0.8×'], [1, '1×'], [1.2, '1.2×'], [1.4, '1.4×']], rate)}</select></label>
         <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
+        <label>自动播放例句<input type="checkbox" name="sentences" ${sentences !== false ? 'checked' : ''}></label>
+        <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
+        <label>轻触反馈<input type="checkbox" name="haptics" ${haptics !== false ? 'checked' : ''}></label>
         <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
         <label>每日复习目标<input type="number" name="goal" min="1" max="100" value="${esc(goal)}" required></label>
       </section><button class="btn primary">${icon('check')}保存设置</button>
@@ -128,7 +131,7 @@ export function settingsView(offline, book) {
 }
 
 function portraitSettings(offline, book) {
-  const { name, theme, rate, autoplay, reduceMotion, goal, voice, phonetics, avatar } = state.settings;
+  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice, phonetics, avatar } = state.settings;
   const options = (items, current) => items.map(([value, label]) =>
     `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(label)}</option>`).join('');
   const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
@@ -158,6 +161,9 @@ function portraitSettings(offline, book) {
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
       ${section('声音与动效', 'volume-2', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}
+        ${toggle('自动播放例句', 'sentences', sentences !== false)}
+        ${toggle('交互与答题音效', 'effects', effects !== false)}
+        ${toggle('轻触反馈', 'haptics', haptics !== false)}
         <label class="settings-row"><span>朗读速度</span><select name="rate">${options(speed, rate)}</select></label>
         <label class="settings-row"><span>单词发音</span><select name="voice">${options([['us', '美音女声'], ['male', '美音男声'], ['uk', '英音']], voice || 'us')}</select></label>
         ${action('声线试听', 'preview-voice')}

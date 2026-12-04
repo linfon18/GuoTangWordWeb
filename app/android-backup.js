@@ -58,6 +58,9 @@ function preferences(library, settings) {
     theme: ['system', 'light', 'dark'].includes(settings.appearance) ? settings.appearance : 'system',
     rate: [.85, 1, 1.15].includes(Number(settings.rate)) ? Number(settings.rate) : 1,
     autoplay: settings.autoread !== false,
+    sentences: settings.sentences !== false,
+    effects: settings.effects !== false,
+    haptics: settings.haptics !== false,
     reduceMotion: settings.reduce === true
   };
   if (Number.isInteger(library.reviewLimit) && library.reviewLimit > 0 && library.reviewLimit <= 100) result.goal = library.reviewLimit;

@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v18';
+const shell = 'fructose-shell-v19';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -15,7 +15,10 @@ const files = [
   ...['senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `assets/Art/jacket-${id}.webp`),
   ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage'].map(id => `assets/Art/${id}.webp`),
   ...['portrait-P', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
-  ...['A-Heart', 'B-Michael', 'C-Emma'].map(name => `assets/VoiceSamples/${name}.m4a`)
+  ...['A-Heart', 'B-Michael', 'C-Emma'].map(name => `assets/VoiceSamples/${name}.m4a`),
+  ...['letter-key', 'ticket-glint', 'stamp-press', 'choice-tap', 'paper-open', 'paper-turn',
+    'bookmark-in', 'bookmark-out', 'answer-right', 'answer-retry', 'lamp-blue', 'lamp-red',
+    'lamp-yellow', 'milestone-25'].map(name => `assets/Audio/${name}.wav`)
 ];
 
 self.addEventListener('install', event => {

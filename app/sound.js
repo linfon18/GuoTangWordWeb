@@ -7,13 +7,56 @@ let generation = 0;
 let objectURL;
 let worker;
 let pending = new Map();
+let effectsContext;
+const effects = new Map();
+const effectSources = new Set();
 
 export function stopAudio() {
   generation++;
+  player.onended = null;
   player.pause();
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = null;
-  speechSynthesis?.cancel();
+  window.speechSynthesis?.cancel();
+}
+
+export function playCue(name) {
+  if (state.settings.effects === false) return;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  const context = effectsContext ||= new Context();
+  const started = performance.now();
+  const ready = context.state === 'running' ? Promise.resolve() : context.resume();
+  if (!effects.has(name)) {
+    effects.set(name, fetch(url(`assets/Audio/${name}.wav`))
+      .then(response => {
+        if (!response.ok) throw new Error('Missing sound');
+        return response.arrayBuffer();
+      })
+      .then(bytes => context.decodeAudioData(bytes))
+      .catch(() => { effects.delete(name); }));
+  }
+  Promise.all([ready, effects.get(name)]).then(([, buffer]) => {
+    if (!buffer || state.settings.effects === false || performance.now() - started >= 250) return;
+    if (effectSources.size >= 6) {
+      const oldest = effectSources.values().next().value;
+      oldest.stop();
+      effectSources.delete(oldest);
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.onended = () => {
+      effectSources.delete(source);
+      source.disconnect();
+    };
+    effectSources.add(source);
+    source.start();
+  }).catch(() => {});
+}
+
+export function tapFeedback() {
+  if (state.settings.haptics !== false) navigator.vibrate?.(10);
 }
 
 async function synthesis(text, id) {
@@ -47,9 +90,12 @@ async function playBlob(blob) {
   await player.play();
 }
 
-export async function speak(word, type = 'term', automatic = false) {
+export async function speak(word, type = 'term', automatic = false, onEnd) {
   stopAudio();
   const id = generation;
+  const complete = () => {
+    if (id === generation) onEnd?.();
+  };
   const text = word[type] || word.term;
   if (!text) return;
   let blob;
@@ -61,10 +107,12 @@ export async function speak(word, type = 'term', automatic = false) {
   if (id !== generation) return;
   if (blob) {
     try {
+      player.onended = complete;
       await playBlob(blob);
       return;
     } catch {
       if (id !== generation) return;
+      player.onended = null;
     }
   }
   const synth = window.speechSynthesis;
@@ -73,9 +121,12 @@ export async function speak(word, type = 'term', automatic = false) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voices.find(voice => voice.lang === (state.settings.voice === 'uk' ? 'en-GB' : 'en-US')) || voices[0];
     utterance.rate = Number(state.settings.rate) || 1;
+    utterance.onend = complete;
+    utterance.onerror = complete;
     synth.speak(utterance);
-  } else if (!automatic) {
-    toast('这段发音暂时无法播放');
+  } else {
+    if (!automatic) toast('这段发音暂时无法播放');
+    complete();
   }
 }
 
