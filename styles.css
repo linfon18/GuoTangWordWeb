@@ -1193,6 +1193,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   .word-editor-row [aria-haspopup]:focus-visible { position: static; opacity: 1; pointer-events: auto; }
 }
 .settings-paper .check-in-header { margin-bottom: 15px; }
+.icon-sprite { position: absolute; overflow: hidden; pointer-events: none; }
 .transfer-view { max-width: 680px; margin-inline: auto; }
 .transfer-summary {
   display: flex; align-items: center; gap: 16px; padding: 20px;

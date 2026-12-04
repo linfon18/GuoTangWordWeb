@@ -1,11 +1,24 @@
-import { artPath, media, releaseImages } from './data.js';
+import { artPath, media, releaseImages, url } from './data.js';
 
 export const main = document.querySelector('main');
 export const dialog = document.querySelector('#dialog');
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const enc = value => encodeURIComponent(value);
-export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
+export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
+
+// External SVG references can bypass the service worker on an offline reload.
+fetch(url('assets/icons.svg')).then(async response => {
+  if (!response.ok) throw new Error(`Icon sprite: ${response.status}`);
+  const sprite = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement;
+  if (sprite.localName !== 'svg') throw new Error('Icon sprite is invalid');
+  for (const symbol of sprite.querySelectorAll('symbol[id]')) symbol.id = `icon-${symbol.id}`;
+  sprite.setAttribute('width', '0');
+  sprite.setAttribute('height', '0');
+  sprite.setAttribute('aria-hidden', 'true');
+  sprite.setAttribute('class', 'icon-sprite');
+  document.body.prepend(sprite);
+}).catch(console.error);
 export const number = value => Number(value || 0).toLocaleString('zh-CN');
 export const art = (key, cls = '', alt = '', full = false) => key?.includes('/')
   ? `<img class="${cls}" data-art="${esc(key)}"${full ? ' data-full-art' : ''} alt="${esc(alt)}">`
