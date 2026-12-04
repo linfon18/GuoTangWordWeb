@@ -138,9 +138,7 @@ export function backupControls() {
 }
 
 function portraitSettings(offline, book) {
-  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice, phonetics } = state.settings;
-  const options = (items, current) => items.map(([value, label]) =>
-    `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
     <span>${label}</span><span>${esc(value)} ${icon('chevron-right')}</span></button>`;
   const toggle = (label, name, checked) => `<label class="settings-row">
@@ -148,8 +146,6 @@ function portraitSettings(offline, book) {
   const section = (label, glyph, markup) =>
     `<section><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
   const mode = { system: 'S', light: 'G', dark: 'P' }[theme] || 'S';
-  const speed = [[.85, '0.85×'], [1, '1.0×'], [1.15, '1.15×']];
-  if (!speed.some(([value]) => value === rate)) speed.push([rate, `${rate}×`]);
   return `<div class="settings-paper">
     <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
     <div class="settings-passport">
@@ -166,16 +162,15 @@ function portraitSettings(offline, book) {
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${action('当前词书', 'settings-books', book.label)}
         <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>
-        <label class="settings-row"><span>每日复习目标</span><input name="goal" type="number" min="1" max="100" value="${esc(goal)}" required></label>
+        ${action('每日复习目标', 'review-goal', `${goal} 个词`)}
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
       ${section('声音与动效', 'volume-2', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}
         ${toggle('自动播放例句', 'sentences', sentences !== false)}
         ${toggle('交互与答题音效', 'effects', effects !== false)}
         ${toggle('轻触反馈', 'haptics', haptics !== false)}
-        <label class="settings-row"><span>朗读速度</span><select name="rate">${options(speed, rate)}</select></label>
-        <label class="settings-row"><span>单词发音</span><select name="voice">${options([['us', '美音女声'], ['male', '美音男声'], ['uk', '英音']], voice || 'us')}</select></label>
-        ${action('声线试听', 'preview-voice')}
+        ${action('朗读速度', 'settings-rate', `${Number(rate) === 1 ? '1.0' : rate}×`)}
+        ${action('声线试听', 'voice-samples')}
         ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
       ${section('旅行手册', 'compass', `
         ${action('使用帮助', 'guide-open')}

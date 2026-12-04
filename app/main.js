@@ -43,6 +43,14 @@ const nav = [
   ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'word-editor']]
 ];
 const reviewGoals = [5, 10, 15, 25, 50];
+const readingRates = ['0.85', '1.0', '1.15'];
+const voiceSamples = [
+  ['A-Heart', 'Heart', '美音女声 · 课程用声'],
+  ['B-Michael', 'Michael', '美音男声'],
+  ['C-Emma', 'Emma', '英音女声'],
+  ['Kitten-Jasper', 'Jasper', '美音男声'],
+  ['Kitten-Bella', 'Bella', '美音女声']
+];
 
 const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'guide')).split('/').map(value => {
   try { return decodeURIComponent(value); } catch { return value; }
@@ -543,6 +551,24 @@ async function act(element) {
     field.select();
   } else if (action === 'settings-transfer') {
     showDialog('存档备份与转移', backupControls());
+  } else if (action === 'settings-rate') {
+    showDialog('朗读速度', `<div class="settings-rate-options">${readingRates.map(rate =>
+      `<button type="button" data-action="settings-set-rate/${rate}">${rate}</button>`).join('')}</div>`);
+  } else if (action === 'settings-set-rate' && readingRates.includes(id)) {
+    restore({ ...state, settings: { ...state.settings, rate: Number(id) } });
+    dialog.close();
+    await render(true);
+  } else if (action === 'voice-samples') {
+    showDialog('声线试听', `<div class="voice-samples">${voiceSamples.map(([file, name, description]) =>
+      `<button type="button" data-action="voice-sample/${file}" aria-pressed="false">
+        <span class="voice-sample-wave">${icon('audio-lines')}</span>
+        <span><strong lang="en">${name}</strong><small>${description}</small></span>
+        <span class="voice-sample-play">${icon('play')}</span><span class="voice-sample-stop" aria-hidden="true">■</span>
+      </button>`).join('')}</div>`);
+    dialog.dataset.view = 'voice-samples';
+  } else if (action === 'voice-sample' && voiceSamples.some(([file]) => file === id)) {
+    if (element.getAttribute('aria-pressed') === 'true') stopAudio();
+    else voiceSample(id, playing => element.setAttribute('aria-pressed', String(playing)));
   } else if (action === 'map-today') {
     const day = dateKey();
     if (state.days[day]?.length) {
@@ -913,7 +939,7 @@ document.addEventListener('change', async event => {
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
-  'save', 'shelf-save']);
+  'save', 'shelf-save', 'voice-sample']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"]');
@@ -1004,7 +1030,7 @@ dialog.addEventListener('cancel', event => {
 });
 dialog.addEventListener('close', () => {
   if (!dialog.open) releaseImages(dialog);
-  if (dialog.dataset.view === 'word-card') stopAudio();
+  if (!dialog.open && ['word-card', 'voice-samples'].includes(dialog.dataset.view)) stopAudio();
   offlineTask?.pending?.abort();
   offlineTask = null;
   if (!dialog.open) restorePending = null;
@@ -1016,7 +1042,7 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
-  if (dialog.open && (dialog.dataset.view === 'word-card' || document.body.dataset.page === 'word-editor')) dialog.close();
+  if (dialog.open && (['word-card', 'voice-samples'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();

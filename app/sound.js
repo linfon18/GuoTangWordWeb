@@ -6,6 +6,7 @@ const player = new Audio();
 let generation = 0;
 let objectURL;
 let onPlaybackChange;
+let sampleDownload;
 let worker;
 let pending = new Map();
 let effectsContext;
@@ -26,6 +27,8 @@ function releasePlayer() {
 
 export function stopAudio() {
   generation++;
+  sampleDownload?.abort();
+  sampleDownload = null;
   releasePlayer();
   onPlaybackChange?.(false);
   onPlaybackChange = null;
@@ -152,15 +155,29 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
   }
 }
 
-export function voiceSample(name) {
+export async function voiceSample(name, playbackChange) {
   stopAudio();
   const id = generation;
-  player.src = url(`assets/VoiceSamples/${name}.m4a`);
-  player.playbackRate = Number(state.settings.rate) || 1;
-  player.onended = releasePlayer;
-  player.play().catch(() => {
+  const controller = new AbortController();
+  sampleDownload = controller;
+  onPlaybackChange = playbackChange;
+  const complete = () => {
+    if (id === generation) stopAudio();
+  };
+  playbackChange?.(true);
+  try {
+    const response = await fetch(url(`assets/VoiceSamples/${name}.m4a`), { signal: controller.signal });
+    if (!response.ok) throw new Error('Missing voice sample');
+    const blob = await response.blob();
     if (id !== generation) return;
-    releasePlayer();
+    player.onended = complete;
+    await playBlob(blob);
+    if (id === generation) player.onerror = complete;
+  } catch {
+    if (id !== generation) return;
+    complete();
     toast('这段发音暂时无法播放');
-  });
+  } finally {
+    if (sampleDownload === controller) sampleDownload = null;
+  }
 }

@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v37';
+const shell = 'fructose-shell-v38';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -17,7 +17,7 @@ const files = [
   ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage'].map(id => `assets/Art/${id}.webp`),
   ...['portrait-P', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
   ...['ask', 'good', 'wrong-matte'].map(name => `assets/Art/reaction-${name}.webp`),
-  ...['A-Heart', 'B-Michael', 'C-Emma'].map(name => `assets/VoiceSamples/${name}.m4a`),
+  ...['A-Heart', 'B-Michael', 'C-Emma', 'Kitten-Jasper', 'Kitten-Bella'].map(name => `assets/VoiceSamples/${name}.m4a`),
   ...['letter-key', 'ticket-glint', 'stamp-press', 'choice-tap', 'paper-open', 'paper-turn',
     'bookmark-in', 'bookmark-out', 'answer-right', 'answer-retry', 'lamp-blue', 'lamp-red',
     'lamp-yellow', 'milestone-25'].map(name => `assets/Audio/${name}.wav`)

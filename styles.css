@@ -1267,6 +1267,28 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 .settings-book-picker button[aria-pressed=true] { background: var(--blue); }
 .settings-book-picker img { width: 33px; height: 46px; border-radius: 5px; }
 .settings-book-picker strong { flex: 1; }
+.settings-rate-options, .voice-samples { display: grid; gap: 5px; }
+.settings-rate-options button, .voice-samples button {
+  width: 100%; min-height: 50px; padding: 5px 9px; border: 0; border-radius: 8px;
+  text-align: left; color: var(--ink); background: var(--panel);
+}
+.voice-samples button {
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) 29px; align-items: center; gap: 10px; min-height: 56px;
+}
+.voice-samples small { display: block; color: var(--muted); }
+.voice-sample-wave {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px;
+  background: var(--blue); color: var(--station-blue);
+}
+.voice-sample-play, .voice-sample-stop { color: var(--station-blue); text-align: center; }
+.voice-sample-stop, .voice-samples [aria-pressed="true"] .voice-sample-play { display: none; }
+.voice-samples [aria-pressed="true"] .voice-sample-stop { display: block; }
+@media (orientation: portrait) {
+  dialog[data-view="voice-samples"] {
+    position: fixed; inset: auto 0 0; width: min(100%, 530px); margin: 0 auto;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0;
+  }
+}
 @media (orientation: portrait) {
   body:has(.check-in-view) { background: var(--panel); }
   .check-in-view .station-paper-dock { background: var(--panel); }
