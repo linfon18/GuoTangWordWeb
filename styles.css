@@ -723,6 +723,18 @@ button.guide-lamp { margin-inline: 9px; }
 .portrait-lesson .practice-listen, .portrait-lesson .practice-show-term { min-height: 48px; border: 0; border-radius: 28px; padding: 8px 10px; font-size: 15px; }
 .portrait-lesson .practice-listen { color: var(--study-blue); background: var(--blue); }
 .portrait-lesson .practice-show-term { color: var(--ink); background: var(--sand); }
+.study-voice-wave { display: grid; grid-template-columns: repeat(11, 1fr); place-items: center; flex: 0 0 21px; width: 21px; height: 28px; }
+.study-voice-wave i { display: block; width: .88px; height: var(--bar-height); border-radius: 1px; background: currentColor; }
+main[data-prompt-playing] .study-voice-wave i { animation: study-voice-wave 349ms linear infinite var(--bar-offset); }
+:root[data-motion="reduce"] .study-voice-wave i { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  main[data-prompt-playing] .study-voice-wave i { animation: none; }
+}
+@keyframes study-voice-wave {
+  0%, 50%, 100% { transform: scaleY(.78); }
+  25% { transform: scaleY(1); }
+  75% { transform: scaleY(.56); }
+}
 body:has(.portrait-lesson) {
   --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadee2;
   --sand: #f2f3f4; --blue: #e7efff; color: var(--ink); background: var(--bg);

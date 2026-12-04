@@ -227,6 +227,10 @@ function stopLessonVoice() {
   stopAudio();
 }
 
+function playLessonPrompt(word, automatic = false) {
+  speak(word, 'term', automatic, null, playing => main.toggleAttribute('data-prompt-playing', playing));
+}
+
 function scheduleLessonVoice(lesson, sentence) {
   const word = lesson?.queue[lesson.position];
   if (!word) return;
@@ -250,7 +254,7 @@ function scheduleLessonVoice(lesson, sentence) {
   } else if (answer) {
     lessonVoiceTimer = setTimeout(example, 430);
   } else if (['listen', 'dictation'].includes(answerMode(lesson, word))) {
-    lessonVoiceTimer = setTimeout(() => { if (isCurrent()) speak(word, 'term', true); }, 150);
+    lessonVoiceTimer = setTimeout(() => { if (isCurrent()) playLessonPrompt(word, true); }, 150);
   }
 }
 
@@ -565,7 +569,8 @@ async function act(element) {
     render(true);
   } else if (action === 'lesson-audio' && current) {
     clearTimeout(lessonVoiceTimer);
-    speak(current, id);
+    if (element.classList.contains('practice-replay')) playLessonPrompt(current);
+    else speak(current, id);
   }
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {

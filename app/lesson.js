@@ -122,6 +122,9 @@ function lessonArt(key) {
   return key ? `<div class="lesson-media">${art(key, 'lesson-art', '', true)}</div>` : '';
 }
 
+const voiceWave = `<span class="study-voice-wave" aria-hidden="true">${[.23, .42, .71, .4, .94, .64, .85, .5, .31, .57, .27]
+  .map((height, index) => `<i style="--bar-height:${height * 24.36}px;--bar-offset:${-index * 55.56}ms"></i>`).join('')}</span>`;
+
 export async function lessonSentence(lesson) {
   const word = lesson?.queue[lesson.position];
   if (!word || (lesson.phase === 'quiz' && !lesson.answer)) return null;
@@ -193,7 +196,7 @@ export async function lessonView(lesson, sentence) {
         <span class="option-top" aria-hidden="true"><b>${letter}</b><i class="option-mark"></i></span><strong>${esc(option)}</strong></button>`;
     }).join('');
     const prompt = listening ? `<div class="quiz-prompt-copy"><div class="actions">
-      ${button('再听一次', 'lesson-audio/term', 'audio-lines', 'btn practice-listen')}
+      <button type="button" data-action="lesson-audio/term" class="btn practice-listen practice-replay">${voiceWave}再听一次</button>
       ${mode === 'listen' ? '<button type="button" data-action="show-listen-term" aria-expanded="false" aria-controls="listen-term" class="btn practice-show-term">显示英文</button>' : ''}
       </div>${mode === 'listen' ? `<div id="listen-term" hidden><strong lang="en">${esc(word.term)}</strong>${pronunciation}</div>` : ''}</div>`
       : `<div class="quiz-prompt-copy"><h1 lang="${spelling ? 'zh-CN' : 'en'}">${esc(mode === 'context' && context ? context

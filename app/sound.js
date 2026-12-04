@@ -5,6 +5,7 @@ import { toast } from './ui.js';
 const player = new Audio();
 let generation = 0;
 let objectURL;
+let onPlaybackChange;
 let worker;
 let pending = new Map();
 let effectsContext;
@@ -14,7 +15,10 @@ const effectSources = new Set();
 export function stopAudio() {
   generation++;
   player.onended = null;
+  player.onerror = null;
   player.pause();
+  onPlaybackChange?.(false);
+  onPlaybackChange = null;
   if (objectURL) URL.revokeObjectURL(objectURL);
   objectURL = null;
   window.speechSynthesis?.cancel();
@@ -90,11 +94,15 @@ async function playBlob(blob) {
   await player.play();
 }
 
-export async function speak(word, type = 'term', automatic = false, onEnd) {
+export async function speak(word, type = 'term', automatic = false, onEnd, playbackChange) {
   stopAudio();
   const id = generation;
+  onPlaybackChange = playbackChange;
   const complete = () => {
-    if (id === generation) onEnd?.();
+    if (id !== generation) return;
+    onPlaybackChange?.(false);
+    onPlaybackChange = null;
+    onEnd?.();
   };
   const text = word[type] || word.term;
   if (!text) return;
@@ -109,6 +117,10 @@ export async function speak(word, type = 'term', automatic = false, onEnd) {
     try {
       player.onended = complete;
       await playBlob(blob);
+      if (id === generation) {
+        player.onerror = complete;
+        onPlaybackChange?.(true);
+      }
       return;
     } catch {
       if (id !== generation) return;
@@ -121,6 +133,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voices.find(voice => voice.lang === (state.settings.voice === 'uk' ? 'en-GB' : 'en-US')) || voices[0];
     utterance.rate = Number(state.settings.rate) || 1;
+    if (playbackChange) utterance.onstart = () => { if (id === generation) onPlaybackChange?.(true); };
     utterance.onend = complete;
     utterance.onerror = complete;
     synth.speak(utterance);
