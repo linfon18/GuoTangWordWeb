@@ -1021,9 +1021,16 @@ html[data-theme="dark"] .journal-week {
   display: flex; border: 1px solid #fff5; border-radius: 22px; background: #0003;
 }
 .calendar-arrows .icon-btn { width: 39px; height: 40px; border: 0; background: transparent; color: inherit; }
+.month-pages { position: relative; }
 .month-grid {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 24px repeat(6, 44px);
-  padding: 7px 5px;
+  padding: 7px 5px; background: var(--calendar-paper);
+}
+.month-page-copy { position: absolute; inset: 0; pointer-events: none; }
+.month-page-tear { transform-origin: top left; will-change: transform, clip-path; }
+.month-page-tear::after {
+  content: ""; position: absolute; inset: 0 0 auto; height: 38px; opacity: var(--tear-sheen, 0);
+  background: linear-gradient(169deg, #0006, #fffb 10px, #fff0 36px);
 }
 .month-grid .weekday, .month-grid .day { display: grid; place-content: center; text-align: center; }
 .month-grid .weekday { color: var(--muted); font-size: 13px; }

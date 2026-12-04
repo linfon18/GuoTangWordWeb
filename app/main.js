@@ -7,7 +7,7 @@ import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, 
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { drawJournalCovers, journalHome, journalView, settingsView } from './journal.js';
+import { drawJournalCovers, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
@@ -32,6 +32,8 @@ const pendingAwards = new Map();
 let refreshWordEditor;
 let readings = [];
 let renderVersion = 0;
+let calendarTurn;
+let stopCalendarTurn;
 let offlineTask;
 let guideBook;
 let guideReplay = false;
@@ -85,11 +87,16 @@ function syncArtworkDensity() {
   document.documentElement.style.setProperty('--art-pixel-ratio', window.devicePixelRatio || 1);
 }
 
-async function render(keepScroll = false, previousWord = null) {
+async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
   cancelWordTurn?.();
+  stopCalendarTurn?.();
+  stopCalendarTurn = undefined;
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   const [page, arg, extra, category] = route();
+  const previousMonth = page === 'journal' && arg === 'days' && monthDirection &&
+    !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? main.querySelector('.month-pages > .month-grid')?.cloneNode(true) : null;
   const openingPocket = page === 'journal' && arg === 'tickets' && !extra && Boolean(main.querySelector('.journal-pocket'));
   const closingPocket = page === 'journal' && !arg && Boolean(main.querySelector('.ticket-cabinet'));
   if (openingPocket) pocketScroll = window.scrollY;
@@ -308,6 +315,10 @@ async function render(keepScroll = false, previousWord = null) {
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
+    if (previousMonth) {
+      stopCalendarTurn = tearCalendarPage(main.querySelector('.month-pages'), previousMonth, monthDirection,
+        () => { stopCalendarTurn = undefined; });
+    }
     if (keepScroll !== true && (openingPocket || closingPocket)) window.scrollTo({ top: 0, behavior: 'instant' });
     syncStudyKeyboard();
     if (page !== 'guide') visibleGuideStep = undefined;
@@ -1304,11 +1315,16 @@ document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"]');
   if (control && !control.disabled) {
+    if (control.dataset.monthTurn && event.button === 0 && !event.defaultPrevented &&
+        !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      calendarTurn = { target: control.hash, direction: Number(control.dataset.monthTurn) };
+    }
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
     if (!dedicatedFeedback.has(action) && !(action === 'word' && portraitMap.matches) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
-      playCue(target && target !== location.hash ? 'paper-open' : 'choice-tap');
+      const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
+      playCue(target && target !== location.hash && !calendarStay ? 'paper-open' : 'choice-tap');
     }
   }
   if (element) act(element).catch(error => toast(error.message || '操作没有完成'));
@@ -1436,9 +1452,12 @@ window.addEventListener('hashchange', () => {
   if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
-  render();
+  const monthDirection = calendarTurn?.target === location.hash ? calendarTurn.direction : 0;
+  calendarTurn = undefined;
+  render(false, null, monthDirection);
 });
 window.addEventListener('pagehide', clearArrival);
+window.addEventListener('pagehide', () => stopCalendarTurn?.());
 portraitMap.addEventListener('change', () => {
   const [page] = route();
   if (page === 'study') {

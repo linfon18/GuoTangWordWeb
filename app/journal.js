@@ -108,7 +108,8 @@ function calendarView(selection) {
     if (target.getFullYear() < 1 || target.getFullYear() > Math.max(year, new Date().getFullYear() + 10)) {
       return `<button class="icon-btn" type="button" aria-label="${label}" disabled>${icon(glyph)}</button>`;
     }
-    return `<a class="icon-btn" href="#journal/days/${dateKey(target)}" aria-label="${label}" title="${label}">${icon(glyph)}</a>`;
+    return `<a class="icon-btn" href="#journal/days/${dateKey(target)}" data-month-turn="${delta}"
+      aria-label="${label}" title="${label}">${icon(glyph)}</a>`;
   };
   const offset = (monthDay(month).getDay() + 6) % 7;
   const length = lastDay(month);
@@ -141,12 +142,62 @@ function calendarView(selection) {
           <div class="calendar-arrows">${turn(-1, '上个月', 'chevron-left')}${turn(1, '下个月', 'chevron-right')}</div>
         </div>
       </div>
-      <div class="month-grid">${weekdays}${cells}</div>
+      <div class="month-pages"><div class="month-grid">${weekdays}${cells}</div></div>
     </section>
     <section class="calendar-records">${records.length ? `${journalCheckIn('查看签到卡', key, records.length, 'calendar')}
       <h2>这天遇见的词</h2>${words.length ? wordRows(words) : ''}${missing}`
       : '<p>这一天还没有学习记录</p>'}</section>
   </div>`;
+}
+
+export function tearCalendarPage(pages, previous, direction, onFinish) {
+  const current = pages?.querySelector('.month-grid');
+  if (!current) return;
+  const { width, height } = current.getBoundingClientRect();
+  if (!width || !height) return;
+  const forwards = direction > 0;
+  const page = forwards ? previous : current.cloneNode(true);
+  for (const copy of forwards ? [page] : [previous, page]) {
+    copy.classList.add('month-page-copy');
+    copy.setAttribute('aria-hidden', 'true');
+    copy.inert = true;
+    pages.append(copy);
+  }
+  page.classList.add('month-page-tear');
+
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame;
+  const stop = () => {
+    cancelAnimationFrame(frame);
+    motion.removeEventListener('change', stop);
+    previous.remove();
+    page.remove();
+    onFinish();
+  };
+  motion.addEventListener('change', stop);
+  const paint = progress => {
+    const lift = Math.sin(Math.PI * progress);
+    const edge = Array.from({ length: 85 }, (_, index) => {
+      const across = index / 84;
+      const depth = Math.max(0, Math.min(1, progress * 2.15 - (1 - across) * 1.1));
+      return `${across * 100}% ${depth * (8 + 7 * across + (index % 2) * 2.8)}px`;
+    });
+    page.style.clipPath = `polygon(${edge.join(',')},100% 100%,0 100%)`;
+    page.style.transform = `translate(${-width * .19 * progress}px, ${(height + width * .23) * progress ** 2}px)
+      perspective(${width * 4}px) rotateZ(${9 * progress}deg) rotateY(${5.5 * lift}deg) rotateX(${-25 * lift}deg)`;
+    page.style.setProperty('--tear-sheen', lift);
+  };
+  paint(forwards ? 0 : 1);
+  const start = performance.now();
+  const update = now => {
+    const elapsed = Math.min(1, (now - start) / 460);
+    if (elapsed === 1) return stop();
+    const eased = (1 - Math.cos(Math.PI * elapsed)) / 2;
+    paint(forwards ? eased : 1 - eased);
+    frame = requestAnimationFrame(update);
+  };
+  frame = requestAnimationFrame(update);
+  return stop;
 }
 
 export function journalView(tab, selection) {
