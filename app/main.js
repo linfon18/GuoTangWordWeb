@@ -4,7 +4,7 @@ import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readL
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -92,7 +92,13 @@ async function render(keepScroll = false, previousWord = null) {
     });
     await upgrade;
     if (version !== renderVersion) return;
-    if (page === 'map' || page === 'station') pauseDailyReview();
+    if (['map', 'station', 'review', 'study'].includes(page)) {
+      reconcileActiveDraft();
+      if (page === 'map' || page === 'station') {
+        pauseDailyReview();
+        reconcileActiveDraft();
+      }
+    }
     if (keepScroll !== true) window.scrollTo(0, 0);
     lookup = new Map();
     readings = [];
@@ -500,6 +506,24 @@ function closeWordCard() {
     animation.cancel();
   });
   return closingWordCard;
+}
+
+function reconcileActiveDraft() {
+  let draft = state.resume;
+  while (draft) {
+    const active = reconcileLesson(draft);
+    if (active) {
+      draft = active;
+      break;
+    }
+    const interrupted = draft.dailyReview ? state.pausedStation : null;
+    if (draft.dailyReview) state.pausedStation = null;
+    draft = interrupted || takeNextStationDraft();
+  }
+  if (draft !== state.resume) {
+    state.resume = draft;
+    save();
+  }
 }
 
 function pauseDailyReview(chooseStation = false) {

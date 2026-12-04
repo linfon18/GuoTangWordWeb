@@ -334,6 +334,62 @@ function finishWord(lesson, word, correct) {
   }
 }
 
+function finishLesson(lesson) {
+  const day = dateKey();
+  lesson.finishedOn = day;
+  if (state.hasSettled && state.firstStudyWords[day] && !Object.hasOwn(state.checkInPictures, day)) {
+    state.checkInPictures[day] = state.firstStudyWords[day];
+  }
+  state.hasSettled = true;
+}
+
+export function reconcileLesson(lesson) {
+  if (!lesson || lesson.finishedOn || lesson.wordCount == null) return lesson;
+  const done = lesson.dailyReview ? reviewedToday() : new Set();
+  const remaining = state.settings.goal - done.size;
+  const seen = new Set();
+  const dropped = new Set();
+  let accepted = 0;
+  for (const word of lesson.queue.slice(lesson.position)) {
+    const key = wordKey(word.book, word.id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const removed = state.bookChanges[word.book]?.removed.includes(word.id);
+    const reviewed = lesson.dailyReview && (done.has(familiarityKey(word)) || accepted >= remaining);
+    const mastered = (lesson.dailyReview || lesson.station) && familiarity(word)?.light === 'blue';
+    if (removed || reviewed || mastered) dropped.add(key);
+    else accepted++;
+  }
+  const current = lesson.queue[lesson.position];
+  if (!dropped.size && current) return lesson;
+  const keep = word => !dropped.has(wordKey(word.book, word.id));
+  const queue = lesson.queue.filter(keep);
+  const position = lesson.queue.slice(0, lesson.position).filter(keep).length;
+  const resolved = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
+  const updated = { ...lesson, queue, position, wordCount: Math.max(resolved, lesson.wordCount - dropped.size) };
+  if (lesson.receiptWords) updated.receiptWords = lesson.receiptWords.filter(keep);
+  updated.attempts = Object.fromEntries(Object.entries(lesson.attempts).filter(([key]) => !dropped.has(key)));
+  if (current && !keep(current)) {
+    if (lesson.streakBeforeAnswer != null) updated.streak = lesson.streakBeforeAnswer;
+    for (const field of ['answer', 'selection', 'spelling', 'revealed', 'streakBeforeAnswer']) delete updated[field];
+  }
+  if (lesson.phase === 'card') {
+    const cards = lesson.recognized ?? lesson.queue.length;
+    updated.recognized = lesson.queue.slice(0, cards).filter(keep).length;
+    if (position >= updated.recognized) {
+      const imported = lesson.queue[0]?.questionKind === 'learn';
+      updated.queue = imported ? queue.slice(updated.recognized) : recallQueue(queue);
+      updated.phase = 'quiz';
+      updated.position = 0;
+    }
+  }
+  if (!updated.queue[updated.position]) {
+    if (!lesson.dailyReview || !resolved) return null;
+    finishLesson(updated);
+  }
+  return updated;
+}
+
 function advance(lesson, correct) {
   const word = lesson.queue[lesson.position];
   const key = wordKey(word.book, word.id);
@@ -359,14 +415,7 @@ function advance(lesson, correct) {
   delete lesson.streakBeforeAnswer;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
-  if (lesson.position === lesson.queue.length) {
-    const day = dateKey();
-    lesson.finishedOn = day;
-    if (state.hasSettled && state.firstStudyWords[day] && !Object.hasOwn(state.checkInPictures, day)) {
-      state.checkInPictures[day] = state.firstStudyWords[day];
-    }
-    state.hasSettled = true;
-  }
+  if (lesson.position === lesson.queue.length) finishLesson(lesson);
   save();
 }
 

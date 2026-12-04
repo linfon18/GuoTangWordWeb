@@ -184,12 +184,12 @@ export function editorRemove(book, word) {
   const key = wordKey(book, word.id);
   const matches = entry => entry.book === book && entry.id === word.id;
   const patch = mapStudyDrafts(state, draft => {
-    if (!draft?.queue[draft.position] || !draft.queue.slice(draft.position).some(matches)) return draft;
+    if (!draft || draft.wordCount != null || !draft.queue[draft.position] ||
+      !draft.queue.slice(draft.position).some(matches)) return draft;
     const queue = draft.queue.filter(entry => !matches(entry));
     const position = draft.position - draft.queue.slice(0, draft.position).filter(matches).length;
     if (!queue[position]) return null;
     const updated = { ...draft, queue, position, attempts: { ...draft.attempts }, results: { ...draft.results } };
-    if (draft.wordCount != null) updated.wordCount = Math.max(1, draft.wordCount - 1);
     if (matches(draft.queue[draft.position])) {
       for (const field of ['answer', 'selection', 'spelling']) delete updated[field];
     }
