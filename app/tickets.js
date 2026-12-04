@@ -1,8 +1,9 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
-import { dateKey, state } from './store.js';
+import { dateKey, state, wordKey } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
-import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
+import { lightPicker } from './travel.js';
+import { art, button, dialog, drawArt, empty, enc, esc, icon, iconButton, link, loadArt, showDialog } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
 
@@ -178,7 +179,7 @@ export function setupTicketList(root, faces, rememberScroll) {
       const book = face.ticket?.book || face.book;
       const info = await wordsAt(book, face.chapter.id).catch(() => null);
       const first = info?.byId.get(face.chapter.words[0]);
-      const word = info?.byId.get(face.ticket?.pictureWord) || (!face.ticket?.pictureWord ? first : null);
+      const word = info?.byId.get(face.ticket?.pictureWord) || first;
       source = word?.art || source;
       glyph = stampGlyph(face.chapter, first) || defaultMark;
     }
@@ -243,31 +244,37 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
   if (ticket.book === 'thanks') return thanksView(key, ticket, returnRoute);
   const book = books.find(book => book.id === ticket.book);
   const station = ticket.destination || ticket.id;
-  const [details, phonetics, archiveWords] = await Promise.all([
-    book ? wordsAt(book.id, station).catch(() => null) : null,
-    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
-    book && (ticket.wordIDs?.length || ticket.pictureWord) ? allWords(book.id).catch(() => []) : []
+  const archived = key !== `${ticket.book}/${ticket.id}`;
+  const [details, phonetics] = await Promise.all([
+    book && !key.startsWith('android/') ? wordsAt(book.id, station).catch(() => null) : null,
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
   ]);
-  const byId = archiveWords.length ? new Map(archiveWords.map(word => [word.id, word])) : details?.byId;
-  const words = ticket.wordIDs?.length && archiveWords.length
-    ? ticket.wordIDs.map(id => byId.get(id)).filter(Boolean)
-    : details?.words || [];
-  const word = byId?.get(ticket.pictureWord) || words[0];
+  const wordIDs = ticket.wordIDs || details?.group.words || [];
+  const recoveredIDs = ticket.recovered || [];
+  let byId = details?.byId || new Map();
+  const needed = [...wordIDs, ...recoveredIDs, ticket.pictureWord].filter(Boolean);
+  if (book && needed.some(id => !byId.has(id))) {
+    const vocabulary = await allWords(book.id).catch(() => []);
+    byId = new Map([...byId, ...vocabulary.map(word => [word.id, word])]);
+  }
+  const words = wordIDs.map(id => byId.get(id)).filter(Boolean);
+  const word = byId.get(ticket.pictureWord) || byId.get(wordIDs[0]);
+  const recovered = recoveredIDs.map(id => byId.get(id)).filter(Boolean);
   const illustrations = words.filter(word => word.art);
-  const source = (ticket.pictureWord && word?.art || ticket.art || word?.art) || 'guide-mail';
+  const source = word?.art || ticket.art || details?.group.art || `jacket-${ticket.book}`;
   const label = book?.label || '旅行票根';
   const name = ticket.name || ticket.title || label;
   const date = new Date(ticket.date);
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
   const chapter = details?.group;
-  const glyph = key !== `${ticket.book}/${ticket.id}` ? '\u2726'
+  const glyph = archived ? '\u2726'
     : chapter && Number(ticket.id) > 0
     ? stampGlyph(chapter, byId?.get(chapter.words[0]) || details.byId.get(chapter.words[0])) || defaultMark
     : '';
   const ipa = word && wordPhonetic(phonetics, word);
   return {
-    key, ticket, label, name, serial, mark, glyph, source, illustrations, byId,
+    key, ticket, label, name, serial, mark, glyph, source, illustrations, byId, phonetics, selectedArt: word?.id,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
       ${ticketFace({ source, label, name, serial, mark, glyph })}
@@ -282,12 +289,43 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
         <p>${esc([word.pos, word.meaning].filter(Boolean).join(' '))}</p>
         ${word.example ? `<div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>` : ''}
       </section>` : ''}
-      <div class="ticket-detail-actions">
-        ${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}
-        ${book && details ? link('查看原站点', `station/${book.id}/${station}`, 'map-pin', 'text-btn') : ''}
-      </div>
+      ${recoveredIDs.length ? `<section class="ticket-recovered">
+        <h2>这次重新记住了</h2>
+        ${recovered.map(word => recoveredRow(word, ticket.book, phonetics)).join('')}
+      </section>` : ''}
+      <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
     </section>`
   };
+}
+
+function recoveredRow(word, book, phonetics) {
+  const id = `${book}/${enc(word.id)}`;
+  const ipa = wordPhonetic(phonetics, word);
+  const saved = Boolean(state.saved[wordKey(book, word.id)]);
+  return `<article class="ticket-recovered-row">
+    ${lightPicker(word, book, undefined, true)}
+    <button class="ticket-recovered-word" type="button" data-action="word/${esc(id)}" aria-label="查看 ${esc(word.term)}">
+      <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
+      <span>${esc(word.meaning)}</span>
+    </button>
+    ${iconButton(saved ? '移除书签' : '添加书签', `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+  </article>`;
+}
+
+export function showTicketPicker(detail) {
+  showDialog('挑选票面插画', `<div class="ticket-picker check-in-art-grid">${detail.illustrations.map(word => {
+    const selected = word.id === detail.selectedArt;
+    const ipa = wordPhonetic(detail.phonetics, word);
+    return `<button type="button" data-action="ticket-art/${esc(enc(word.id))}" aria-pressed="${selected}">
+      <span class="check-in-art-preview">${art(word.art)}${selected ? icon('check') : ''}</span>
+      <strong lang="en">${esc(word.term)}</strong>${ipa ? `<span class="phonetic" lang="en">/${esc(ipa)}/</span>` : ''}</button>`;
+  }).join('')}</div>`);
+  dialog.dataset.view = 'ticket-picker';
+  const heading = dialog.querySelector('h2');
+  heading.id = 'ticket-picker-title';
+  dialog.setAttribute('aria-labelledby', heading.id);
+  dialog.querySelector('header button').outerHTML = button('完成', 'close', '', 'check-in-original');
+  decorateImages(dialog);
 }
 
 export async function printTicket(ticket) {

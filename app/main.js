@@ -18,7 +18,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, printTicket, setupTicketList, ticketList, ticketListRoute, ticketView } from './tickets.js';
+import { drawTicketMark, printTicket, setupTicketList, showTicketPicker, ticketList, ticketListRoute, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
@@ -977,7 +977,13 @@ async function act(element) {
       const saved = Boolean(state.saved[wordKey(id, word.id)]);
       playCue(saved ? 'bookmark-in' : 'bookmark-out');
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
-        if (control.dataset.action === element.dataset.action) control.setAttribute('aria-pressed', String(saved));
+        if (control.dataset.action !== element.dataset.action) continue;
+        control.setAttribute('aria-pressed', String(saved));
+        if (control.closest('.ticket-recovered-row')) {
+          const label = saved ? '移除书签' : '添加书签';
+          control.setAttribute('aria-label', label);
+          control.title = label;
+        }
       }
       if (dialog.open) await wordDetail(word, id);
       toast(saved ? '已收进采词簿' : '已移除书签');
@@ -1027,9 +1033,7 @@ async function act(element) {
     showDialog('赞助果糖单词', `<div class="journal-thanks-grid">${thanks.map(([label, key]) =>
       `<figure>${art(`thank-${key}`)}<figcaption>${label}</figcaption></figure>`).join('')}</div><p>离线版仅展示感谢票。</p>`);
   } else if (action === 'ticket-picker' && openTicket) {
-    showDialog('挑选票面插画', `<div class="ticket-picker">${openTicket.illustrations.map(word =>
-      `<button type="button" data-action="ticket-art/${esc(enc(word.id))}">${art(word.art)}<strong>${esc(word.term)}</strong></button>`).join('')}</div>`);
-    decorateImages(dialog);
+    showTicketPicker(openTicket);
   } else if (action === 'ticket-art' && openTicket) {
     const word = openTicket.illustrations.find(word => word.id === id);
     if (!word) return;
@@ -1341,7 +1345,7 @@ document.addEventListener('input', event => {
 });
 
 dialog.addEventListener('click', event => {
-  if (event.target === dialog && ['word-card', 'check-in-picker', 'album-picture', 'album-picker', 'album-pages'].includes(dialog.dataset.view)) {
+  if (event.target === dialog && ['word-card', 'check-in-picker', 'ticket-picker', 'album-picture', 'album-picker', 'album-pages'].includes(dialog.dataset.view)) {
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) {
@@ -1389,7 +1393,7 @@ window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {
   restoreRead++;
   turningWord = null;
-  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
+  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();
