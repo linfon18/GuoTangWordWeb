@@ -140,7 +140,8 @@ export function mapView(book, stations, page, terms) {
       </div>`}
       <footer class="atlas-actions">
         ${link('复习模式', 'review', 'rotate-ccw')}
-        ${next ? link('继续学习', state.resume?.book === book.id && state.resume.station ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
+        ${next ? link(portrait && state.resume?.book === book.id && state.resume.station && !state.resume.queue[state.resume.position] ? '查看结算' : '继续学习',
+    state.resume?.book === book.id && state.resume.station ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
           : stations.length ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
       </footer>
     </section>

@@ -193,6 +193,7 @@ function advance(lesson, correct) {
   lesson.answer = null;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
+  if (lesson.position === lesson.queue.length) lesson.finishedOn = dateKey();
   if (lesson.station && !lesson.legacyStation && lesson.position === lesson.queue.length) {
     const key = stageKey(lesson.book, lesson.station);
     state.stations[key] ||= Date.now();

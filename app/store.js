@@ -83,9 +83,9 @@ export function dateKey(date = new Date()) {
     index === 0 ? part : String(part).padStart(2, '0')).join('-');
 }
 
-export function streak() {
-  const date = new Date();
-  if (!state.days[dateKey(date)]) date.setDate(date.getDate() - 1);
+export function streak(end) {
+  const date = end ? new Date(end) : new Date();
+  if (!end && !state.days[dateKey(date)]) date.setDate(date.getDate() - 1);
   let count = 0;
   while (state.days[dateKey(date)]?.length) {
     count++;

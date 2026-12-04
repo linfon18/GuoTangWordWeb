@@ -726,6 +726,51 @@ button.guide-lamp { margin-inline: 9px; }
     text-align: left; font-size: 17px; line-height: 22px; font-weight: 700;
   }
   .station-paper-dock button:disabled { background: var(--sand); color: var(--muted); }
+  body[data-page="check-in"] :is(.topbar, .sidebar) { display: none; }
+  body[data-page="check-in"] .workspace { margin: 0; }
+  body:is([data-page="check-in"], [data-page="study"]):has(.check-in-view) main {
+    padding: env(safe-area-inset-top) 12px calc(85px + env(safe-area-inset-bottom));
+  }
+}
+.check-in-view { width: min(100%, 520px); margin-inline: auto; }
+.check-in-header {
+  display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 8px;
+  min-height: 53px; margin-bottom: 8px;
+}
+.check-in-header .icon-btn {
+  width: 44px; height: 44px; border-radius: 50%; background: var(--sand); color: var(--ink);
+}
+.check-in-header h1 { font-size: 15px; text-align: center; }
+.check-in-print {
+  position: relative; overflow: hidden; border: 1px solid var(--stroke);
+  border-radius: 20px; background: var(--panel);
+}
+.check-in-print canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; }
+.check-in-art {
+  position: absolute; right: 11px; top: calc(59.6% - 46px); min-height: 36px; padding: 6px 12px;
+  display: flex; align-items: center; background: #000b; color: white; border-radius: 18px;
+}
+.check-in-art select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.check-in-art:focus-within { outline: 2px solid #fff; }
+.check-in-share, .check-in-return {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 54px;
+  padding: 0 18px; border: 0; border-radius: 17px; font-size: 17px; font-weight: 700;
+  background: var(--ink); color: var(--panel);
+}
+.check-in-share { margin-top: 18px; }
+.check-in-share:disabled, .check-in-save:disabled { opacity: .5; }
+.check-in-save {
+  display: block; width: 100%; min-height: 46px; margin: 10px 0 4px; padding: 7px 0;
+  text-align: left; border: 0; background: transparent; color: var(--leaf); font-weight: 700;
+}
+.check-in-empty {
+  display: grid; align-content: center; justify-items: center; gap: 8px;
+  min-height: 256px; text-align: center; color: var(--muted);
+}
+.check-in-empty h2 { color: var(--ink); font-size: 21px; }
+@media (orientation: portrait) {
+  body:has(.check-in-view) { background: var(--panel); }
+  .check-in-view .station-paper-dock { background: var(--panel); }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .guide-content { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: 16px; }

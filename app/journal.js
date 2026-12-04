@@ -124,28 +124,3 @@ export function settingsView(offline) {
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
     <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
 }
-
-export function checkIn() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  canvas.height = 550;
-  const context = canvas.getContext('2d');
-  const image = new Image();
-  image.onload = paint;
-  image.onerror = paint;
-  image.src = 'assets/Art/journal-counter.webp';
-  function paint() {
-    context.fillStyle = '#1c4133';
-    context.fillRect(0, 0, 900, 550);
-    if (image.naturalWidth) context.drawImage(image, 0, 0, 900, 550);
-    context.fillStyle = 'rgba(20, 42, 32, 0.81)';
-    context.fillRect(0, 325, 900, 225);
-    context.fillStyle = '#fffdf2';
-    context.font = 'bold 42px sans-serif';
-    context.fillText('果糖单词 · 旅行签到', 48, 386, 804);
-    context.font = '27px sans-serif';
-    context.fillText(`${state.settings.name}   ${dateKey()}   今日 ${state.days[dateKey()]?.length || 0} 词`, 48, 445, 804);
-    context.fillText(`连续学习 ${streak()} 天`, 48, 499, 804);
-  }
-  return canvas;
-}

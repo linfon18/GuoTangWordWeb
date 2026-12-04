@@ -4,7 +4,8 @@ import { art, button, dialog, download, empty, esc, icon, iconButton, link, main
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { checkIn, journalAlbum, journalHome, journalView, settingsView } from './journal.js';
+import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
+import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { speak, stopAudio, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
@@ -25,7 +26,7 @@ let upgrade;
 const nav = [
   ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
-  ['journal', '手帐', 'notebook-pen', ['journal', 'settings']]
+  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings']]
 ];
 
 const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'guide')).split('/').map(value => {
@@ -88,7 +89,16 @@ async function render(keepScroll = false) {
         };
       };
     } else if (page === 'study') {
-      markup = await lessonView();
+      const lesson = state.resume;
+      if (portraitMap.matches && lesson && !lesson.queue[lesson.position]) {
+        const checkIn = checkInView(checkInDay(lesson.finishedOn), true);
+        markup = checkIn.markup;
+        setup = () => setupCheckIn(checkIn);
+      } else markup = await lessonView();
+    } else if (page === 'check-in') {
+      const checkIn = checkInView(checkInDay(arg));
+      markup = checkIn.markup;
+      setup = () => setupCheckIn(checkIn);
     } else if (page === 'review') markup = reviewView(due);
     else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
     else if (page === 'journal' && arg === 'album') {
@@ -310,7 +320,7 @@ async function act(element) {
     newLesson(state.book, null, words, 'review');
     go('study');
   } else if (action === 'finish') {
-    const page = state.resume.station ? 'map' : 'review';
+    const page = state.resume.station || portraitMap.matches ? 'map' : 'review';
     state.resume = null;
     save();
     go(page);
@@ -366,13 +376,19 @@ async function act(element) {
       `<figure>${art(`thank-${key}`)}<figcaption>${label}</figcaption></figure>`).join('')}</div><p>离线版仅展示感谢票。</p>`);
   } else if (action === 'day') {
     const words = (state.days[id] || []).map(key => state.records[key]).filter(Boolean);
-    showDialog(id, words.length ? wordRows(words) : '<p>这一天还没有学习记录。</p>');
+    showDialog(id, words.length ? `${wordRows(words)}${button('查看签到卡', `check-in/${id}`, 'image')}` : '<p>这一天还没有学习记录。</p>');
   } else if (action === 'check-in') {
-    const canvas = checkIn();
-    showDialog('学习签到卡', `<div id="check-in-preview"></div>${button('保存图片', 'save-check-in', 'download')}`);
-    dialog.querySelector('#check-in-preview').append(canvas);
-  } else if (action === 'save-check-in') {
-    dialog.querySelector('canvas').toBlob(blob => { if (blob) download(`果糖签到卡-${dateKey()}.png`, blob); });
+    if (dialog.open) dialog.close();
+    go(`check-in/${checkInDay(id)}`);
+  } else if (action === 'save-check-in' || action === 'share-check-in') {
+    const file = main.querySelector('.check-in-print canvas')?.printFile;
+    if (!file) return;
+    const share = { files: [file] };
+    if (action === 'share-check-in' && navigator.canShare?.(share)) {
+      try { await navigator.share(share); } catch (error) {
+        if (error.name !== 'AbortError') download(file.name, file);
+      }
+    } else download(file.name, file);
   } else if (action === 'backup') {
     download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
   } else if (action === 'restore') document.querySelector('#restore-file')?.click();
