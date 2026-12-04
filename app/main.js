@@ -1096,7 +1096,8 @@ async function act(element) {
     await render(true);
   } else if (action === 'save-ticket' && openTicket) {
     const detail = openTicket;
-    const blob = await printTicket(detail);
+    const face = element.closest('.ticket-detail-view').querySelector('.ticket-face');
+    const blob = await printTicket(detail, face);
     if (blob) download(`${detail.name.replace(/[<>:"/\\|?*]/g, '_')}.png`, blob);
   } else if (action === 'pin-ticket' && openTicket) {
     const pinned = Object.entries(state.tickets).filter(([, ticket]) => ticket.pinned)

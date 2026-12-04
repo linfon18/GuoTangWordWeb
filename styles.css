@@ -1624,6 +1624,7 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .ticket-face :is(img, .ticket-art-copy) { z-index: -2; object-fit: cover; }
 .ticket-face::before { content: ""; background: linear-gradient(#0002, #0001, #000c); }
 .ticket-detail-view > .ticket-face {
+  min-height: 0;
   border-radius: 3.333% / 6.567%;
   mask-image: radial-gradient(ellipse 2.222% 4.378% at left center, transparent 97%, #000),
     radial-gradient(ellipse 2.222% 4.378% at right center, transparent 97%, #000);

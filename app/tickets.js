@@ -415,30 +415,35 @@ function roundedTicketRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
-export async function printTicket(ticket) {
+export async function printTicket(ticket, face) {
+  const { width, height } = face.getBoundingClientRect();
+  if (!width || !height) return null;
   const canvas = document.createElement('canvas');
-  canvas.width = 1080;
-  canvas.height = 548;
+  const density = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * density);
+  canvas.height = Math.round(height * density);
   const context = canvas.getContext('2d');
-  context.scale(3, canvas.height / 183);
+  context.scale(canvas.width / width, canvas.height / height);
   context.fillStyle = getComputedStyle(document.documentElement).colorScheme === 'dark' ? '#000' : '#fff';
-  context.fillRect(0, 0, 360, 183);
+  context.fillRect(0, 0, width, height);
+  const unit = width / 360;
+  const notch = 8 * unit;
   context.beginPath();
-  roundedTicketRect(context, 0, 0, 360, 183, 12);
-  for (const x of [0, 360]) {
-    context.moveTo(x + 8, 91.5);
-    context.arc(x, 91.5, 8, 0, 2 * Math.PI);
+  roundedTicketRect(context, 0, 0, width, height, 12 * unit);
+  for (const x of [0, width]) {
+    context.moveTo(x + notch, height / 2);
+    context.arc(x, height / 2, notch, 0, 2 * Math.PI);
   }
   context.clip('evenodd');
   context.fillStyle = '#213a40';
-  context.fillRect(0, 0, 360, 183);
-  drawArt(context, await loadArt(ticket.source, true).catch(() => null), 0, 0, 360, 183);
-  const shade = context.createLinearGradient(0, 0, 0, 183);
+  context.fillRect(0, 0, width, height);
+  drawArt(context, await loadArt(ticket.source, true).catch(() => null), 0, 0, width, height);
+  const shade = context.createLinearGradient(0, 0, 0, height);
   shade.addColorStop(0, '#00000016');
   shade.addColorStop(.5, '#0000000a');
   shade.addColorStop(1, '#000000cb');
   context.fillStyle = shade;
-  context.fillRect(0, 0, 360, 183);
+  context.fillRect(0, 0, width, height);
   context.fillStyle = '#0009';
   context.font = '700 13px sans-serif';
   context.beginPath();
@@ -447,25 +452,26 @@ export async function printTicket(ticket) {
   context.fillStyle = '#fff';
   context.fillText(ticket.label, 28, 29, 270);
   context.font = '700 24px sans-serif';
-  context.fillText(ticket.name, 17, 151, 260);
+  context.fillText(ticket.name, 17, height - 32, width - 100);
   context.font = '700 10px monospace';
-  context.fillText(ticket.serial, 17, 166, 260);
+  context.fillText(ticket.serial, 17, height - 17, width - 100);
   context.save();
-  printTicketStamp(context, ticket);
+  printTicketStamp(context, ticket, width, height);
   context.restore();
   context.strokeStyle = '#ffffff72';
-  context.lineWidth = .75;
+  context.lineWidth = Math.max(1 / density, .75 * unit);
+  const inset = 5 * unit;
   context.beginPath();
-  roundedTicketRect(context, 5, 5, 350, 173, 10);
+  roundedTicketRect(context, inset, inset, width - 2 * inset, height - 2 * inset, 10 * unit);
   context.stroke();
   return new Promise(resolve => canvas.toBlob(resolve));
 }
 
-function printTicketStamp(context, ticket) {
+function printTicketStamp(context, ticket, width, height) {
   if (ticket.motif) {
     const motif = document.createElement('canvas');
     drawThanksMotif(motif, ticket.motif, 25);
-    context.translate(323.5, 149);
+    context.translate(width - 36.5, height - 34);
     context.fillStyle = ticket.ink;
     context.beginPath();
     context.ellipse(0, 0, 20.5, 21, 0, 0, Math.PI * 2);
@@ -478,7 +484,7 @@ function printTicketStamp(context, ticket) {
     context.drawImage(motif, -12.5, -12.5, 25, 25);
     return;
   }
-  context.translate(314, 144);
+  context.translate(width - 46, height - 39);
   context.rotate(-8 * Math.PI / 180);
   context.textAlign = 'center';
   if (ticket.glyph) {
