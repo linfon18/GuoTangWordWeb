@@ -2,7 +2,7 @@ import { state, activateStationDraft, dateKey, decodeBackup, dueWords, familiari
   mark, playerAvatar, restore, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
-import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
+import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey, stationFinished, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
@@ -16,10 +16,12 @@ import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transfer
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
 import { printTicket, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
+import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
 
 let lookup = new Map();
 let lookupBook;
+const pendingAwards = new Map();
 let refreshWordEditor;
 let readings = [];
 let renderVersion = 0;
@@ -74,6 +76,7 @@ async function render(keepScroll = false, previousWord = null) {
   cancelArtSchedule = null;
   const version = ++renderVersion;
   const [page, arg, extra] = route();
+  if (page !== 'map') clearArrival();
   const apply = () => Promise.resolve().then(async () => {
     upgrade ||= upgradeStationLayout(state).then(changed => { if (changed) save(); }).catch(error => {
       upgrade = null;
@@ -110,9 +113,15 @@ async function render(keepScroll = false, previousWord = null) {
       const stations = await groups(book.id);
       const terms = page === 'map' ? await stationTerms(book.id) : {};
       if (version !== renderVersion) return;
-      if (page === 'map' && collectTickets(book.id, stations, terms)) save();
+      if (page === 'map' && !state.resume?.finishedOn) {
+        const available = stations.filter(row => !stationDraft(book.id, row.id)?.finishedOn);
+        queueAwards(book.id, collectTickets(book.id, available, terms));
+      }
       markup = page === 'map' ? mapView(book, stations, arg, terms) : bookView(book, stations);
-      setup = () => setupMap(book, stations);
+      setup = () => {
+        setupMap(book, stations);
+        if (page === 'map' && showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
+      };
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
       const [data, terms, phonetics] = await Promise.all([stationLookup(selected, extra),
@@ -248,13 +257,40 @@ async function findWord(book, id) {
     || (['dictionary', 'curriculum'].includes(book) ? null : (await allWords(book)).find(word => word.id === id));
 }
 
-async function refreshTickets(editions) {
-  const catalog = await books();
-  for (const book of new Set(editions)) {
-    if (!catalog.some(item => item.id === book)) continue;
-    const [stations, terms] = await Promise.all([groups(book), stationTerms(book)]);
-    if (collectTickets(book, stations, terms)) save();
+function queueAwards(book, awards) {
+  if (!awards.length) return;
+  save();
+  pendingAwards.set(book, [...(pendingAwards.get(book) || []), ...awards]);
+}
+
+async function awardStations(book) {
+  const [stations, terms] = await Promise.all([groups(book), stationTerms(book)]);
+  return { book, stations, terms };
+}
+
+async function awardForWord(word) {
+  if (!(await books()).some(book => book.id === word.book)) return;
+  const { book, stations, terms } = await awardStations(word.book);
+  const row = stations.find(row => row.words.includes(word.id));
+  if (row) queueAwards(state.book, collectTickets(book, [row], terms));
+}
+
+async function receiptStations(lesson) {
+  if (lesson.station && !lesson.legacyStation) {
+    const { book, stations, terms } = await awardStations(lesson.book);
+    return [{ book, stations: stations.filter(row => row.id === lesson.station), terms }];
   }
+  if (!lesson.dailyReview) return [];
+  const byBook = new Map();
+  for (const { book, id } of lesson.receiptWords || lesson.queue) {
+    if (!byBook.has(book)) byBook.set(book, new Set());
+    byBook.get(book).add(id);
+  }
+  const catalog = await books();
+  return Promise.all([...byBook].filter(([book]) => catalog.some(item => item.id === book)).map(async ([book, ids]) => {
+    const { stations, terms } = await awardStations(book);
+    return { book, stations: stations.filter(row => row.words.some(id => ids.has(id))), terms };
+  }));
 }
 
 function go(page) {
@@ -635,9 +671,21 @@ async function act(element) {
     const lesson = state.resume;
     if (!lesson?.answer) return;
     await turnWord(async () => {
+      const key = wordKey(current.book, current.id);
+      const alreadyResolved = Object.hasOwn(lesson.results, key);
       nextQuestion();
-      if (!lesson.queue[lesson.position]) {
-        await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
+      if (lesson.finishedOn && lesson.station && !lesson.legacyStation) {
+        const { book, stations, terms } = await awardStations(lesson.book);
+        const row = stations.find(row => row.id === lesson.station);
+        if (state.resume === lesson && stationFinished(book, row, terms)) {
+          const station = stageKey(book, row.id);
+          lesson.earnedStamp = !state.stations[station] && !state.tickets[station];
+          state.stations[station] ||= new Date(`${lesson.finishedOn}T00:00:00`).getTime();
+          save();
+        }
+      } else if (!lesson.finishedOn && lesson.dailyReview && !alreadyResolved &&
+        Object.hasOwn(lesson.results, key) && state.records[key]?.light === 'blue') {
+        await awardForWord(current).catch(console.error);
       }
     });
   } else if (action === 'check-answer') {
@@ -717,10 +765,15 @@ async function act(element) {
     go('study');
   } else if (action === 'finish') {
     const lesson = state.resume;
+    if (!lesson?.finishedOn) return;
+    const editions = await receiptStations(lesson);
+    if (state.resume !== lesson || route()[0] !== 'study') return;
     const page = lesson.returnTo || (lesson.station || lesson.dailyReview || portraitMap.matches ? 'map' : 'review');
+    const awards = editions.flatMap(({ book, stations, terms }) => collectTickets(book, stations, terms, lesson));
     state.resume = (lesson.dailyReview && state.pausedStation) || takeNextStationDraft();
     if (lesson.dailyReview) state.pausedStation = null;
-    save();
+    if (awards.length) queueAwards(state.book, awards);
+    else save();
     go(page);
   } else if (action === 'light') {
     if (!['red', 'yellow', 'blue'].includes(kind)) return;
@@ -729,7 +782,7 @@ async function act(element) {
     if (!word) throw new Error('找不到这个词条');
     mark(word, id, kind, { preview: route()[0] !== 'study' });
     save();
-    if (kind === 'blue') await refreshTickets([id, state.book]).catch(console.error);
+    if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
       refreshWordEditor();
       return;
@@ -808,7 +861,6 @@ async function act(element) {
     else if (action === 'editor-remove') {
       editorRemove(id, word);
       dialog.close();
-      await refreshTickets([id]).catch(console.error);
       refreshWordEditor?.();
     } else if (action === 'editor-picture') {
       const menu = dialog.querySelector('.word-editor-menu');
@@ -1140,6 +1192,7 @@ window.addEventListener('hashchange', () => {
   stopLessonVoice();
   render();
 });
+window.addEventListener('pagehide', clearArrival);
 portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'review', 'settings', 'words'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();

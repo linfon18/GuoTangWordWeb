@@ -44,24 +44,42 @@ export function masteredCount(book, row, terms) {
   return row.words.filter(id => state.records[wordKey(book, id)]?.light === 'blue').length;
 }
 
-function nextUnstudied(book, stations, terms) {
+function stationOutstanding(book, row, terms) {
   const outstanding = record => !record || (record.previewOnly && record.light !== 'blue');
-  return stations.find(row => terms[row.id]
-    ? terms[row.id].some(term => outstanding(familiarityForKey(term)))
-    : row.words.some(id => outstanding(state.records[wordKey(book, id)])));
+  return terms[row.id] ? terms[row.id].some(term => outstanding(familiarityForKey(term)))
+    : row.words.some(id => outstanding(state.records[wordKey(book, id)]));
 }
 
-export function collectTickets(book, stations, terms) {
-  let changed = false;
+function nextUnstudied(book, stations, terms) {
+  return stations.find(row => stationOutstanding(book, row, terms));
+}
+
+export function stationFinished(book, row, terms) {
+  return Boolean(row?.count) && !stationOutstanding(book, row, terms);
+}
+
+export function collectTickets(book, stations, terms, receipt) {
+  const awards = [];
+  const date = new Date();
   for (const row of stations) {
     const key = stageKey(book, row.id);
-    if (state.tickets[key] || !row.count || masteredCount(book, row, terms) !== row.count) continue;
-    const date = new Date();
-    state.stations[key] ||= date.getTime();
-    state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
-    changed = true;
+    const mastered = row.count > 0 && masteredCount(book, row, terms) === row.count;
+    const finished = receipt?.station === row.id && stationFinished(book, row, terms);
+    const hasStamp = Boolean(state.stations[key] || state.tickets[key]);
+    const stamp = Boolean(finished && receipt.earnedStamp) || (!hasStamp && (finished || mastered));
+    const ticket = mastered && !state.tickets[key];
+    if (!ticket && !stamp) continue;
+    const issued = receipt?.finishedOn || dateKey(date);
+    state.stations[key] ||= new Date(`${issued}T00:00:00`).getTime();
+    if (ticket) {
+      state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
+      const recovered = row.words.filter(id => (receipt?.attempts?.[wordKey(book, id)] ||
+        receipt?.receiptWords?.some(word => word.book === book && word.id === id && word.recovered)));
+      if (recovered.length) state.tickets[key].recovered = recovered;
+    }
+    awards.push({ book, row, ticket, stamp });
   }
-  return changed;
+  return awards;
 }
 
 export function setupMap(book, stations) {

@@ -29,18 +29,17 @@ export function showMilestone(lesson) {
     stopConfetti?.();
     notice.remove();
   };
-  if (!reduce && typeof Animation === 'function' && typeof KeyframeEffect === 'function') {
-    stopConfetti = confetti();
-  }
+  if (!reduce) stopConfetti = confetti();
 }
 
-function confetti() {
+export function confetti(parent = document.body) {
+  if (typeof Animation !== 'function' || typeof KeyframeEffect !== 'function') return;
   const canvas = document.createElement('canvas');
   canvas.className = 'study-confetti';
   canvas.setAttribute('aria-hidden', 'true');
   const context = canvas.getContext('2d');
   if (!context) return;
-  document.body.append(canvas);
+  parent.append(canvas);
 
   const strips = Array.from({ length: 65 }, () => Array.from({ length: 5 }, Math.random));
   const timing = new Animation(new KeyframeEffect(null, [], {

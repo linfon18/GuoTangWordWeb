@@ -352,10 +352,6 @@ function advance(lesson, correct) {
       state.checkInPictures[day] = state.firstStudyWords[day];
     }
     state.hasSettled = true;
-    if (lesson.station && !lesson.legacyStation) {
-      const key = stageKey(lesson.book, lesson.station);
-      state.stations[key] ||= Date.now();
-    }
   }
   save();
 }

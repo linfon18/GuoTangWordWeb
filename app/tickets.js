@@ -8,6 +8,14 @@ export function pocketTickets() {
   return (pinned.length ? pinned : tickets.reverse()).slice(0, 3);
 }
 
+export function ticketFace({ source, label, name, serial, mark }) {
+  return `<div class="ticket-face">${art(source)}
+    <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
+    <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
+    <div class="ticket-face-stamp">${icon('award')}<small>${esc(mark)}</small></div>
+  </div>`;
+}
+
 export async function ticketView(key, books) {
   const ticket = Object.hasOwn(state.tickets, key) ? state.tickets[key] : null;
   if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', 'journal/tickets', 'arrow-left')) };
@@ -35,11 +43,7 @@ export async function ticketView(key, books) {
     key, ticket, label, name, serial, mark, source, illustrations, byId,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#journal/tickets" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
-      <div class="ticket-face">${art(source)}
-        <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
-        <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
-        <div class="ticket-face-stamp">${icon('award')}<small>${esc(mark)}</small></div>
-      </div>
+      ${ticketFace({ source, label, name, serial, mark })}
       <div class="ticket-detail-actions">
         ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
         ${button('保存票根', 'save-ticket', 'download', 'btn primary')}

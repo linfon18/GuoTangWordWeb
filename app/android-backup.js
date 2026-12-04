@@ -93,6 +93,7 @@ function draftSources(journal) {
 const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
   'receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
+const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
 
 function importRound(round, book, byBook, byStation, historic) {
   const steps = list(round.queue);
@@ -172,16 +173,20 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
 
   const recovered = new Set(list(receipt.recovered));
   const wordIDs = new Set(list(receipt.wordIDs));
+  const receiptWords = [];
   for (const id of wordIDs) {
     const source = receipt.reviewEditions?.[id] ?? book;
     const word = byBook.get(source)?.ids.get(id);
-    if (word) study(finishedOn, familiarityKey(word), word);
+    if (!word) continue;
+    study(finishedOn, familiarityKey(word), word);
+    receiptWords.push({ book: source, id: displayID(source, word), recovered: recovered.has(id) });
   }
   const missed = [...wordIDs].filter(id => recovered.has(id)).length;
   return {
     book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
-    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn,
+    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords,
+    earnedStamp: receipt.earnedStamp === true,
     festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
   };
 }
@@ -283,7 +288,6 @@ export async function decodeAndroidBackup(archive) {
     customRows.set(id, { id, words: customOrder.slice(i, i + 25).map(word => word.id) });
   }
   byStation.set('custom', customRows);
-  const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
 
   const findTerm = (term, book) => byBook.get(book)?.terms.get(term) || byTerm.get(term);
   const ensureRecord = word => {

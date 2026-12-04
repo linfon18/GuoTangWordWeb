@@ -1163,6 +1163,89 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
   background: #fff3d8; color: #23406a; border-radius: 7px;
 }
 .ticket-face-stamp small { font: 700 8px monospace; }
+.chapter-arrival {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 10px 21px; border: 0; border-radius: 0; overflow: hidden;
+  background: transparent; color: #fff; box-shadow: none;
+}
+.chapter-arrival[open] { display: grid; place-items: center; }
+.chapter-arrival::backdrop { background: #0007; }
+.chapter-arrival.with-motion::backdrop { animation: arrival-shade 230ms ease-out both; }
+.chapter-arrival .study-confetti { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; }
+.arrival-ticket, .arrival-album { width: min(100%, 430px); text-align: center; }
+.arrival-ticket { display: grid; gap: 16px; }
+.arrival-ticket h1 { font-size: 28px; line-height: 1.2; }
+.arrival-ticket p { margin: 0; font-size: 15px; font-weight: 700; }
+.arrival-ticket-card { position: relative; }
+.arrival-ticket-card .ticket-face { min-height: 0; }
+.arrival-ticket-card button {
+  position: absolute; inset: 0; width: 100%; border: 0; border-radius: 8px; background: transparent;
+}
+.arrival-album {
+  display: grid; justify-items: center; gap: 8px; padding: 22px;
+  border: 1px solid #cfbfa4; border-radius: 8px; background: #fff8e3; color: #19191b;
+}
+.arrival-album > span:first-child {
+  width: 100%; padding-bottom: 13px; border-bottom: 1px solid #887a6452;
+  color: #235364; font-size: 16px; font-weight: 700;
+}
+.arrival-album > span:last-child { color: #544e4a; font-size: 15px; }
+.arrival-album > strong { margin-top: 6px; font-size: 20px; }
+.arrival-print {
+  display: grid; place-items: center; align-content: center; gap: 8px; min-height: 126px;
+  color: #205750; font-size: 72px; line-height: 1; transform: rotate(-5deg);
+}
+.arrival-print > .icon { width: 74px; height: 74px; }
+.arrival-print small { font: bold 17px monospace; }
+.chapter-arrival[data-phase="stamp"] .arrival-print { visibility: hidden; }
+.arrival-pocket {
+  position: absolute; top: min(78%, calc(50% + 210px)); display: none; place-items: center;
+  width: min(62%, 266px); height: 49px; border-radius: 8px; background: #344e36;
+  font-weight: 700; pointer-events: none;
+}
+.chapter-arrival.with-motion[data-phase="ticket"] .arrival-ticket {
+  animation: arrival-rise 700ms 85ms cubic-bezier(.2,.8,.3,1.18) both;
+}
+.chapter-arrival.with-motion[data-phase="ticket"] .ticket-face::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 25%;
+  background: linear-gradient(100deg, transparent, #ffffff96, transparent);
+  animation: arrival-glint 690ms 465ms ease-in-out both;
+}
+.chapter-arrival.with-motion[data-phase="dropping"] .arrival-ticket {
+  animation: arrival-drop 1030ms cubic-bezier(.29,.12,.66,.98) both;
+}
+.chapter-arrival.with-motion[data-phase="dropping"] .arrival-pocket {
+  display: grid; animation: arrival-pocket 1030ms ease both;
+}
+.chapter-arrival.with-motion[data-phase="stamp"] .arrival-album { animation: arrival-page 225ms ease-out both; }
+.chapter-arrival.with-motion[data-phase="printed"] .arrival-print {
+  animation: arrival-print 440ms cubic-bezier(.22,.75,.35,1.13) both;
+}
+.chapter-arrival.with-motion[data-phase="binding"] .arrival-album {
+  animation: arrival-bind 1420ms cubic-bezier(.29,.12,.66,.98) both;
+}
+@media (orientation: portrait) {
+  body:has(.chapter-arrival[open]) .sidebar { visibility: hidden; }
+}
+@keyframes arrival-shade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes arrival-rise { from { opacity: 0; transform: translateY(78dvh) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@keyframes arrival-glint { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+@keyframes arrival-drop {
+  0% { transform: none; opacity: 1; }
+  38% { transform: translateY(-8px) scale(.55) rotate(-5deg); opacity: 1; }
+  78%, 100% { transform: translateY(min(31dvh, 245px)) scale(.55); opacity: 0; }
+}
+@keyframes arrival-pocket {
+  0%, 100% { opacity: 0; transform: translateY(24px); }
+  33%, 77% { opacity: 1; transform: none; }
+}
+@keyframes arrival-page { from { opacity: 0; transform: scale(.91); } to { opacity: 1; transform: none; } }
+@keyframes arrival-print { from { opacity: 0; transform: scale(1.6) rotate(-16deg); } to { opacity: 1; transform: rotate(-5deg); } }
+@keyframes arrival-bind {
+  0% { transform: none; }
+  49%, 83% { transform: translateY(min(15dvh, 103px)) scale(.3); opacity: 1; }
+  100% { transform: translateY(min(30dvh, 210px)) scale(.26); opacity: 0; }
+}
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 48px; }
 .ticket-note { padding: 17px; background: var(--sand); border-radius: 8px; }
