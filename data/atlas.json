@@ -1,0 +1,72 @@
+{
+ "positions": [
+  0.44,
+  0.56,
+  0.61,
+  0.5,
+  0.4
+ ],
+ "books": {
+  "primary": {
+   "code": "PRIMARY",
+   "color": "34644A",
+   "accent": "F4DB83",
+   "terrain": "orchard"
+  },
+  "junior": {
+   "code": "JUNIOR",
+   "color": "235C67",
+   "accent": "BEE1CE"
+  },
+  "senior": {
+   "code": "SENIOR",
+   "color": "524E70",
+   "accent": "E1CEE4"
+  },
+  "cet4": {
+   "code": "CET 4",
+   "color": "854330",
+   "accent": "F6C397"
+  },
+  "cet6": {
+   "code": "CET 6",
+   "color": "155572",
+   "accent": "B9DDEB"
+  },
+  "01": {
+   "code": "TRAVEL",
+   "color": "7D4830",
+   "accent": "FFD5A5"
+  },
+  "ielts": {
+   "code": "IELTS",
+   "color": "326A71",
+   "accent": "B6E5E1",
+   "terrain": "junior"
+  },
+  "toefl": {
+   "code": "TOEFL",
+   "color": "395B42",
+   "accent": "CDE9C6",
+   "terrain": "senior"
+  },
+  "postgrad": {
+   "code": "POSTGRAD",
+   "color": "534258",
+   "accent": "E5D6ED",
+   "terrain": "cet4"
+  },
+  "tem8": {
+   "code": "TEM 8",
+   "color": "673C53",
+   "accent": "EAC6CC",
+   "terrain": "observatory"
+  },
+  "custom": {
+   "code": "MY WORDS",
+   "color": "2A6159",
+   "accent": "C1DED2",
+   "terrain": "orchard"
+  }
+ }
+}
