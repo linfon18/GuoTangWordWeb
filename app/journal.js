@@ -65,8 +65,9 @@ export function settingsView(offline) {
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </div></section>
     <section class="settings-section"><h2>离线词书</h2>
-      <p>${offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
+      <p>${offline.includes('all') ? '完整词库已下载' : offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
       <div class="actions">${link('前往书架', 'books', 'library-big')}
+      ${offline.includes('all') ? '' : button('下载完整词库', 'offline/all', 'download')}
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>`;
 }
 

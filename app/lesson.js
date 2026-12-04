@@ -99,10 +99,14 @@ export async function lessonView() {
         <strong>${chosen.correct ? '答对了' : '再练一次'}</strong><span>${esc(word.term)} · ${esc(word.meaning)}</span></div>
         ${button('继续', 'quiz-next', 'arrow-right', 'btn primary')}</div>` : ''}</div>`;
   }
+  const actor = /^[GPS]$/.test(word.actor) && !state.settings.reduceMotion ? word.actor : null;
+  const pose = chosen ? (chosen.correct ? 'correct' : 'retry') : quiz ? 'listen' : 'idle';
+  const motion = actor ? `<picture class="lesson-guide"><source media="(prefers-reduced-motion: reduce)" srcset="assets/Art/guide-mail.webp">
+    <img src="assets/Motion/${actor}-${pose}.webp" alt="" width="70" height="70"></picture>` : '';
   return `<div class="lesson-top">${link('暂时离开', routeBack(lesson), 'arrow-left', 'back-link')}
     <span>${esc(lesson.title)} · ${lesson.position + 1} / ${lesson.queue.length}</span></div>
     <progress class="lesson-progress" aria-label="练习进度" max="${lesson.queue.length}" value="${lesson.position}"></progress>
-    <article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article>`;
+    <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article>${motion}</div>`;
 }
 
 export function grade(value, direct) {

@@ -1,7 +1,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { root, files, directories } = require('./build.cjs');
+const { root, files, directories, offlineManifest } = require('./build.cjs');
 
 const port = Number(process.argv[2] || 4173);
 const mime = {
@@ -25,6 +25,12 @@ http.createServer((request, response) => {
     name = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).slice(1) || 'index.html';
   } catch (error) {
     response.writeHead(400).end();
+    return;
+  }
+  if (name === 'data/offline-all.json') {
+    const manifest = offlineManifest();
+    response.writeHead(200, { 'Content-Type': mime['.json'], 'Cache-Control': 'no-cache' });
+    response.end(request.method === 'HEAD' ? undefined : manifest);
     return;
   }
   const first = name.split('/')[0];

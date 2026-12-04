@@ -5,7 +5,7 @@ import { bookView, mapView, setupMap, shelfView, stationLookup, stationView, wor
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { checkIn, journalView, settingsView } from './journal.js';
-import { clearOffline, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
+import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { speak, stopAudio, voiceSample } from './sound.js';
 
 let lookup = new Map();
@@ -123,12 +123,12 @@ async function prepareOffline(book) {
   const pending = new AbortController();
   const job = { pending, files: null };
   offlineTask = job;
-  const name = (await books()).find(item => item.id === book)?.title || '离线词书';
+  const name = book === 'all' ? '完整词库' : (await books()).find(item => item.id === book)?.title || '离线词书';
   showDialog(name, '<p role="status" id="offline-status">正在列出离线资源…</p>');
   try {
-    const files = await requiredFiles(book);
+    const { files, bytes } = book === 'all' ? await completeLibrary() : { files: await requiredFiles(book) };
     if (!dialog.open || pending.signal.aborted || offlineTask !== job) return;
-    showDialog(name, `<p role="status" id="offline-status">准备下载</p>
+    showDialog(name, `<p role="status" id="offline-status">${bytes ? `完整下载约 ${Math.ceil(bytes / 1000000)} MB` : '准备下载'}</p>
       <progress id="offline-progress" max="${files.length}" value="0" aria-label="下载进度"></progress>
       <div class="actions">${button('开始下载', `confirm-offline/${book}`, 'download', 'btn primary')}</div>`);
     job.files = files;
@@ -150,7 +150,8 @@ async function runOffline(book) {
       status.textContent = `已下载 ${done} / ${total} 个资源`;
     }, job.pending.signal, job.files);
     dialog.close();
-    toast('词书已下载，可断网学习');
+    toast(book === 'all' ? '完整词库已下载，可断网学习' : '词书已下载，可断网学习');
+    if (route()[0] === 'settings') render(true);
   } catch (error) {
     if (!job.pending.signal.aborted && dialog.open) {
       showDialog('离线下载中断', `<p>${esc(error.message)}</p>${button('重试', `offline/${book}`, 'rotate-ccw')}`);

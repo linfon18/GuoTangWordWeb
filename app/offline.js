@@ -1,4 +1,4 @@
-import { allWords, artPath, groups, groupPath, mediaIndex, packPath, url } from './data.js';
+import { allWords, artPath, groups, groupPath, json, mediaIndex, packPath, url } from './data.js';
 
 const library = 'fructose-library-v1';
 const common = [
@@ -47,15 +47,23 @@ export async function requiredFiles(book) {
       if (recorded) files.add(packPath('Audio', recorded[0]));
     }
   });
+  for (const actor of new Set(words.map(word => word.actor).filter(actor => /^[GPS]$/.test(actor)))) {
+    for (const pose of ['idle', 'listen', 'correct', 'retry']) files.add(`assets/Motion/${actor}-${pose}.webp`);
+  }
   if (book === '01') {
     for (let index = 1; index <= 25; index += 5) addArt(`01-${String(index).padStart(2, '0')}`);
   }
   return [...files];
 }
 
+export async function completeLibrary() {
+  const files = await json('data/offline-all.json');
+  return { files: files.map(file => file.name), bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
+}
+
 export async function downloadBook(book, onProgress, signal, files = null) {
   if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('此地址不支持离线下载，请使用 HTTPS');
-  if (!await navigator.serviceWorker.getRegistration(url('./'))) throw new Error('离线服务正在启动，请重试');
+  if (!(await navigator.serviceWorker.getRegistration(url('./')))?.active) throw new Error('离线服务正在启动，请重试');
   const paths = files || await requiredFiles(book);
   const cache = await caches.open(library);
   let completed = 0;
@@ -79,7 +87,7 @@ export async function downloadBook(book, onProgress, signal, files = null) {
   };
   await Promise.all(Array.from({ length: 4 }, run));
   if (failure || signal.aborted) throw failure || new Error('下载已取消');
-  const books = [...new Set([...(await offlineBooks()), book])];
+  const books = book === 'all' ? ['all'] : [...new Set([...(await offlineBooks()), book])];
   await cache.put(url('data/offline-books'), new Response(JSON.stringify(books),
     { headers: { 'Content-Type': 'application/json' } }));
 }

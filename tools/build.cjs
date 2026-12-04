@@ -7,6 +7,21 @@ const files = ['index.html', 'styles.css', 'sw.js', 'manifest.webmanifest'];
 const directories = ['app', 'assets', 'data', 'licenses'];
 const maxBytes = 25000000;
 
+function releaseFiles() {
+  function list(name) {
+    const source = path.join(root, name);
+    const stat = fs.statSync(source);
+    if (stat.isDirectory()) return fs.readdirSync(source).flatMap(part => list(`${name}/${part}`));
+    if (stat.size > maxBytes) throw new Error(`${name} > 25 MB`);
+    return [{ name, bytes: stat.size }];
+  }
+  return directories.flatMap(name => list(name));
+}
+
+function offlineManifest() {
+  return JSON.stringify(releaseFiles());
+}
+
 function copy(source, target) {
   const stat = fs.statSync(source);
   if (stat.isDirectory()) {
@@ -23,12 +38,14 @@ if (require.main === module) {
   if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('Missing index.html');
   fs.mkdirSync(output, { recursive: true });
   const physicalTemp = fs.realpathSync(path.dirname(output));
-  if (fs.realpathSync(output) !== path.join(physicalTemp, 'site')) throw new Error('Invalid output directory');
+  if (physicalTemp !== path.join(fs.realpathSync(root), 'Temp') ||
+      fs.realpathSync(output) !== path.join(physicalTemp, 'site')) throw new Error('Invalid output directory');
   fs.rmSync(output, { recursive: true, force: true });
   files.concat(directories).forEach(name => {
     if (fs.existsSync(path.join(root, name))) copy(path.join(root, name), path.join(output, name));
   });
+  fs.writeFileSync(path.join(output, 'data', 'offline-all.json'), offlineManifest());
   console.log(`Static site: ${output}`);
 }
 
-module.exports = { root, files, directories };
+module.exports = { root, files, directories, offlineManifest };

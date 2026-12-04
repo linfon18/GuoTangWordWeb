@@ -172,6 +172,9 @@ main { width: min(100%, 1176px); margin-inline: auto; padding: 30px 32px 84px; }
 .lesson-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--muted); }
 progress { display: block; width: 100%; accent-color: var(--leaf); }
 .lesson-progress { height: 8px; margin-bottom: 20px; }
+.lesson-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: start; }
+.lesson-guide { padding-top: 3px; }
+.lesson-guide img { object-fit: contain; border-radius: 6px; width: 70px; height: 70px; }
 .lesson-card { align-items: stretch; }
 .lesson-card-text { align-self: center; }
 .term-head { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
@@ -264,6 +267,8 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .station-banner, .lesson-card, .lesson-finish { grid-template-columns: 1fr; }
   .station-banner img, .lesson-finish img { max-height: 238px; }
   .lesson-card img { max-height: 300px; object-fit: contain; }
+  .lesson-body { grid-template-columns: 1fr; }
+  .lesson-guide { justify-self: end; margin-top: 6px; }
   .manual-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #toast { bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
