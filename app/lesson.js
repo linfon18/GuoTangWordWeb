@@ -154,21 +154,22 @@ export async function lessonView(lesson, sentence) {
   const mode = answerMode(lesson, word);
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',
     spell: '把单词拼回来', dictation: '听声音，把单词拼出来', flip: '翻面猜词' }[mode];
+  const fullMeaning = (!quiz || chosen) && !(word.sourceId || word.id).startsWith('user-');
   const [phonetics, meanings] = await Promise.all([
     state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
-    !quiz && word.book !== 'custom' && !word.id.startsWith('user-') ? json('data/meanings.json').catch(() => ({})) : {}
+    fullMeaning ? json('data/meanings.json').catch(() => ({})) : {}
   ]);
   const ipa = wordPhonetic(phonetics, word);
   const pronunciation = ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : '';
+  const basic = [word.pos, word.meaning].filter(Boolean).join(' ').trim();
+  const extra = Object.hasOwn(meanings, word.term) ? meanings[word.term] : '';
+  const meaning = extra && extra !== basic ? `${basic}\n${extra}` : basic;
   const reaction = art(`reaction-${chosen ? chosen.correct ? 'good' : 'wrong-matte' : 'ask'}`, 'quiz-reaction');
   let dock = '';
   let content;
   if (!quiz) {
     dock = `<div class="actions">${button('这些词我熟悉，直接测', 'card-quiz')}
       ${button('记好了', 'card-next', 'arrow-right', 'btn primary')}</div>`;
-    const basic = [word.pos, word.meaning].filter(Boolean).join(' ').trim();
-    const extra = Object.hasOwn(meanings, word.term) ? meanings[word.term] : '';
-    const meaning = extra && extra !== basic ? `${basic}\n${extra}` : basic;
     content = `${lessonArt(word.art)}
       <div class="lesson-card-text"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
       <div class="lesson-word-notes"><p class="meaning">${esc(meaning)}</p>
@@ -222,7 +223,7 @@ export async function lessonView(lesson, sentence) {
       ${answered ? `<div class="feedback ${chosen.correct ? 'right' : 'wrong'}">
         ${reaction}<div>
         <strong class="feedback-result">${icon(chosen.correct ? 'check' : 'rotate-ccw')}<span>${chosen.correct ? '记起来了！' : '本轮会再练一次'}</span></strong>
-        <h2 lang="en">${esc(word.term)}</h2>${pronunciation}<p class="feedback-meaning">${esc(word.meaning)}</p>
+        <h2 lang="en">${esc(word.term)}</h2>${pronunciation}<p class="feedback-meaning">${esc(meaning)}</p>
           ${chosen.correct && lesson.streak >= 3 ? `<p>连续答对 ${lesson.streak} 道题</p>` : ''}
           ${!chosen.correct ? `<p class="feedback-given">刚才的回答 · ${esc(chosen.value || '想不起来')}</p>` : ''}
           ${button('听单词', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div></div>
