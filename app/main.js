@@ -17,7 +17,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { printTicket, ticketView } from './tickets.js';
+import { drawTicketMark, printTicket, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
@@ -200,6 +200,7 @@ async function render(keepScroll = false, previousWord = null) {
       setup = () => {
         if (!detail.ticket) return;
         openTicket = detail;
+        drawTicketMark(main, detail.glyph);
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));

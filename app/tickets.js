@@ -1,3 +1,4 @@
+import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, wordsAt, json, wordPhonetic } from './data.js';
 import { dateKey, state } from './store.js';
 import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
@@ -8,11 +9,20 @@ export function pocketTickets() {
   return (pinned.length ? pinned : tickets.reverse()).slice(0, 3);
 }
 
-export function ticketFace({ source, label, name, serial, mark }) {
+const ticketInk = [34, 87, 106];
+
+export function drawTicketMark(root, glyph) {
+  const canvas = root.querySelector('.ticket-face-stamp canvas');
+  if (canvas && glyph) {
+    drawStamp(canvas, glyph, { size: Math.round(31 * Math.min(devicePixelRatio || 1, 3)), ink: ticketInk });
+  }
+}
+
+export function ticketFace({ source, label, name, serial, mark, glyph }) {
   return `<div class="ticket-face">${art(source)}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
-    <div class="ticket-face-stamp">${icon('award')}<small>${esc(mark)}</small></div>
+    <div class="ticket-face-stamp" aria-hidden="true">${glyph ? '<canvas></canvas>' : icon('award')}<small>${esc(mark)}</small></div>
   </div>`;
 }
 
@@ -38,12 +48,16 @@ export async function ticketView(key, books) {
   const date = new Date(ticket.date);
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
+  const chapter = details?.group;
+  const glyph = chapter && ticket.book !== 'thanks' && Number(ticket.id) > 0
+    ? stampGlyph(chapter, byId?.get(chapter.words[0]) || details.byId.get(chapter.words[0])) || defaultMark
+    : '';
   const ipa = word && wordPhonetic(phonetics, word);
   return {
-    key, ticket, label, name, serial, mark, source, illustrations, byId,
+    key, ticket, label, name, serial, mark, glyph, source, illustrations, byId,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#journal/tickets" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
-      ${ticketFace({ source, label, name, serial, mark })}
+      ${ticketFace({ source, label, name, serial, mark, glyph })}
       <div class="ticket-detail-actions">
         ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
         ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
@@ -89,15 +103,29 @@ export async function printTicket(ticket) {
   context.fillText(ticket.serial, 17, 166, 260);
   context.translate(314, 144);
   context.rotate(-8 * Math.PI / 180);
-  context.fillStyle = '#fff3d8';
-  context.fillRect(-29, -24, 58, 48);
-  context.strokeStyle = '#23406a';
-  context.strokeRect(-25, -20, 50, 40);
-  context.fillStyle = '#23406a';
   context.textAlign = 'center';
-  context.font = '700 12px sans-serif';
-  context.fillText('旅行', 0, -2, 42);
-  context.font = '700 8px monospace';
-  context.fillText(ticket.mark, 0, 13, 45);
+  if (ticket.glyph) {
+    const stamp = document.createElement('canvas');
+    drawStamp(stamp, ticket.glyph, { size: 93, ink: ticketInk });
+    context.fillStyle = '#fff4d8';
+    context.beginPath();
+    if (context.roundRect) context.roundRect(-29, -24, 58, 48, 7);
+    else context.rect(-29, -24, 58, 48);
+    context.fill();
+    context.drawImage(stamp, -15.5, -20, 31, 31);
+    context.fillStyle = '#22576a';
+    context.font = '700 8px monospace';
+    context.fillText(ticket.mark, 0, 18, 53);
+  } else {
+    context.fillStyle = '#fff3d8';
+    context.fillRect(-29, -24, 58, 48);
+    context.strokeStyle = '#23406a';
+    context.strokeRect(-25, -20, 50, 40);
+    context.fillStyle = '#23406a';
+    context.font = '700 12px sans-serif';
+    context.fillText('旅行', 0, -2, 42);
+    context.font = '700 8px monospace';
+    context.fillText(ticket.mark, 0, 13, 45);
+  }
   return new Promise(resolve => canvas.toBlob(resolve));
 }

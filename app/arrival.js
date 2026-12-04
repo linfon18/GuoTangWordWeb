@@ -1,44 +1,12 @@
 import { decorateImages, releaseImages, wordsAt } from './data.js';
-import { marksByArt, marksByTitle } from './album-mark-data.js';
+import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { confetti } from './milestone.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
 import { esc } from './ui.js';
-import { ticketFace } from './tickets.js';
+import { drawTicketMark, ticketFace } from './tickets.js';
 
 let stopArrival;
-
-function stampGlyph(row, firstWord) {
-  const title = row.title?.split(' · ', 1)[0];
-  const lookup = (table, key) => Object.hasOwn(table, key) ? table[key] : '';
-  return row.stamp || lookup(marksByTitle, title) || lookup(marksByArt, row.art) ||
-    lookup(marksByArt, firstWord?.art ?? firstWord?.id);
-}
-
-function drawStamp(canvas, glyph) {
-  const size = Math.round(104 * Math.min(devicePixelRatio || 1, 3));
-  canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  context.fillStyle = '#fff';
-  context.font = `${0.88 * size}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-  context.textAlign = 'center';
-  const { fontBoundingBoxAscent, fontBoundingBoxDescent } = context.measureText(glyph);
-  const baseline = Number.isFinite(fontBoundingBoxAscent + fontBoundingBoxDescent)
-    ? (size + fontBoundingBoxAscent - fontBoundingBoxDescent) / 2 : size * .8;
-  context.fillText(glyph, size / 2, baseline);
-  const image = context.getImageData(0, 0, size, size);
-  const pixels = image.data;
-  // AlbumMark keeps the glyph's luminance as varying opacity in one ink color.
-  for (let i = 0; i < pixels.length; i += 4) {
-    const luminance = (pixels[i] * .24 + pixels[i + 1] * .59 + pixels[i + 2] * .17) / 255;
-    pixels[i] = 32;
-    pixels[i + 1] = 87;
-    pixels[i + 2] = 112;
-    pixels[i + 3] *= 1 - luminance * .67;
-  }
-  context.putImageData(image, 0, 0);
-}
 
 const stampRays = Array.from({ length: 8 }, (_, i) => `<i style="--angle:${45 * i}deg"></i>`).join('');
 
@@ -86,6 +54,8 @@ export function showArrivals(awards, catalog) {
     const { book, row, ticket, stamp } = awards[index++];
     const label = catalog.find(item => item.id === book)?.label || book;
     const mark = `${book.toUpperCase()} · ${String(row.id).padStart(2, '0')}`;
+    const firstId = row.words[0];
+    let glyph = stampGlyph(row, state.records[wordKey(book, firstId)]);
     const stampScene = () => {
       replace(`<button type="button" class="arrival-album" aria-label="已盖章，返回地图">
         <span>${esc(label)} · 旅行集章册</span>
@@ -95,13 +65,14 @@ export function showArrivals(awards, catalog) {
         </span>
         <strong>${esc(row.title)}</strong><span>已盖章 · 返回地图</span></button>`);
       const canvas = overlay.querySelector('.arrival-mark canvas');
-      const firstWord = state.records[wordKey(book, row.words[0])];
-      const glyph = stampGlyph(row, firstWord);
-      drawStamp(canvas, glyph || '\u270f\ufe0f');
+      const paint = token => drawStamp(canvas, token, {
+        size: Math.round(104 * Math.min(devicePixelRatio || 1, 3)), ink: [32, 87, 112]
+      });
+      paint(glyph || defaultMark);
       if (!glyph) {
         wordsAt(book, row.id).then(({ byId }) => {
-          const fallback = stampGlyph(row, byId.get(row.words[0]));
-          if (fallback && canvas.isConnected) drawStamp(canvas, fallback);
+          glyph = stampGlyph(row, byId.get(firstId));
+          if (glyph && canvas.isConnected) paint(glyph);
         }).catch(() => {});
       }
       overlay.dataset.phase = 'stamp';
@@ -138,26 +109,32 @@ export function showArrivals(awards, catalog) {
     const name = item.name || row.title;
     const date = dateKey(new Date(item.date)).replaceAll('-', '/');
     const serial = `№ ${String(row.id).padStart(3, '0')} · ${date}`;
-    const pictureWord = item.pictureWord || row.words[0];
+    const pictureWord = item.pictureWord || firstId;
     const source = state.records[wordKey(book, pictureWord)]?.art || item.art || 'guide-ticket';
     replace(`<section class="arrival-ticket">
       <h1>获得新票根</h1>
       <div class="arrival-ticket-card">
-        ${ticketFace({ source, label, name, serial, mark })}
+        ${ticketFace({ source, label, name, serial, mark, glyph: glyph || defaultMark })}
         <button type="button" aria-label="${stamp ? '收下票根，打开集章册' : '收下票根，返回地图'}"></button>
       </div>
       <p>${stamp ? '轻点票根，去盖章' : '轻点收进票根收藏'}</p>
     </section><div class="arrival-pocket" aria-hidden="true">票根收藏</div>`);
     overlay.dataset.phase = 'ticket';
     const card = overlay.querySelector('.arrival-ticket-card');
-    if (pictureWord && !state.records[wordKey(book, pictureWord)]) {
+    drawTicketMark(card, glyph || defaultMark);
+    const needPicture = pictureWord && !state.records[wordKey(book, pictureWord)];
+    if (!glyph || needPicture) {
       wordsAt(book, row.id).then(({ byId }) => {
-        const actual = byId.get(pictureWord)?.art;
-        if (!actual || actual === source || !card.isConnected) return;
-        const face = card.querySelector('.ticket-face');
-        releaseImages(face);
-        face.outerHTML = ticketFace({ source: actual, label, name, serial, mark });
-        decorateImages(card);
+        glyph ||= stampGlyph(row, byId.get(firstId));
+        if (!card.isConnected) return;
+        const actual = needPicture && byId.get(pictureWord)?.art;
+        if (actual && actual !== source) {
+          const face = card.querySelector('.ticket-face');
+          releaseImages(face);
+          face.outerHTML = ticketFace({ source: actual, label, name, serial, mark, glyph: glyph || defaultMark });
+          decorateImages(card);
+        }
+        drawTicketMark(card, glyph || defaultMark);
       }).catch(() => {});
     }
     wait(85, () => {
