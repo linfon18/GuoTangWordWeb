@@ -705,7 +705,7 @@ button.guide-lamp { margin-inline: 9px; }
 .letter-header strong { flex: 1; font-size: 17px; }
 .letter-header .icon-btn { width: 50px; height: 46px; flex-basis: 50px; }
 .letter-header .icon-btn:disabled { opacity: .4; }
-.letter-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 3px; }
+.letter-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(54px, 100%), 1fr)); gap: 6px; margin: 3px; }
 .letter-tiles button { min-height: 44px; border: 1px solid var(--study-stamp-border); border-radius: 12px; background: var(--panel); font-size: 21px; box-shadow: 0 2px 4px #0002; }
 .practice-dock { position: fixed; z-index: 3; inset: auto 0 0; background: var(--panel); padding: 6px 20px calc(7px + env(safe-area-inset-bottom)); }
 .practice-dock .actions { max-width: 560px; margin-inline: auto; flex-wrap: nowrap; }
@@ -749,8 +749,18 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
     --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14;
   }
 }
-@media (min-width: 392px) { .letter-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@media (min-width: 512px) { .letter-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+/* Android fits one stamp per 60dp after subtracting 32dp, up to 640dp. */
+@media (orientation: portrait) {
+  .letter-tiles { grid-template-columns: repeat(var(--stamp-columns, 2), minmax(0, 1fr)); }
+}
+@media (orientation: portrait) and (min-width: 212px) { .letter-tiles { --stamp-columns: 3; } }
+@media (orientation: portrait) and (min-width: 272px) { .letter-tiles { --stamp-columns: 4; } }
+@media (orientation: portrait) and (min-width: 332px) { .letter-tiles { --stamp-columns: 5; } }
+@media (orientation: portrait) and (min-width: 392px) { .letter-tiles { --stamp-columns: 6; } }
+@media (orientation: portrait) and (min-width: 452px) { .letter-tiles { --stamp-columns: 7; } }
+@media (orientation: portrait) and (min-width: 512px) { .letter-tiles { --stamp-columns: 8; } }
+@media (orientation: portrait) and (min-width: 572px) { .letter-tiles { --stamp-columns: 9; } }
+@media (orientation: portrait) and (min-width: 632px) { .letter-tiles { --stamp-columns: 10; } }
 @media (orientation: landscape) {
   body:has(.portrait-lesson) main {
     padding: env(safe-area-inset-top) max(22px, env(safe-area-inset-right)) 16px max(22px, env(safe-area-inset-left));

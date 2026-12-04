@@ -123,7 +123,11 @@ async function render(keepScroll = false, previousWord = null) {
         setup = () => setupCheckIn(checkIn);
       } else {
         markup = await lessonView();
-        setup = () => scheduleLessonVoice(lesson);
+        setup = () => {
+          const field = main.querySelector('#spell-form input');
+          if (field) field.setSelectionRange(field.value.length, field.value.length);
+          scheduleLessonVoice(lesson);
+        };
       }
     } else if (page === 'check-in') {
       const checkIn = checkInView(checkInDay(arg), false, extra);
@@ -544,7 +548,6 @@ async function act(element) {
     if (field) {
       field.inputMode = 'text';
       field.focus();
-      field.setSelectionRange(field.value.length, field.value.length);
     }
   } else if (action === 'show-listen-term') {
     const term = main.querySelector('#listen-term');
@@ -815,6 +818,11 @@ document.addEventListener('click', event => {
     }
   }
   if (element) act(element).catch(error => toast(error.message || '操作没有完成'));
+});
+
+main.addEventListener('mousedown', event => {
+  if (event.button !== 0 || !event.target.closest('.letter-header button, .letter-tiles button')) return;
+  if (document.activeElement === main.querySelector('#spell-form input')) event.preventDefault();
 });
 
 document.addEventListener('submit', event => {
