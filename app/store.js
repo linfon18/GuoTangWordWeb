@@ -103,6 +103,7 @@ export function decodeBackup(text) {
   else {
     for (const [key, record] of Object.entries(result.records)) {
       if (typeof record?.term !== 'string') continue;
+      if (record.encountered && !record.light && record.level == null) continue;
       const term = familiarityKey(record);
       const previous = result.records[result.lights[term]];
       if ((previous?.updated ?? -1) > (record.updated ?? 0)) continue;
@@ -220,6 +221,12 @@ export function familiarity(word) {
   return familiarityForKey(familiarityKey(word));
 }
 
+export function encounter(word, book) {
+  const key = wordKey(book, word.id);
+  state.records[key] ||= wordSnapshot(word, book);
+  state.records[key].encountered = true;
+}
+
 export function mark(word, book, light, { studied = false, preview = false, reviewPass = false } = {}) {
   const key = wordKey(book, word.id);
   const term = familiarityKey(word);
@@ -228,7 +235,9 @@ export function mark(word, book, light, { studied = false, preview = false, revi
   next.setDate(next.getDate() + (light === 'blue' && studied ? 30 : reviewPass ? 3 : 1));
   const previewOnly = preview && (!previous || previous.previewOnly);
   const due = light === 'blue' && !studied ? null : dateKey(next);
+  const encountered = state.records[key]?.encountered;
   state.records[key] = { ...wordSnapshot(word, book), light, previewOnly, due, updated: Date.now() };
+  if (encountered) state.records[key].encountered = true;
   if (reviewPass) state.records[key].lastPassDay = dateKey();
   Object.defineProperty(state.lights, term, { value: key, enumerable: true, writable: true, configurable: true });
   if (studied) {
@@ -239,17 +248,26 @@ export function mark(word, book, light, { studied = false, preview = false, revi
   return state.records[key];
 }
 
-export function dueWords() {
+export function reviewWords(catalog) {
   const excluded = new Map(Object.entries(state.bookChanges).map(([book, edit]) => [book, new Set(edit.removed)]));
-  return Object.entries(state.lights)
-    .filter(([, key]) => {
-      const record = state.records[key];
-      return record && !record.previewOnly && record.light !== 'blue' && !excluded.get(record.book)?.has(record.id);
-    })
-    .sort(([a, aKey], [b, bKey]) =>
-      Number(state.records[aKey].light === 'yellow') - Number(state.records[bKey].light === 'yellow') ||
-      (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, key]) => state.records[key]);
+  const priority = new Map([...new Set([state.book, ...catalog.map(book => book.id)])].map((book, index) => [book, index]));
+  const words = new Map();
+  for (const [key, record] of Object.entries(state.records)) {
+    if (typeof record?.term !== 'string' || !priority.has(record.book) || excluded.get(record.book)?.has(record.id)) continue;
+    const term = familiarityKey(record);
+    const sharedKey = Object.hasOwn(state.lights, term) ? state.lights[term] : undefined;
+    const shared = state.records[sharedKey];
+    const light = shared?.light || 'red';
+    if (light === 'blue' || (!record.encountered && (sharedKey !== key || shared.previewOnly))) continue;
+    const previous = words.get(term);
+    if (!previous || priority.get(record.book) < priority.get(previous.book)) {
+      words.set(term, { ...record, light });
+    }
+  }
+  return [...words.entries()]
+    .sort(([a, first], [b, second]) =>
+      Number(first.light === 'yellow') - Number(second.light === 'yellow') || (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, word]) => word);
 }
 
 export function reviewedToday() {

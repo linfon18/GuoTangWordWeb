@@ -1,4 +1,4 @@
-import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey, stationDraft } from './store.js';
+import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, stationDraft } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -114,11 +114,11 @@ export function setupMap(book, stations) {
   updateTerrain();
 }
 
-export function mapView(book, stations, page, terms) {
+export function mapView(book, stations, page, terms, catalog) {
   const today = state.days[dateKey()]?.length || 0;
-  const due = dueWords().length;
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const portrait = portraitMap.matches;
+  const due = portrait ? 0 : reviewWords(catalog).length;
   const next = portrait
     ? stations.find(row => state.resume?.book === book.id && state.resume.station === row.id)
       || nextUnstudied(book.id, stations, terms)

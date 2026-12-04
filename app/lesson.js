@@ -1,4 +1,4 @@
-import { state, dateKey, familiarity, familiarityKey, mark, restore, reviewedToday, save, wordKey } from './store.js';
+import { state, dateKey, encounter, familiarity, familiarityKey, mark, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
@@ -369,6 +369,9 @@ function advance(lesson, correct) {
 
 export function nextCard() {
   const lesson = state.resume;
+  if (lesson?.phase !== 'card') return;
+  const word = lesson.queue[lesson.position];
+  if (word) encounter(word, word.book || lesson.book);
   lesson.recognized ||= lesson.queue.length;
   lesson.position++;
   if (lesson.position >= lesson.recognized) return enterQuiz();
@@ -377,7 +380,10 @@ export function nextCard() {
 
 export function enterQuiz() {
   const lesson = state.resume;
-  if (lesson.phase === 'card' && lesson.wordCount != null) {
+  if (lesson?.phase !== 'card') return;
+  const word = lesson.position < (lesson.recognized ?? lesson.queue.length) ? lesson.queue[lesson.position] : null;
+  if (word) encounter(word, word.book || lesson.book);
+  if (lesson.wordCount != null) {
     lesson.queue = lesson.queue[0]?.questionKind === 'learn' ? lesson.queue.slice(lesson.recognized) : recallQueue(lesson.queue);
   }
   lesson.phase = 'quiz';

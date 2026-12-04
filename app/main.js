@@ -1,5 +1,5 @@
-import { state, activateStationDraft, dateKey, decodeBackup, dueWords, familiarityKey, mapStudyDrafts,
-  mark, playerAvatar, restore, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
+import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
+  mark, playerAvatar, restore, reviewWords, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
@@ -125,7 +125,7 @@ async function render(keepScroll = false, previousWord = null) {
         const available = stations.filter(row => !stationDraft(book.id, row.id)?.finishedOn);
         queueAwards(book.id, collectTickets(book.id, available, terms));
       }
-      markup = page === 'map' ? mapView(book, stations, arg, terms) : bookView(book, stations);
+      markup = page === 'map' ? mapView(book, stations, arg, terms, catalog) : bookView(book, stations);
       setup = () => {
         setupMap(book, stations);
         if (page === 'map' && showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
@@ -173,7 +173,7 @@ async function render(keepScroll = false, previousWord = null) {
       const checkIn = checkInView(checkInDay(arg), false, extra);
       markup = checkIn.markup;
       setup = () => setupCheckIn(checkIn);
-    } else if (page === 'review') markup = await reviewView(dueWords(), active);
+    } else if (page === 'review') markup = await reviewView(reviewWords(catalog), active);
     else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
@@ -781,7 +781,7 @@ async function act(element) {
   }
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {
-    return startDailyReview(dailyReviewWords(dueWords()));
+    return startDailyReview(dailyReviewWords(reviewWords(await books())));
   } else if (action === 'review-goal') {
     showDialog('每日复习目标', `<div class="review-goal-options">${reviewGoals.map(goal =>
       `<button type="button" data-action="review-set-goal/${goal}" aria-pressed="${goal === state.settings.goal}">
@@ -880,7 +880,7 @@ async function act(element) {
       toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
       if (route()[0] === 'review' && portraitMap.matches) {
-        const candidate = dueWords().find(entry => familiarityKey(entry) === familiarityKey(word));
+        const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
         await closeWordCard();
         return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
       }

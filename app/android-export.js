@@ -163,6 +163,10 @@ async function makeArchive(state, editions) {
   for (const word of Object.values(state.saved)) {
     if (ok(word.book) && word.id) journal(word.book).saved.push(idFor(word.book, word.id));
   }
+  for (const word of Object.values(state.records)) {
+    if (word?.encountered && ok(word.book)) (journal(word.book).encountered ||= []).push(idFor(word.book, word.id));
+  }
+
   for (const [term, key] of Object.entries(state.lights)) {
     const word = state.records[key];
     if (!ok(word?.book) || !['red', 'yellow', 'blue'].includes(word.light)) continue;

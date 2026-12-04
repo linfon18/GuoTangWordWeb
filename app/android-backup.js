@@ -350,6 +350,10 @@ export async function decodeAndroidBackup(archive) {
   for (const [book, journal] of journals) {
     if (!isObject(journal)) throw new Error('安卓存档含有无效的词书记录');
     const { ids } = byBook.get(book);
+    for (const id of list(journal.encountered)) {
+      const word = ids.get(id);
+      if (word) records[ensureRecord({ ...word, id: displayID(book, word) })].encountered = true;
+    }
     for (const id of list(journal.saved)) {
       const word = ids.get(id);
       if (word && (book !== 'custom' || !removed.has(id))) saved[wordKey(book, id)] = wordSnapshot(word, book);
