@@ -1,0 +1,7 @@
+KittenML Kitten TTS Mini 0.8
+https://huggingface.co/KittenML/kitten-tts-mini-0.8
+
+The original weights and extracted Bella style rows come from the
+GuoTang Words Android 0.9.1-33 test release. The ONNX file is split into
+four parts for static hosting and reassembled without modification.
+The Web inference runtime is ONNX Runtime Web 1.23.2.
