@@ -1,5 +1,8 @@
 const storageKey = 'fructose-web-1';
 export const currentStationLayout = 'ios-25-v1';
+const bookID = /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/;
+const draftFields = ['resume', 'pausedReview', 'pausedStation'];
+const emptyDrafts = () => ({ resume: null, pausedReview: null, pausedStation: null, parkedStations: [] });
 const defaults = () => ({
   version: 1,
   stationLayout: currentStationLayout,
@@ -18,9 +21,8 @@ const defaults = () => ({
   days: {},
   reviewed: {},
   tickets: {},
-  resume: null,
-  pausedReview: null,
-  pausedStation: null,
+  ...emptyDrafts(),
+  bookDrafts: {},
   settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: true, sentences: true, effects: true,
     haptics: true, reduceMotion: false, goal: 10 }
 });
@@ -37,6 +39,29 @@ function readDraft(value) {
   return value;
 }
 
+function mapBookDrafts(data, update) {
+  const drafts = emptyDrafts();
+  for (const field of draftFields) drafts[field] = update(data[field]);
+  if (Array.isArray(data.parkedStations)) {
+    drafts.parkedStations = data.parkedStations.map(update).filter(draft => draft?.station && !draft.dailyReview);
+  }
+  if (data.resume?.dailyReview && !drafts.resume) {
+    drafts.resume = drafts.pausedStation;
+    drafts.pausedStation = null;
+  }
+  return drafts;
+}
+
+export function mapStudyDrafts(data, update) {
+  const bookDrafts = {};
+  for (const [book, stored] of Object.entries(data.bookDrafts || {})) {
+    if (book !== data.book && bookID.test(book) && validObject(stored)) {
+      bookDrafts[book] = mapBookDrafts(stored, update);
+    }
+  }
+  return { ...mapBookDrafts(data, update), bookDrafts };
+}
+
 export function decodeBackup(text) {
   const value = JSON.parse(text);
   if (!validObject(value) || value.version !== 1 || !validObject(value.records) || !validObject(value.settings)) {
@@ -45,7 +70,7 @@ export function decodeBackup(text) {
   const result = defaults();
   result.stationLayout = value.stationLayout === currentStationLayout ? currentStationLayout : 'web-raw-v1';
   result.guideComplete = value.guideComplete !== false;
-  if (typeof value.book === 'string' && /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(value.book)) {
+  if (typeof value.book === 'string' && bookID.test(value.book)) {
     result.book = value.book;
   }
   for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'reviewed', 'tickets']) {
@@ -82,10 +107,7 @@ export function decodeBackup(text) {
     }
   }
   result.settings = { ...result.settings, ...value.settings };
-  result.resume = readDraft(value.resume);
-  result.pausedReview = readDraft(value.pausedReview);
-  result.pausedStation = readDraft(value.pausedStation);
-  return result;
+  return { ...result, ...mapStudyDrafts({ ...value, book: result.book }, readDraft) };
 }
 
 let initial;
@@ -123,6 +145,35 @@ export function restore(value) {
   if (save()) return;
   state = previous;
   throw new Error('浏览器储存空间不足，进度未替换');
+}
+
+export function selectBook(book) {
+  if (book === state.book || !bookID.test(book)) return;
+  const bookDrafts = { ...state.bookDrafts };
+  const next = bookDrafts[book] || emptyDrafts();
+  delete bookDrafts[book];
+  const current = mapBookDrafts(state, draft => draft ?? null);
+  if (draftFields.some(field => current[field]) || current.parkedStations.length) bookDrafts[state.book] = current;
+  restore({ ...state, ...next, book, bookDrafts });
+}
+
+export function stationDraft(book, station) {
+  const drafts = book === state.book ? state : state.bookDrafts[book];
+  return [drafts?.resume, drafts?.pausedStation, ...(drafts?.parkedStations || [])]
+    .find(draft => draft?.book === book && draft.station === station);
+}
+
+export function activateStationDraft(draft) {
+  const previous = state.resume;
+  if (previous === draft) return;
+  const parkedStations = state.parkedStations.filter(item => item !== draft);
+  if (previous?.station) parkedStations.push(previous);
+  restore({ ...state, parkedStations, resume: draft });
+}
+
+export function takeNextStationDraft() {
+  state.parkedStations.sort((a, b) => (a.legacyStation ?? a.station) - (b.legacyStation ?? b.station));
+  return state.parkedStations.shift() || null;
 }
 
 export function dateKey(date = new Date()) {

@@ -1,5 +1,5 @@
 import { allWords, json, readLocalPhoto, wordPhonetic } from './data.js';
-import { familiarity, restore, state, wordKey } from './store.js';
+import { familiarity, mapStudyDrafts, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
 import { button, dialog, enc, esc, icon, iconButton, main, onSearch, showDialog } from './ui.js';
 
@@ -181,30 +181,22 @@ export function editorConfirm(book, word) {
 export function editorRemove(book, word) {
   const edit = changesFor(book);
   if (edit.removed.includes(word.id)) return;
-  const patch = {};
   const key = wordKey(book, word.id);
   const matches = entry => entry.book === book && entry.id === word.id;
-  for (const name of ['resume', 'pausedReview', 'pausedStation']) {
-    const draft = state[name];
-    if (!draft?.queue[draft.position] || !draft.queue.slice(draft.position).some(matches)) continue;
+  const patch = mapStudyDrafts(state, draft => {
+    if (!draft?.queue[draft.position] || !draft.queue.slice(draft.position).some(matches)) return draft;
     const queue = draft.queue.filter(entry => !matches(entry));
     const position = draft.position - draft.queue.slice(0, draft.position).filter(matches).length;
-    if (!queue[position]) {
-      patch[name] = null;
-      continue;
-    }
-    patch[name] = { ...draft, queue, position, attempts: { ...draft.attempts }, results: { ...draft.results } };
-    if (draft.wordCount != null) patch[name].wordCount = Math.max(1, draft.wordCount - 1);
+    if (!queue[position]) return null;
+    const updated = { ...draft, queue, position, attempts: { ...draft.attempts }, results: { ...draft.results } };
+    if (draft.wordCount != null) updated.wordCount = Math.max(1, draft.wordCount - 1);
     if (matches(draft.queue[draft.position])) {
-      for (const key of ['answer', 'selection', 'spelling']) delete patch[name][key];
+      for (const field of ['answer', 'selection', 'spelling']) delete updated[field];
     }
-    delete patch[name].attempts[key];
-    delete patch[name].results[key];
-  }
-  if (patch.resume === null && state.resume?.dailyReview) {
-    patch.resume = Object.hasOwn(patch, 'pausedStation') ? patch.pausedStation : state.pausedStation;
-    patch.pausedStation = null;
-  }
+    delete updated.attempts[key];
+    delete updated.results[key];
+    return updated;
+  });
   saveChanges(book, { ...edit, removed: [...edit.removed, word.id] }, patch);
 }
 
@@ -216,16 +208,14 @@ export async function editorPicture(book, id, file) {
   if (!word || book !== state.book) return false;
   const art = word.art?.startsWith('drawing-') ? word.art : `drawing-${crypto.randomUUID()}`;
   const extras = edit.extras.map(entry => entry.id === id ? { ...entry, art } : entry);
-  const patch = { pictures: { ...state.pictures, [art]: src } };
+  const patch = {
+    pictures: { ...state.pictures, [art]: src },
+    ...mapStudyDrafts(state, draft => draft?.queue.some(entry => entry.book === book && entry.id === id)
+      ? { ...draft, queue: draft.queue.map(entry => entry.book === book && entry.id === id ? { ...entry, art } : entry) } : draft)
+  };
   const key = wordKey(book, id);
   for (const collection of ['records', 'saved']) {
     if (state[collection][key]) patch[collection] = { ...state[collection], [key]: { ...state[collection][key], art } };
-  }
-  for (const name of ['resume', 'pausedReview', 'pausedStation']) {
-    const draft = state[name];
-    if (draft?.queue.some(entry => entry.book === book && entry.id === id)) {
-      patch[name] = { ...draft, queue: draft.queue.map(entry => entry.book === book && entry.id === id ? { ...entry, art } : entry) };
-    }
   }
   saveChanges(book, { ...edit, extras }, patch);
   return true;

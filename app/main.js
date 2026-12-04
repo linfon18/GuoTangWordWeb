@@ -1,4 +1,5 @@
-import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, playerAvatar, restore, save, toggleSaved, wordKey } from './store.js';
+import { state, activateStationDraft, dateKey, decodeBackup, dueWords, familiarityKey, mapStudyDrafts,
+  mark, playerAvatar, restore, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
@@ -416,8 +417,8 @@ function closeWordCard() {
   return closingWordCard;
 }
 
-function pauseDailyReview() {
-  if (!state.resume?.dailyReview || state.resume.finishedOn) return;
+function pauseDailyReview(chooseStation = false) {
+  if (!state.resume?.dailyReview || (state.resume.finishedOn && !chooseStation)) return;
   state.pausedReview = state.resume;
   state.resume = state.pausedStation;
   state.pausedStation = null;
@@ -508,15 +509,14 @@ async function act(element) {
   } else if (action === 'guide-close' || action === 'guide-finish') {
     guideReplay = false;
     if (action === 'guide-finish') {
-      state.book = guideBook || state.book;
+      selectBook(guideBook || state.book);
       state.guideComplete = true;
       save();
     }
     guideBook = null;
     go(action === 'guide-close' ? 'settings' : 'map');
   } else if (action === 'switch') {
-    state.book = id;
-    save();
+    selectBook(id);
     go('map');
   } else if (action === 'settings-theme' && ['system', 'light', 'dark'].includes(id)) {
     state.settings.theme = id;
@@ -530,8 +530,7 @@ async function act(element) {
         ${art(`jacket-${book.id}`)}<strong>${esc(book.label)}</strong>${book.id === state.book ? icon('check') : ''}</button>`).join('')}</div>`);
   } else if (action === 'settings-book') {
     if (!(await books()).some(book => book.id === id)) return;
-    state.book = id;
-    save();
+    selectBook(id);
     dialog.close();
     await render(true);
   } else if (action === 'settings-avatar') {
@@ -593,11 +592,16 @@ async function act(element) {
     dialog.close();
     go(action === 'today-resume' ? 'study' : id);
   } else if (action === 'start' || action === 'quiz') {
-    const { group, words } = await stationLookup({ id }, sub);
+    const pending = stationDraft(id, Number(sub));
+    const data = pending ? null : await stationLookup({ id }, sub);
     if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
-    if (!words.length) return toast('本站暂无单词');
-    if (state.resume?.book === id && String(state.resume.station) === sub && state.resume.queue[state.resume.position]) {
-      if (portraitMap.matches) {
+    if (!pending && !data.words.length) return toast('本站暂无单词');
+    selectBook(id);
+    pauseDailyReview(true);
+    if (pending) {
+      const wasCurrent = pending === state.resume;
+      activateStationDraft(pending);
+      if (portraitMap.matches || pending.finishedOn || !wasCurrent) {
         go('study');
         return;
       }
@@ -605,15 +609,17 @@ async function act(element) {
         ${button('重新开始', `restart/${id}/${sub}/${action}`, 'rotate-ccw')}</div>`);
       return;
     }
-    newLesson(id, group, words, action === 'quiz' ? 'quiz' : 'learn');
+    newLesson(id, data.group, data.words, action === 'quiz' ? 'quiz' : 'learn');
     go('study');
   } else if (action === 'resume') {
     dialog.close();
     go('study');
   } else if (action === 'restart') {
-    state.resume = null;
+    const { group, words } = await stationLookup({ id }, sub);
+    if (!words.length) return toast('本站暂无单词');
     dialog.close();
-    await act({ dataset: { action: `${kind}/${id}/${sub}` } });
+    newLesson(id, group, words, kind === 'quiz' ? 'quiz' : 'learn');
+    go('study');
   } else if (action === 'card-next') {
     await turnWord(nextCard);
   } else if (action === 'card-quiz') {
@@ -697,14 +703,15 @@ async function act(element) {
   } else if (action === 'shelf-practice' && wordShelf) {
     const words = wordShelf.practiceWords();
     if (!words.length) return;
-    if (state.resume?.book !== wordShelf.book) {
+    if (state.resume?.returnTo !== wordShelf.route) {
+      pauseDailyReview(true);
       newLesson(wordShelf.book, null, words, 'review', wordShelf.route);
     }
     go('study');
   } else if (action === 'finish') {
     const lesson = state.resume;
     const page = lesson.returnTo || (lesson.station || lesson.dailyReview || portraitMap.matches ? 'map' : 'review');
-    state.resume = lesson.dailyReview ? state.pausedStation : null;
+    state.resume = (lesson.dailyReview && state.pausedStation) || takeNextStationDraft();
     if (lesson.dailyReview) state.pausedStation = null;
     save();
     go(page);
@@ -772,6 +779,7 @@ async function act(element) {
         await closeWordCard();
         return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
       }
+      pauseDailyReview(true);
       newLesson(state.book, null, [{ ...word, book: id }], 'review');
       dialog.close();
       go('study');
@@ -933,12 +941,16 @@ async function previewRestore(read) {
     await upgradeStationLayout(backup);
     if (request !== restoreRead || location.hash !== origin) return;
     restorePending = backup;
-    const drafts = [backup.resume, backup.pausedReview, backup.pausedStation];
-    const inProgress = drafts.some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
-    const settlement = drafts.some(draft => draft?.finishedOn) ? ' · 含待查看的结算' : '';
+    let inProgress = false;
+    let settlement = false;
+    mapStudyDrafts(backup, draft => {
+      inProgress ||= Boolean(draft?.queue[draft.position]);
+      settlement ||= Boolean(draft?.finishedOn);
+      return draft;
+    });
     const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
     showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
-      `<p>${esc(backup.settings.name)} · ${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}${settlement}</p>
+      `<p>${esc(backup.settings.name)} · ${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress ? ' · 含未完成的练习' : ''}${settlement ? ' · 含待查看的结算' : ''}</p>
       <p>当前进度会先备份到本机，再用这份存档替换。</p>${unsupported}
       <div class="actions">${button('取消', 'close', '')}${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}</div>`);
     dialog.dataset.view = 'restore-preview';

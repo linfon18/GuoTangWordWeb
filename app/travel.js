@@ -1,4 +1,4 @@
-import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey } from './store.js';
+import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey, stationDraft } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -244,12 +244,15 @@ export function lightPicker(word, book, light = familiarity(word)?.light, statio
 export function stationProgress(book, { group, words, collection }, terms) {
   const key = stageKey(book, group.id);
   const next = nextUnstudied(book, collection, terms);
-  const draft = state.resume?.book === book && state.resume.station === group.id;
+  const draft = stationDraft(book, group.id);
   const known = words.filter(word => familiarity(word)?.light === 'blue').length;
   let label = draft ? '继续当前进度' : state.stations[key] ? '重温本站' : '从这站开始';
   let disabled = true;
-  if (words.length && known === words.length) label = '本站已通关';
-  else if (next && group.id > next.id && !draft) label = '完成前一站后开放';
+  if (draft) {
+    label = draft.finishedOn ? '查看结算' : label;
+    disabled = false;
+  } else if (words.length && known === words.length) label = '本站已通关';
+  else if (next && group.id > next.id) label = '完成前一站后开放';
   else if (!words.length) label = '本站暂无单词';
   else disabled = false;
   return { known, label, disabled, collected: Boolean(state.tickets[key]) };

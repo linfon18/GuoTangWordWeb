@@ -1,4 +1,4 @@
-import { state, dateKey, familiarity, familiarityKey, mark, reviewedToday, save, wordKey } from './store.js';
+import { state, dateKey, familiarity, familiarityKey, mark, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
@@ -11,13 +11,16 @@ export function newLesson(book, group, words, mode = 'learn', returnTo, dailyRev
     terms.add(term);
     return true;
   }).map(word => ({ ...word, book: word.book || book }));
-  state.resume = {
+  const resume = {
     type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
     queue: mode === 'learn' ? unique : recallQueue(unique), wordCount: unique.length,
     results: {}, attempts: {}, returnTo, dailyReview
   };
-  save();
+  const previous = state.resume;
+  const parkPrevious = !dailyReview && previous?.station && (previous.book !== book || previous.station !== resume.station);
+  const parkedStations = parkPrevious ? [...state.parkedStations, previous] : state.parkedStations;
+  restore({ ...state, resume, parkedStations });
 }
 
 function recallQueue(words) {

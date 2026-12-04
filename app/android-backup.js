@@ -383,22 +383,35 @@ export async function decodeAndroidBackup(archive) {
   }
 
   const notices = [];
-  const activeJournal = library.journals[edition] || {};
   const importedDrafts = new Set();
-  const convert = (round, receipt) => {
+  const convert = (book, round, receipt, valid = () => true) => {
     const source = isObject(round) ? round : receipt;
     if (!isObject(source)) return null;
-    const draft = source === round ? importRound(round, edition, byBook, byStation, historic)
-      : importReceipt(receipt, edition, byBook, byStation, historic, study);
-    if (draft) importedDrafts.add(source);
+    const draft = source === round ? importRound(round, book, byBook, byStation, historic)
+      : importReceipt(receipt, book, byBook, byStation, historic, study);
+    if (!draft || !valid(draft)) return null;
+    importedDrafts.add(source);
     return draft;
   };
-  const resume = convert(activeJournal.round, activeJournal.receipt);
-  const pausedReview = !resume?.dailyReview
-    ? convert(activeJournal.pausedReview?.round, activeJournal.pausedReview?.receipt) : null;
-  const pausedStation = resume?.dailyReview
-    ? convert(activeJournal.savedRoundBeforeReview ?? activeJournal.interruptedRound,
-      activeJournal.savedReceiptBeforeReview ?? activeJournal.interruptedReceipt) : null;
+  const bookDrafts = Object.create(null);
+  for (const [book, journal] of journals) {
+    let resume = convert(book, journal.round, journal.receipt);
+    const pausedReview = !resume?.dailyReview
+      ? convert(book, journal.pausedReview?.round, journal.pausedReview?.receipt, draft => draft.dailyReview) : null;
+    const pausedStation = resume?.dailyReview
+      ? convert(book, journal.savedRoundBeforeReview ?? journal.interruptedRound,
+        journal.savedReceiptBeforeReview ?? journal.interruptedReceipt, draft => !draft.dailyReview) : null;
+    const parkedStations = entries(journal.parked).sort(([a], [b]) => Number(a) - Number(b))
+      .map(([chapter, draft]) => convert(book, draft?.round, draft?.receipt,
+        value => !value.dailyReview && String(value.station) === chapter))
+      .filter(Boolean);
+    resume ||= parkedStations.shift() || null;
+    if (resume || pausedReview || pausedStation || parkedStations.length) {
+      bookDrafts[book] = { resume, pausedReview, pausedStation, parkedStations };
+    }
+  }
+  const currentDrafts = bookDrafts[edition];
+  delete bookDrafts[edition];
   for (const [date, words] of importedHistory) {
     days[date] = [...words.values()].map(ensureRecord);
   }
@@ -413,7 +426,7 @@ export async function decodeAndroidBackup(archive) {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
-      resume, pausedReview, pausedStation,
+      ...currentDrafts, bookDrafts,
       settings: preferences(library, payload.preferences, pictures)
     },
     notices
