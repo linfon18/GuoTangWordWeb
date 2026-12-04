@@ -161,10 +161,15 @@ async function openPack(path, priority) {
   return packRequests.get(path);
 }
 
-export async function media(folder, key, priority = 'auto') {
+async function packedEntry(folder, key) {
   const { index } = await mediaIndex(folder);
   const entry = index[key];
-  if (!Array.isArray(entry)) return null;
+  return Array.isArray(entry) ? entry : null;
+}
+
+export async function media(folder, key, priority = 'auto') {
+  const entry = await packedEntry(folder, key);
+  if (!entry) return null;
   const [part, start, length] = entry;
   const buffer = await openPack(packPath(folder, part), priority);
   return new Blob([new Uint8Array(buffer, start, length)], { type: folder === 'Audio' ? 'audio/mp4' : 'image/webp' });
@@ -178,12 +183,22 @@ async function displayArt(key, full, priority) {
   return { blob: await media('Art', key, priority), original: false };
 }
 
-export async function preloadArt(key) {
+export async function preloadArt(key, priority = 'low') {
   if (key.includes('/')) {
-    await displayArt(key, true, 'low');
+    const original = await packedEntry('ArtFull', key).catch(() => null);
+    if (original) {
+      try {
+        await openPack(packPath('ArtFull', original[0]), priority);
+        return;
+      } catch {
+        if (priority === 'high') return;
+      }
+    }
+    const entry = await packedEntry('Art', key);
+    if (entry) await openPack(packPath('Art', entry[0]), priority);
   } else {
     const image = new Image();
-    image.fetchPriority = 'low';
+    image.fetchPriority = priority;
     image.src = artPath(key);
     await image.decode();
   }
@@ -214,7 +229,8 @@ export function decorateImages(root) {
   });
   async function load(img) {
     try {
-      const { blob, original } = await displayArt(img.dataset.art, img.hasAttribute('data-full-art'));
+      const priority = img.classList.contains('lesson-art') ? 'high' : 'auto';
+      const { blob, original } = await displayArt(img.dataset.art, img.hasAttribute('data-full-art'), priority);
       if (!active || !blob || !img.isConnected) return;
       const source = URL.createObjectURL(blob);
       const release = () => {
@@ -237,7 +253,7 @@ export function decorateImages(root) {
     } catch {}
   }
   images.forEach(img => {
-    if (observer) observer.observe(img);
+    if (observer && !img.classList.contains('lesson-art')) observer.observe(img);
     else load(img);
   });
 }

@@ -77,7 +77,6 @@ async function render(keepScroll = false, previousWord = null) {
     const active = catalog.find(book => book.id === state.book) || catalog[1];
     const selected = catalog.find(book => book.id === arg) || active;
     const saved = state.days[dateKey()] || [];
-    const due = dueWords();
     let markup;
     let setup;
     if (page === 'guide') {
@@ -129,6 +128,10 @@ async function render(keepScroll = false, previousWord = null) {
         setup = () => setupCheckIn(checkIn);
       } else {
         const sentence = await lessonSentence(lesson);
+        if (version !== renderVersion) return;
+        if (lesson?.phase === 'card' && sentence?.art?.includes('/')) {
+          preloadArt(sentence.art, 'high').catch(() => {});
+        }
         markup = await lessonView(lesson, sentence);
         setup = () => {
           const field = main.querySelector('#spell-form input');
@@ -141,7 +144,7 @@ async function render(keepScroll = false, previousWord = null) {
       const checkIn = checkInView(checkInDay(arg), false, extra);
       markup = checkIn.markup;
       setup = () => setupCheckIn(checkIn);
-    } else if (page === 'review') markup = await reviewView(due, active);
+    } else if (page === 'review') markup = await reviewView(dueWords(), active);
     else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
