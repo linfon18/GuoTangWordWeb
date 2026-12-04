@@ -22,6 +22,14 @@ export function json(path) {
 export const books = () => json('data/books.json');
 export const atlas = () => json('data/atlas.json');
 
+export function wordPhonetic(table, word) {
+  const term = word.term.trim();
+  for (const key of [`${word.sourceId || word.id}|${term}`, term, term.toLowerCase()]) {
+    if (Object.hasOwn(table, key)) return table[key];
+  }
+  return '';
+}
+
 export function groupPath(book, index) {
   return `data/books/${book}/${Math.floor(index / 20)}.json`;
 }

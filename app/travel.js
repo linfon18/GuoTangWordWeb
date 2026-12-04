@@ -1,5 +1,5 @@
 import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey } from './store.js';
-import { allWords, artPath, groups, json, wordsAt } from './data.js';
+import { allWords, artPath, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -259,7 +259,7 @@ function portraitStation(book, details, terms, phonetics, fallback) {
     <div class="station-paper-heading"><h2>本站单词</h2><output id="station-known">已记住 ${known}/${words.length}</output></div>
     <div class="station-paper-words">${words.map(word => {
       const id = `${book.id}/${enc(word.id)}`;
-      const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+      const ipa = wordPhonetic(phonetics, word);
       return `<article class="station-paper-word">
         ${lightPicker(word, book.id, familiarity(word)?.light, true)}
         <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">

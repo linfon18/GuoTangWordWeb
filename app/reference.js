@@ -1,5 +1,5 @@
 import { state, save, familiarity, familiarityKey } from './store.js';
-import { allWords, decorateImages, json } from './data.js';
+import { allWords, decorateImages, json, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
@@ -84,7 +84,7 @@ async function setupWordShelf(book, showWords, origin) {
     offset += batch.length;
     region.insertAdjacentHTML('beforeend', batch.map(word => {
       const id = `${book.id}/${enc(word.id)}`;
-      const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+      const ipa = wordPhonetic(phonetics, word);
       const bookmarked = bookmarks.has(familiarityKey(word));
       return `<article class="word-shelf-row">
         ${lightPicker(word, book.id, familiarity(word)?.light, true)}
@@ -199,7 +199,7 @@ export async function setupReference(mode, book, showWords, origin) {
 
 export async function wordDetail(word, book, fromShelf = false) {
   const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
-  const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+  const ipa = wordPhonetic(phonetics, word);
   const id = `${book}/${enc(word.id)}`;
   const bookmarked = fromShelf
     ? Object.values(state.saved).concat(Object.values(state.custom)).some(item => familiarityKey(item) === familiarityKey(word))

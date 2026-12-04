@@ -1,4 +1,4 @@
-import { allWords, wordsAt, json } from './data.js';
+import { allWords, wordsAt, json, wordPhonetic } from './data.js';
 import { dateKey, state } from './store.js';
 import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
 
@@ -30,7 +30,7 @@ export async function ticketView(key, books) {
   const date = new Date(ticket.date);
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
-  const ipa = word && (phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()]);
+  const ipa = word && wordPhonetic(phonetics, word);
   return {
     key, ticket, label, name, serial, mark, source, illustrations, byId,
     markup: `<section class="ticket-detail-view">

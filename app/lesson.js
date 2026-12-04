@@ -1,5 +1,5 @@
 import { state, dateKey, familiarity, familiarityKey, mark, reviewedToday, save, wordKey } from './store.js';
-import { json, wordsAt } from './data.js';
+import { json, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
 
@@ -62,7 +62,7 @@ export async function lessonView() {
   const quiz = lesson.phase === 'quiz';
   const portrait = portraitMap.matches;
   const phonetics = portrait && state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
-  const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+  const ipa = wordPhonetic(phonetics, word);
   const pronunciation = ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : '';
   const actor = /^[GPS]$/.test(word.actor) ? word.actor : 'G';
   const pose = chosen ? (chosen.correct ? 'correct' : 'retry') : quiz ? 'listen' : 'idle';
@@ -281,7 +281,7 @@ export async function reviewView(words, book) {
         <span>已复习 ${done} 词</span></div>
       ${words.length ? `<div class="review-paper-words">${words.map(word => {
         const id = `${word.book}/${enc(word.id)}`;
-        const ipa = phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()];
+        const ipa = wordPhonetic(phonetics, word);
         return `<article class="station-paper-word">
           ${lightPicker(word, word.book, word.light, true)}
           <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
