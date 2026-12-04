@@ -1,5 +1,6 @@
 import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
-  markFamiliarity, playerAvatar, restore, reviewWords, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
+  markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
+  takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
@@ -54,7 +55,6 @@ const nav = [
   ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor']]
 ];
 const reviewGoals = [5, 10, 15, 25, 50];
-const readingRates = ['0.85', '1.0', '1.15'];
 const voiceSamples = [
   ['A-Heart', 'Heart', '美音女声 · 课程用声'],
   ['B-Michael', 'Michael', '美音男声'],

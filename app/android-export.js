@@ -1,7 +1,7 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
 import { allWords, groups, personalWordID, reviewStation, wordsAt } from './data.js';
 import { answerSelection, prepareLessonOptions, recallQueue } from './lesson.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey } from './store.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey } from './store.js';
 
 function timestamp(value) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
@@ -315,7 +315,7 @@ async function makeArchive(state, editions) {
       avatar: mapPicture(settings.avatar) || 'portrait-G'
     },
     preferences: {
-      appearance: settings.theme, rate: settings.rate, autoread: settings.autoplay !== false,
+      appearance: settings.theme, rate: normalizeReadingRate(settings.rate), autoread: settings.autoplay !== false,
       reduce: settings.reduceMotion === true, sentences: settings.sentences !== false,
       effects: settings.effects !== false, haptics: settings.haptics !== false, phonetics: settings.phonetics !== false
     }

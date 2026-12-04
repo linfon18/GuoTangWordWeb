@@ -1,5 +1,5 @@
 import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey, wordSnapshot } from './store.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordSnapshot } from './store.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
 
@@ -60,7 +60,7 @@ function nativeLayout(payload, archive) {
 function preferences(library, settings, pictures) {
   const result = {
     theme: ['system', 'light', 'dark'].includes(settings.appearance) ? settings.appearance : 'system',
-    rate: [.85, 1, 1.15].includes(Number(settings.rate)) ? Number(settings.rate) : 1,
+    rate: normalizeReadingRate(settings.rate),
     autoplay: settings.autoread !== false,
     sentences: settings.sentences !== false,
     effects: settings.effects !== false,

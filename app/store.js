@@ -1,5 +1,7 @@
 const storageKey = 'fructose-web-1';
 export const currentStationLayout = 'ios-25-v1';
+export const readingRates = ['0.85', '1.0', '1.15'];
+const legacyReadingRates = { 0.65: 0.85, 0.8: 0.85, 1.2: 1.15, 1.4: 1.15 };
 const bookID = /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/;
 const draftFields = ['resume', 'pausedReview', 'pausedStation'];
 const emptyDrafts = () => ({ resume: null, pausedReview: null, pausedStation: null, parkedStations: [] });
@@ -30,6 +32,12 @@ const defaults = () => ({
 
 function validObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function normalizeReadingRate(value) {
+  const rate = Number(value);
+  if (readingRates.some(choice => Number(choice) === rate)) return rate;
+  return legacyReadingRates[rate] ?? 1;
 }
 
 function readDraft(value) {
@@ -116,6 +124,7 @@ export function decodeBackup(text) {
     }
   }
   result.settings = { ...result.settings, ...value.settings };
+  result.settings.rate = normalizeReadingRate(result.settings.rate);
   return { ...result, ...mapStudyDrafts({ ...value, book: result.book }, readDraft) };
 }
 

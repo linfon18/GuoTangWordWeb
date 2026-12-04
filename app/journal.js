@@ -1,4 +1,4 @@
-import { dateKey, playerAvatar, state, streak } from './store.js';
+import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, stageKey, wordRows } from './travel.js';
 import { pocketTickets } from './tickets.js';
@@ -110,7 +110,7 @@ export function settingsView(offline, book, needsVoice) {
         <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
         <label>单词发音<select name="voice">${options([['us', '美音女声 · 课程用声'], ['male', '美音男声'], ['uk', '英音朗读']], voice || 'us')}</select></label>
         ${button('试听当前声线', 'preview-voice', 'headphones', 'text-btn')}
-        <label>朗读速度<select name="rate">${options([[0.65, '0.65×'], [0.8, '0.8×'], [1, '1×'], [1.2, '1.2×'], [1.4, '1.4×']], rate)}</select></label>
+        <label>朗读速度<select name="rate">${options(readingRates.map(value => [Number(value), `${value}×`]), rate)}</select></label>
         <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
         <label>自动播放例句<input type="checkbox" name="sentences" ${sentences !== false ? 'checked' : ''}></label>
         <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
