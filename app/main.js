@@ -4,7 +4,7 @@ import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link,
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
+import { backupControls, journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, tapFeedback, voiceSample } from './sound.js';
@@ -454,8 +454,7 @@ async function act(element) {
     dialog.close();
     await render(true);
   } else if (action === 'settings-transfer') {
-    showDialog('存档备份与转移', `<div class="actions">${button('导出旅行存档', 'backup', 'download')}
-      ${button('从文件恢复', 'restore', 'upload')}</div>`);
+    showDialog('存档备份与转移', backupControls());
   } else if (action === 'map-today') {
     const day = dateKey();
     if (state.days[day]?.length) {
@@ -566,10 +565,7 @@ async function act(element) {
   }
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {
-    if (portraitMap.matches || state.resume?.dailyReview || state.pausedReview) return startDailyReview(dailyReviewWords(dueWords()));
-    const words = dueWords().slice(0, state.settings.goal);
-    newLesson(state.book, null, words, 'review');
-    go('study');
+    return startDailyReview(dailyReviewWords(dueWords()));
   } else if (action === 'review-goal') {
     showDialog('每日复习目标', `<div class="review-goal-options">${reviewGoals.map(goal =>
       `<button type="button" data-action="review-set-goal/${goal}" aria-pressed="${goal === state.settings.goal}">
@@ -725,6 +721,7 @@ async function act(element) {
     } else download(file.name, file);
   } else if (action === 'backup') {
     download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
+    toast('已导出旅行存档');
   } else if (action === 'restore') {
     if (dialog.open) dialog.close();
     document.querySelector('#restore-file')?.click();
@@ -789,9 +786,12 @@ document.addEventListener('change', async event => {
     await upgradeStationLayout(backup);
     if (request !== restoreRead) return;
     restorePending = backup;
+    const inProgress = [backup.resume, backup.pausedReview, backup.pausedStation]
+      .some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
     const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
     showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
-      `<p>${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根</p>${unsupported}
+      `<p>${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}</p>
+      <p>恢复后，此文件中的进度会替换当前浏览器中的进度。</p>${unsupported}
       ${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
   } catch (error) {
     if (request !== restoreRead) return;

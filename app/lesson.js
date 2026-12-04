@@ -382,7 +382,7 @@ export async function reviewView(words, book) {
     </section>`;
   }
   const resume = state.resume?.dailyReview || state.pausedReview;
-  const count = Math.min(state.settings.goal, words.length);
+  const count = dailyReviewWords(words).length;
   return `${title('今日重逢', `${words.length} 个待复习词`)}
     <section class="station-banner">${art('guide-mail')}<div><span class="eyebrow">手帐复习</span>
     <h2>${count ? `${count} 词待复习` : '今天的复习已收好'}</h2>
