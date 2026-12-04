@@ -227,7 +227,7 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
   const recovered = new Set(list(receipt.recovered));
   const wordIDs = new Set(list(receipt.wordIDs));
   const receiptWords = draftWords(receipt, book, byBook, recovered).map(({ word, ...entry }) => {
-    study(finishedOn, familiarityKey(word), word);
+    if (!legacy) study(finishedOn, familiarityKey(word), word);
     return entry;
   });
   let receiptPicture;
