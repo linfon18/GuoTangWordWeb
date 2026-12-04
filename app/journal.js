@@ -1,6 +1,58 @@
 import { dateKey, state, streak } from './store.js';
 import { art, button, empty, esc, icon, link, title } from './ui.js';
-import { wordRows } from './travel.js';
+import { stageKey, wordRows } from './travel.js';
+
+export function journalHome(catalog, atlas) {
+  const now = new Date();
+  const today = dateKey(now);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
+    const key = dateKey(date);
+    const count = state.days[key]?.length || 0;
+    const className = key === today ? 'today' : count ? 'studied' : '';
+    return `<button type="button" data-action="day/${key}" class="${className}" aria-label="${key}，${count} 个词">
+      <span class="week-star" aria-hidden="true">${count ? '★' : '✦'}</span>
+      <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
+  }).join('');
+  const tickets = Object.values(state.tickets).reverse();
+  const albums = catalog.map(book => {
+    const details = atlas.books[book.id];
+    const color = /^[a-f\d]{6}$/i.test(details?.color) ? `#${details.color}` : '#214d68';
+    const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book.id}/`)).length;
+    return `<a class="journal-album" href="#journal/album/${book.id}" style="--album:${color}" aria-label="${esc(book.label)}集章册">
+      <small>${esc(details?.code)}</small>${icon('award')}<strong>旅行集章册</strong><span>${esc(book.label)}</span>
+      <small>已收集 ${collected} 枚</small></a>`;
+  }).join('');
+  return `<div class="journal-home">
+    <header class="journal-heading"><h1>旅行手帐</h1>
+      <a href="#settings" class="icon-btn" aria-label="设置" title="设置">${icon('settings')}</a></header>
+    <button type="button" class="journal-shop" data-action="journal-shop">${art('01-07')}
+      <strong>果糖杂货铺</strong>${icon('arrow-right')}</button>
+    <button type="button" class="journal-thanks" data-action="journal-thanks"><strong>赞助果糖单词</strong><span>选一张感谢票 ${icon('arrow-right')}</span></button>
+    <section class="journal-week">
+      <a href="#journal/days" class="journal-week-head" aria-label="学习周历，打开日历"><div><small>${now.getFullYear()} 年 ${now.getMonth() + 1} 月</small>
+      <h2>${icon('moon')} 学习周历</h2></div><span>日历 ${icon('chevron-right')}</span></a>
+      <div class="journal-week-days">${days}</div>
+      <div class="journal-week-foot">${state.days[today]?.length ? button('生成今日签到卡', 'check-in', 'image') : '今天背了 0 个词'}</div>
+    </section>
+    <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
+    <a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
+      <div class="journal-pocket-fan">${tickets.length ? tickets.slice(0, 3).map(ticket =>
+        `<span>${art(ticket.art || 'guide-mail')}<strong>${esc(ticket.name)}</strong></span>`).join('') : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
+      <div class="journal-pocket-tab">${icon('ticket')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div></a>
+  </div>`;
+}
+
+export function journalAlbum(book, stations) {
+  return `<div class="journal-collection">${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}
+    ${title('旅行集章册', book.label)}
+    <div class="journal-stamps">${stations.map(row => {
+      const key = stageKey(book.id, row.id);
+      const stamped = Boolean(state.stations[key]);
+      return `<a href="#station/${book.id}/${row.id}"${stamped ? ' class="stamped"' : ''}>
+        ${icon(stamped ? 'award' : 'map-pin')}<strong>${esc(row.title)}</strong><small>${stamped ? '已盖章' : `第 ${esc(row.id)} 站`}</small></a>`;
+    }).join('') || '<p>这本词书还没有站点</p>'}</div></div>`;
+}
 
 export function journalView(tab, month, records) {
   const links = `<nav class="tabs" aria-label="学习手帐">${[['days', '学习日历'], ['tickets', '旅行集章册'], ['saved', '最近收藏']]
@@ -40,14 +92,15 @@ export function journalView(tab, month, records) {
        ${records.length ? `<div class="section-head"><h2>今天遇见的词</h2>
        ${button('保存签到卡', 'check-in', 'image')}</div>${wordRows(records)}` : ''}`;
   }
-  return `${title('旅行手帐', `连续学习 ${streak()} 天`, link('设置', 'settings', 'settings'))}${links}${content}`;
+  return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}
+    ${title(tab === 'tickets' ? '票根收藏' : tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
 export function settingsView(offline) {
   const { name, theme, rate, autoplay, reduceMotion, goal, voice } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
-  return `${title('设置', '')}
+  return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
     <form id="settings" class="settings-form">
       <section><h2>旅人证</h2><label>旅人名称<input name="name" maxlength="24" value="${esc(name)}"></label></section>
       <section><h2>声音与外观</h2>

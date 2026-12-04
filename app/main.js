@@ -4,7 +4,7 @@ import { art, button, dialog, download, empty, esc, icon, iconButton, link, main
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationTerms, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { checkIn, journalView, settingsView } from './journal.js';
+import { checkIn, journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { speak, stopAudio, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
@@ -69,7 +69,11 @@ async function render(keepScroll = false) {
     } else if (page === 'study') {
       markup = await lessonView();
     } else if (page === 'review') markup = reviewView(due);
-    else if (page === 'journal') markup = journalView(arg || 'days', extra, saved.map(key => state.records[key]).filter(Boolean));
+    else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
+    else if (page === 'journal' && arg === 'album') {
+      const book = catalog.find(item => item.id === extra) || active;
+      markup = journalAlbum(book, await groups(book.id));
+    } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
     else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []));
     else if (page === 'widgets') {
       const widget = await widgetsView(arg, extra);
@@ -327,7 +331,13 @@ async function act(element) {
       render(true);
     }
   } else if (action === 'add-word') addWord();
-  else if (action === 'day') {
+  else if (action === 'journal-shop') {
+    showDialog('果糖杂货铺', `${art('01-07', 'detail-art')}<p>购物入口需联网，离线版可浏览店铺插画。</p>`);
+  } else if (action === 'journal-thanks') {
+    const thanks = [['橘子汽水', 'soda'], ['海岸邮戳', 'coast'], ['星灯小站', 'lamp'], ['潮汐灯塔', 'lighthouse'], ['月亮邮航', 'voyage']];
+    showDialog('赞助果糖单词', `<div class="journal-thanks-grid">${thanks.map(([label, key]) =>
+      `<figure>${art(`thank-${key}`)}<figcaption>${label}</figcaption></figure>`).join('')}</div><p>离线版仅展示感谢票。</p>`);
+  } else if (action === 'day') {
     const words = (state.days[id] || []).map(key => state.records[key]).filter(Boolean);
     showDialog(id, words.length ? wordRows(words) : '<p>这一天还没有学习记录。</p>');
   } else if (action === 'check-in') {

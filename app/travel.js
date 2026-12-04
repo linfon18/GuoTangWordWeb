@@ -161,14 +161,14 @@ function stationRows(book, stations, query) {
 }
 
 export function shelfView(books, atlas) {
-  return `${title('我的书架', '', link('总词录', 'catalog', 'list'))}
+  return `<div class="book-shelf-view">${title('我的书架', '', link('总词录', 'catalog', 'list'))}
     <div class="shelf">${books.map(book => `<article class="book">
-      <a class="book-art" href="#book/${book.id}">${art(cover(book.id))}
+      <a class="book-art" href="#book/${book.id}" aria-label="${esc(book.label)}">${art(cover(book.id))}
         <span class="jacket-label"><small>${esc(atlas.books[book.id]?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
         ${book.id === state.book ? `<span class="book-ribbon" title="当前词书">${icon('bookmark')}</span>` : ''}</a>
       <div class="book-info"><p>${book.id === 'custom' ? `${Object.keys(state.saved).length + Object.keys(state.custom).length} 词`
         : `${number(book.wordCount)} 词 · ${Object.keys(state.stations).filter(key => key.startsWith(`${book.id}/`)).length} / ${number(book.stationCount)} 站`}</p>
-      </div></article>`).join('')}</div>`;
+      </div></article>`).join('')}</div></div>`;
 }
 
 export function bookView(book, stations) {

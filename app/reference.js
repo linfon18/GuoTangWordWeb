@@ -9,7 +9,7 @@ export async function referenceView(mode, book) {
     const books = await json('data/books.json');
     return `${title('总词录', '', link('图解词典', 'dictionary', 'search'))}
       <div class="manual-links">${books.map(book => link(book.label, book.id === 'custom' ? 'custom' : `words/${book.id}`, 'book-open')).join('')}</div>
-      <div class="section-head"><h2>课标</h2>${link('课标词表', 'curriculum', 'list')}</div>`;
+      <div class="section-head"><h2>课标</h2><div class="actions">${link('课标词表', 'curriculum', 'list')}${link('旅行手册', 'tools', 'compass')}</div></div>`;
   }
   if (mode === 'tools') {
     return `${title(heading)}<div class="manual-links">
