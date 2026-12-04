@@ -73,6 +73,7 @@ export function stationStudyWords(words, book) {
 export function collectTickets(book, stations, terms, receipt) {
   const awards = [];
   const date = new Date();
+  const pictureWord = book === 'custom' ? receipt?.receiptPicture?.customID : receipt?.receiptPicture?.id;
   for (const row of stations) {
     const key = stageKey(book, row.id);
     const mastered = row.count > 0 && masteredCount(book, row, terms) === row.count;
@@ -85,6 +86,7 @@ export function collectTickets(book, stations, terms, receipt) {
     state.stations[key] ||= new Date(`${issued}T00:00:00`).getTime();
     if (ticket) {
       state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
+      if (pictureWord && row.words.includes(pictureWord)) state.tickets[key].pictureWord = pictureWord;
       const recovered = row.words.filter(id => (receipt?.attempts?.[wordKey(book, id)] ||
         receipt?.receiptWords?.some(word => word.book === book && word.id === id && word.recovered)));
       if (recovered.length) state.tickets[key].recovered = recovered;

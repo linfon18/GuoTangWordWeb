@@ -204,12 +204,18 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
     study(finishedOn, familiarityKey(word), word);
     return entry;
   });
+  let receiptPicture;
+  const pictureID = receipt.pictureWordID;
+  if (typeof pictureID === 'string' && pictureID) {
+    const customWord = byBook.get('custom')?.ids.get(pictureID);
+    receiptPicture = { id: pictureID, customID: displayID('custom', customWord) };
+  }
   const missed = [...wordIDs].filter(id => recovered.has(id)).length;
   return {
     book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
-    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords,
+    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords, receiptPicture,
     earnedStamp: receipt.earnedStamp === true,
     festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
   };

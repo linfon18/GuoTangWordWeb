@@ -31,7 +31,7 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
   if (!chapter) return null;
   return {
     issued, chapter, reviewing: Boolean(dailyReview), count,
-    wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions,
+    wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions, pictureWordID: draft.receiptPicture?.id,
     earnedStamp: draft.earnedStamp === true, impressed: Boolean(station && state.stations[wordKey(book, station)]),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
   };
