@@ -2,7 +2,8 @@ const storageKey = 'fructose-web-1';
 const schedule = [1, 3, 7, 14, 30, 60];
 const defaults = () => ({
   version: 1,
-  book: 'junior',
+  book: 'primary',
+  guideComplete: false,
   records: {},
   stations: {},
   saved: {},
@@ -23,6 +24,7 @@ export function decodeBackup(text) {
     throw new Error('无法识别这份 Web 旅行存档');
   }
   const result = defaults();
+  result.guideComplete = value.guideComplete !== false;
   if (typeof value.book === 'string' && /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(value.book)) {
     result.book = value.book;
   }

@@ -7,12 +7,15 @@ import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordD
 import { checkIn, journalView, settingsView } from './journal.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { speak, stopAudio, voiceSample } from './sound.js';
+import { guideView, setupGuide } from './guide.js';
 
 let lookup = new Map();
 let lookupBook;
 let readings = [];
 let renderVersion = 0;
 let offlineTask;
+let guideBook;
+let guideReplay = false;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
@@ -22,7 +25,7 @@ const nav = [
   ['journal', '手帐', 'notebook-pen', ['journal', 'settings']]
 ];
 
-const route = () => (location.hash.slice(1) || 'map').split('/').map(value => {
+const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'guide')).split('/').map(value => {
   try { return decodeURIComponent(value); } catch { return value; }
 });
 
@@ -45,7 +48,12 @@ async function render(keepScroll = false) {
     const due = dueWords();
     let markup;
     let setup;
-    if (page === 'map' || page === 'book') {
+    if (page === 'guide') {
+      const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
+      const choice = guideBook || state.book;
+      markup = guideView(catalog, step, choice, guideReplay);
+      setup = () => setupGuide(main, catalog, step, choice);
+    } else if (page === 'map' || page === 'book') {
       const book = page === 'map' ? active : selected;
       const stations = await groups(book.id);
       markup = page === 'map' ? mapView(book, stations, arg) : bookView(book, stations);
@@ -168,7 +176,24 @@ async function act(element) {
   const current = state.resume?.queue[state.resume.position];
   if (action === 'close') dialog.close();
   else if (action === 'reload') await render();
-  else if (action === 'switch') {
+  else if (action === 'guide-step') go(`guide/${id}`);
+  else if (action === 'guide-book') {
+    guideBook = id;
+    render(true);
+  } else if (action === 'guide-open') {
+    guideReplay = true;
+    guideBook = state.book;
+    go('guide');
+  } else if (action === 'guide-close' || action === 'guide-finish') {
+    guideReplay = false;
+    if (action === 'guide-finish') {
+      state.book = guideBook || state.book;
+      state.guideComplete = true;
+      save();
+    }
+    guideBook = null;
+    go(action === 'guide-close' ? 'settings' : 'map');
+  } else if (action === 'switch') {
     state.book = id;
     save();
     go('map');
@@ -259,10 +284,13 @@ async function act(element) {
     download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
   } else if (action === 'restore') document.querySelector('#restore-file')?.click();
   else if (action === 'confirm-restore' && restorePending) {
+    const fromGuide = route()[0] === 'guide';
+    if (fromGuide) restorePending.guideComplete = true;
     restore(restorePending);
     restorePending = null;
     dialog.close();
-    render(true);
+    if (fromGuide) go('map');
+    else render(true);
     toast('已恢复旅行存档');
   } else if (action === 'preview-voice') {
     const voice = document.querySelector('#settings [name="voice"]').value;
