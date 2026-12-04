@@ -1,6 +1,8 @@
 const storageKey = 'fructose-web-1';
+export const currentStationLayout = 'ios-25-v1';
 const defaults = () => ({
   version: 1,
+  stationLayout: currentStationLayout,
   book: 'primary',
   guideComplete: false,
   records: {},
@@ -24,6 +26,7 @@ export function decodeBackup(text) {
     throw new Error('无法识别这份 Web 旅行存档');
   }
   const result = defaults();
+  result.stationLayout = value.stationLayout === currentStationLayout ? currentStationLayout : 'web-raw-v1';
   result.guideComplete = value.guideComplete !== false;
   if (typeof value.book === 'string' && /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(value.book)) {
     result.book = value.book;

@@ -8,6 +8,7 @@ import { checkIn, journalAlbum, journalHome, journalView, settingsView } from '.
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { speak, stopAudio, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
+import { upgradeStationLayout } from './station-layout.js';
 
 let lookup = new Map();
 let lookupBook;
@@ -19,6 +20,7 @@ let guideReplay = false;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
+let upgrade;
 const nav = [
   ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
@@ -38,6 +40,11 @@ async function render(keepScroll = false) {
   const version = ++renderVersion;
   const [page, arg, extra] = route();
   const apply = () => Promise.resolve().then(async () => {
+    upgrade ||= upgradeStationLayout(state).then(changed => { if (changed) save(); }).catch(error => {
+      upgrade = null;
+      throw error;
+    });
+    await upgrade;
     if (keepScroll !== true) window.scrollTo(0, 0);
     lookup = new Map();
     readings = [];
@@ -379,6 +386,7 @@ document.addEventListener('change', async event => {
   try {
     if (file.size > 25000000) throw new Error('存档超过 25 MB');
     restorePending = decodeBackup(await file.text());
+    await upgradeStationLayout(restorePending);
     showDialog('恢复这份旅行存档？', `<p>${Object.keys(restorePending.records).length} 个已记录词 ·
       ${Object.keys(restorePending.tickets).length} 张票根</p>${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
   } catch (error) {

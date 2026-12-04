@@ -66,7 +66,7 @@ export function journalView(tab, month, records) {
     content = tickets.length ? `<div class="ticket-grid">${tickets.map(ticket => `<article>
       ${art(ticket.art || 'guide-mail')}<div><span class="eyebrow">第 ${esc(ticket.id)} 站</span>
       <h2>${esc(ticket.name || ticket.title)}</h2><p>${esc(ticket.title)}</p>
-      ${link('票背词记', `station/${ticket.book}/${ticket.id}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
+      ${link('票背词记', `station/${ticket.book}/${ticket.destination || ticket.id}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
       : empty('ticket', '还没有收集到票根', link('回到地图', 'map', 'map'));
   } else {
     const now = new Date();

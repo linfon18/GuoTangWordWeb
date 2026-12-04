@@ -26,6 +26,11 @@ export function groupPath(book, index) {
   return `data/books/${book}/${Math.floor(index / 20)}.json`;
 }
 
+export function wordFiles(book, stations) {
+  const shards = new Set(stations.flatMap((station, index) => station.shards || [Math.floor(index / 20)]));
+  return [...shards].map(shard => `data/books/${book}/${shard}.json`);
+}
+
 function customWords() {
   const words = new Map();
   for (const word of Object.values(state.saved).concat(Object.values(state.custom))) {
@@ -55,7 +60,10 @@ export async function wordsAt(book, station, stations = null) {
   const index = collection.findIndex(group => String(group.id) === String(station));
   if (index === -1) throw new Error('没有找到这一站');
   const group = collection[index];
-  const words = book === 'custom' ? customWords() : await json(groupPath(book, index));
+  const pages = group.shards
+    ? group.shards.map(shard => `data/books/${book}/${shard}.json`)
+    : [groupPath(book, index)];
+  const words = book === 'custom' ? customWords() : (await Promise.all(pages.map(json))).flat();
   const byId = new Map(words.map(word => [word.id, word]));
   return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
 }
@@ -63,9 +71,7 @@ export async function wordsAt(book, station, stations = null) {
 export async function allWords(book) {
   if (book === 'custom') return customWords();
   const locations = await groups(book);
-  const requests = [];
-  for (let index = 0; index < locations.length; index += 20) requests.push(json(groupPath(book, index)));
-  const pages = await Promise.all(requests);
+  const pages = await Promise.all(wordFiles(book, locations).map(json));
   return [...new Map(pages.flat().map(word => [word.id, word])).values()];
 }
 

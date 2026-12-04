@@ -50,7 +50,7 @@ export async function lessonView() {
     return `<section class="lesson-finish">${art(lesson.art || 'guide-mail')}
       <div>${icon('award')}<h1>${lesson.station ? '本站练习结束' : '本轮复习结束'}</h1>
       <p>${correct} / ${total} 词已记住</p>
-      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : lesson.station ? '<span class="tag">已盖章</span>' : ''}
+      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : lesson.station && !lesson.legacyStation ? '<span class="tag">已盖章</span>' : ''}
       <div class="actions">${button(lesson.station ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
       ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
   }
@@ -193,7 +193,7 @@ function advance(lesson, correct) {
   lesson.answer = null;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
-  if (lesson.station && lesson.position === lesson.queue.length) {
+  if (lesson.station && !lesson.legacyStation && lesson.position === lesson.queue.length) {
     const key = stageKey(lesson.book, lesson.station);
     state.stations[key] ||= Date.now();
   }
