@@ -1,5 +1,5 @@
 import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, save, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
@@ -27,6 +27,7 @@ let openTicket;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
+let pendingArtPreload;
 let turningWord = false;
 let closingWordCard;
 const navigation = document.querySelector('#navigation');
@@ -128,6 +129,7 @@ async function render(keepScroll = false, previousWord = null) {
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
           scheduleLessonVoice(lesson, sentence);
+          scheduleNextLessonArt(lesson, version);
         };
       }
     } else if (page === 'check-in') {
@@ -225,6 +227,27 @@ function go(page) {
 function stopLessonVoice() {
   clearTimeout(lessonVoiceTimer);
   stopAudio();
+}
+
+function scheduleNextLessonArt(lesson, version) {
+  if (lesson?.phase !== 'card') return;
+  const key = lesson.queue[lesson.position + 1]?.art;
+  if (!key) return;
+
+  function warmNextArt() {
+    const start = () => {
+      const connection = navigator.connection;
+      if (version !== renderVersion || document.hidden || pendingArtPreload ||
+          connection?.saveData || /2g$/.test(connection?.effectiveType)) return;
+      pendingArtPreload = preloadArt(key).catch(() => {}).finally(() => { pendingArtPreload = null; });
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(start, { timeout: 1000 });
+    else setTimeout(start, 120);
+  }
+
+  const current = main.querySelector('.lesson-card .lesson-art');
+  if (!current || (current.complete && current.naturalWidth)) warmNextArt();
+  else current.addEventListener('load', warmNextArt, { once: true });
 }
 
 function playLessonPrompt(word, automatic = false) {

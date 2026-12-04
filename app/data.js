@@ -103,10 +103,10 @@ export function packPath(folder, part) {
   return `assets/packs/${folder}/${part}.bin`;
 }
 
-async function openPack(path) {
+async function openPack(path, priority) {
   if (!packRequests.has(path)) {
     if (packRequests.size >= 10) packRequests.delete(packRequests.keys().next().value);
-    const request = fetch(url(path)).then(response => {
+    const request = fetch(url(path), { priority }).then(response => {
       if (!response.ok) throw new Error(path);
       return response.arrayBuffer();
     }).catch(error => {
@@ -118,21 +118,32 @@ async function openPack(path) {
   return packRequests.get(path);
 }
 
-export async function media(folder, key) {
+export async function media(folder, key, priority = 'auto') {
   const { index } = await mediaIndex(folder);
   const entry = index[key];
   if (!Array.isArray(entry)) return null;
   const [part, start, length] = entry;
-  const buffer = await openPack(packPath(folder, part));
+  const buffer = await openPack(packPath(folder, part), priority);
   return new Blob([new Uint8Array(buffer, start, length)], { type: folder === 'Audio' ? 'audio/mp4' : 'image/webp' });
 }
 
-async function displayArt(key, full) {
+async function displayArt(key, full, priority) {
   if (full) {
-    const original = await media('ArtFull', key).catch(() => null);
+    const original = await media('ArtFull', key, priority).catch(() => null);
     if (original) return { blob: original, original: true };
   }
-  return { blob: await media('Art', key), original: false };
+  return { blob: await media('Art', key, priority), original: false };
+}
+
+export async function preloadArt(key) {
+  if (key.includes('/')) {
+    await displayArt(key, true, 'low');
+  } else {
+    const image = new Image();
+    image.fetchPriority = 'low';
+    image.src = artPath(key);
+    await image.decode();
+  }
 }
 
 export async function decorateImages(root) {
