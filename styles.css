@@ -631,8 +631,16 @@ button.guide-lamp { margin-inline: 9px; }
 .practice-back { display: grid; place-items: center; height: 44px; border: 1px solid var(--study-back-border, #00000014); border-radius: 50%; background: var(--study-back, #f5f5f6); }
 .practice-back .icon { width: 23px; height: 23px; stroke-width: 2.5px; }
 .practice-progress { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 14px; font-size: 12px; }
-.practice-progress > span { display: flex; gap: 4px; flex: 1; }
-.practice-progress i { width: min(30px, 16%); height: 16px; border-radius: 8px; background: linear-gradient(90deg, #f59239 var(--fill), var(--sand) 0); }
+.practice-progress > span { display: flex; gap: 4px; flex: 1; min-width: 0; padding-right: 8px; }
+.practice-progress i { position: relative; flex: 0 1 30px; height: 16px; border-radius: 8px; background: var(--sand); overflow: hidden; }
+.practice-progress i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--fill); border-radius: inherit; background: var(--study-orange); }
+.practice-progress .punched::after {
+  content: ""; position: absolute; inset: 0; background:
+    radial-gradient(ellipse 3.68px 2.56px at 50% 62%, var(--ink) 95%, transparent),
+    radial-gradient(circle 1.44px at calc(50% - 3.36px) 34%, var(--ink) 90%, transparent),
+    radial-gradient(circle 1.44px at 50% 25%, var(--ink) 90%, transparent),
+    radial-gradient(circle 1.44px at calc(50% + 3.36px) 34%, var(--ink) 90%, transparent);
+}
 .portrait-lesson .lesson-body, .portrait-lesson .lesson-card { display: block; }
 .portrait-lesson .lesson-body { position: relative; }
 .portrait-lesson .lesson-body:has(> .turning-word) { overflow: clip; overflow-clip-margin: 4px; }
@@ -656,7 +664,9 @@ button.guide-lamp { margin-inline: 9px; }
 .portrait-lesson .quiz-prompt { display: flex; align-items: center; gap: 16px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--stroke); border-radius: 24px; min-height: 88px; margin-bottom: 16px; box-shadow: 0 2px 4px #0001; }
 .portrait-lesson .quiz-prompt h1 { font-size: 20px; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .quiz-prompt-copy { flex: 1; min-width: 0; }
-.portrait-lesson .quiz-prompt-copy > p { font-size: 15px; color: var(--muted); margin-top: 4px; }
+.quiz-prompt-copy .phonetic { font-size: 12px; }
+.quiz-prompt-copy .quiz-context-translation { font-size: 15px; color: var(--muted); margin-top: 8px; overflow-wrap: anywhere; }
+.quiz-prompt-copy .actions { gap: 8px; }
 #listen-term { margin-top: 8px; font-size: 20px; animation: reveal-study-term 160ms ease-out; }
 .portrait-lesson .quiz-reaction { flex: none; width: 61px; height: 61px; object-fit: contain; animation: study-reaction 405ms cubic-bezier(.333333,1.5,.666667,1); }
 .portrait-lesson .quiz-reply {
@@ -688,14 +698,17 @@ button.guide-lamp { margin-inline: 9px; }
 .portrait-lesson .feedback .quiz-reaction { width: 76px; height: 76px; }
 .portrait-lesson .feedback.right { background: var(--ink); color: var(--panel); }
 .portrait-lesson .feedback.wrong { background: var(--study-wrong); color: var(--ink); }
-.portrait-lesson .feedback > div { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.portrait-lesson .feedback > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.feedback-term { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
+.feedback-term > * { min-width: 0; }
 .portrait-lesson .feedback h2 { font-size: 28px; }
-.portrait-lesson .feedback .phonetic { color: inherit; opacity: .78; }
+.portrait-lesson .feedback .phonetic { color: inherit; font-size: 15px; opacity: .78; }
 .portrait-lesson .feedback .feedback-result { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 17px; }
 .portrait-lesson .feedback-result span { margin: 0; }
 .portrait-lesson .feedback.right .feedback-result { color: var(--study-feedback-accent); }
 .portrait-lesson .feedback.wrong :is(.feedback-result, .feedback-given) { color: var(--study-red); }
 .portrait-lesson .feedback-given { font-size: 14px; }
+.portrait-lesson .feedback-streak { font-size: 15px; font-weight: 700; }
 .portrait-lesson .feedback-meaning { font-size: 17px; font-weight: 700; white-space: pre-line; }
 .portrait-lesson .quiz-example { border-radius: 24px; box-shadow: 0 2px 4px #0001; }
 .portrait-lesson .quiz-example blockquote { display: grid; gap: 8px; justify-items: start; margin: 0; padding: 16px; border: 0; }

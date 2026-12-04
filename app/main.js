@@ -1257,7 +1257,15 @@ window.addEventListener('hashchange', () => {
   render();
 });
 window.addEventListener('pagehide', clearArrival);
-portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'review', 'settings', 'words'].includes(route()[0])) render(); });
+portraitMap.addEventListener('change', () => {
+  const [page] = route();
+  if (page === 'study') {
+    const lesson = state.resume;
+    if (lesson && !lesson.queue[lesson.position]) render();
+  } else if (['map', 'station', 'review', 'settings', 'words'].includes(page)) {
+    render();
+  }
+});
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 syncArtworkDensity();

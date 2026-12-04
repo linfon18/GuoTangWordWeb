@@ -208,7 +208,7 @@ export async function lessonView(lesson, sentence) {
       : `<div class="quiz-prompt-copy"><h1 lang="${spelling ? 'zh-CN' : 'en'}">${esc(mode === 'context' && context ? context
         : mode === 'meaning' || flip ? word.term : word.meaning)}</h1>
         ${mode === 'meaning' ? pronunciation : ''}
-        ${mode === 'context' && context && word.translation ? `<p>${esc(word.translation)}</p>` : ''}</div>`;
+        ${mode === 'context' && context && word.translation ? `<p class="quiz-context-translation">${esc(word.translation)}</p>` : ''}</div>`;
     const next = button(answered && !chosen.correct ? '待会儿再试' : '继续', 'quiz-next', 'arrow-right', 'btn primary');
     const unknown = `<button type="button" data-action="remember/no" aria-label="想不起来，看看答案" class="btn secondary">${icon('lightbulb')}想不起来</button>`;
     if (answered) dock = `<div class="actions turn-dock">${next}</div>`;
@@ -232,8 +232,9 @@ export async function lessonView(lesson, sentence) {
       ${answered ? `<div class="feedback ${chosen.correct ? 'right' : 'wrong'}">
         ${reaction}<div>
         <strong class="feedback-result">${icon(chosen.correct ? 'check' : 'rotate-ccw')}<span>${chosen.correct ? '记起来了！' : '本轮会再练一次'}</span></strong>
-        <h2 lang="en">${esc(word.term)}</h2>${pronunciation}<p class="feedback-meaning">${esc(meaning)}</p>
-          ${chosen.correct && lesson.streak >= 3 ? `<p>连续答对 ${lesson.streak} 道题</p>` : ''}
+        <div class="feedback-term"><h2 lang="en">${esc(word.term)}</h2>${pronunciation}</div>
+        <p class="feedback-meaning">${esc(meaning)}</p>
+          ${chosen.correct && lesson.streak >= 3 ? `<p class="feedback-streak">连续答对 ${lesson.streak} 道题</p>` : ''}
           ${!chosen.correct ? `<p class="feedback-given">刚才的回答 · ${esc(chosen.value || '想不起来')}</p>` : ''}
           ${button('听单词', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div></div>
         ${sentence ? `<section class="quiz-example">${lessonArt(sentence.art)}
@@ -244,9 +245,11 @@ export async function lessonView(lesson, sentence) {
   }
   const count = lesson.wordCount ?? lesson.queue.length - Object.keys(lesson.attempts).length;
   const progress = quiz ? total : lesson.position + (lesson.cardOffset || 0);
-  const holes = Math.min(5, count);
-  const strip = Array.from({ length: holes }, (_, i) =>
-    `<i style="--fill:${Math.min(1, Math.max(0, progress * holes / count - i)) * 100}%"></i>`).join('');
+  const holes = Math.max(1, Math.min(5, count));
+  const strip = Array.from({ length: holes }, (_, i) => {
+    const fill = Math.min(1, Math.max(0, progress * holes / Math.max(1, count) - i));
+    return `<i${fill === 1 ? ' class="punched"' : ''} style="--fill:${fill * 100}%"></i>`;
+  }).join('');
   return `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
       <div class="practice-bar"><a class="practice-back" href="#${esc(lesson.returnTo || (lesson.station ? 'map' : 'review'))}" aria-label="${lesson.returnTo ? '返回随身词册' : lesson.station ? '返回地图' : '返回复习'}">
