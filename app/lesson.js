@@ -287,7 +287,8 @@ export async function lessonView(lesson, sentence) {
         ${sentence ? `<section class="quiz-example">${lessonArt(sentence.art)}
           <blockquote><p lang="en">${esc(sentence.text)}</p><small>${esc(sentence.translation)}</small>
           ${button('听例句', `lesson-audio/${sentence.type}`, 'volume-2', 'btn practice-listen')}</blockquote></section>` : ''}
-        ${!chosen.correct && optionsView ? `<details><summary>查看本题选项</summary><div class="options">${optionsView}</div></details>` : ''}
+        ${!chosen.correct && optionsView ? `<details class="quiz-options-review"><summary>查看本题选项${icon('chevron-right')}</summary>
+          <div class="options">${optionsView}</div></details>` : ''}
         ` : ''}</div>`;
   }
   const count = lesson.wordCount ?? lesson.queue.length - Object.keys(lesson.attempts).length;

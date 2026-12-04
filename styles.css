@@ -706,8 +706,19 @@ button.guide-lamp { margin-inline: 9px; }
 .portrait-lesson .quiz-example blockquote { display: grid; gap: 8px; justify-items: start; margin: 0; padding: 16px; border: 0; }
 .portrait-lesson .quiz-example p { font: 600 20px/1.3 Georgia, serif; }
 .portrait-lesson .quiz-example small { font-size: 17px; }
-.portrait-lesson details { margin-top: 10px; }
-.portrait-lesson summary { cursor: pointer; padding: 10px 0; color: var(--study-blue); font-weight: 700; }
+.quiz-options-review { margin-top: 10px; }
+.quiz-options-review > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 44px; padding: 8px 10px; border-radius: 18px;
+  cursor: pointer; list-style: none; background: var(--panel); color: var(--study-blue); font-weight: 700;
+}
+.quiz-options-review > summary::-webkit-details-marker { display: none; }
+.quiz-options-review > summary .icon { flex: none; width: 16px; height: 16px; transform: rotate(90deg); }
+.quiz-options-review[open] > summary .icon { transform: rotate(-90deg); }
+html:has(.quiz-frame) {
+  scroll-padding-top: calc(100px + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
 .portrait-lesson #spell-form input { width: 100%; min-height: 54px; padding: 10px 15px; border-radius: 18px; font-size: 22px; scroll-margin: 6px 0; }
 .letter-header { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .letter-header strong { flex: 1; font-size: 17px; }
@@ -813,10 +824,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
     display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: 16px;
   }
   .portrait-lesson .quiz-question:has(#spell-form) { padding-top: 6px; }
-  html:has(#spell-form) {
-    scroll-padding-top: 64px;
-    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
-  }
+  html:has(.quiz-frame) { scroll-padding-top: 64px; }
   .practice-dock .actions { max-width: 740px; }
   .practice-dock.learn-dock .actions { flex-direction: row; align-items: center; gap: 10px; }
   .practice-dock.learn-dock .primary { order: 1; }

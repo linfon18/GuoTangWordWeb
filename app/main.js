@@ -914,7 +914,7 @@ async function act(element) {
       element.textContent = term.hidden ? '显示英文' : '隐藏英文';
     }
   } else if (action === 'remember') {
-    submitLesson('', id === 'yes');
+    submitLesson(id === 'yes' ? '' : '想不起来', id === 'yes');
   } else if (action === 'reveal') {
     state.resume.revealed = true;
     save();
@@ -1327,7 +1327,7 @@ const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check
   'save', 'shelf-save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
-  const control = element || event.target.closest('button, a[href^="#"]');
+  const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
   if (control && !control.disabled) {
     if (control.dataset.monthTurn && event.button === 0 && !event.defaultPrevented &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
