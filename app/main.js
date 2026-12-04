@@ -1,7 +1,7 @@
 import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation } from './data.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
@@ -213,11 +213,13 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
           lesson.title = chapter.title;
           save();
         }
-        if (lesson?.phase === 'card' && sentence?.art?.includes('/')) {
-          preloadArt(sentence.art, 'high').catch(() => {});
-        }
-        markup = await lessonView(lesson, sentence);
+        const cardWord = lesson?.phase === 'card' && lesson.queue[lesson.position];
+        const key = cardWord ? wordCardArt(cardWord) : '';
+        if (key.includes('/')) preloadArt(key, 'high').catch(() => {});
+        const view = await lessonView(lesson, sentence);
+        markup = view.markup;
         setup = () => {
+          view.setupMeaning?.(main);
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
           scheduleLessonVoice(lesson, sentence);
@@ -441,7 +443,8 @@ function stopLessonVoice() {
 function scheduleNextLessonArt(lesson, version) {
   if (lesson?.phase !== 'card') return;
   const next = lesson.queue[lesson.position + 1];
-  const key = next?.questionKind ? next.questionKind === 'learn' && next.art : next?.art;
+  if (!next || (next.questionKind && next.questionKind !== 'learn')) return;
+  const key = wordCardArt(next);
   if (!key) return;
 
   function warmNextArt() {

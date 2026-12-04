@@ -1,5 +1,5 @@
 import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
-import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
+import { allWords, json, reviewArtKey, wordCardArt, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap } from './travel.js';
 
@@ -188,14 +188,20 @@ export async function lessonSentence(lesson) {
     ? reviewArtKey(word, await json('data/review-art.json').catch(() => [])) : '';
   if (picture) return { type: 'review', text: word.review, translation: word.reviewTranslation, art: picture };
   if (!word.example) return null;
-  const key = word.art ?? word.sourceId ?? word.id;
-  const art = key.startsWith('user-') || key === 'jacket-custom' ? '' : key;
-  return { type: 'example', text: word.example, translation: word.translation, art };
+  return { type: 'example', text: word.example, translation: word.translation, art: wordCardArt(word) };
+}
+
+let studyMeanings;
+
+function studyMeaning(word, meanings) {
+  const basic = `${word.pos || ''} ${word.meaning || ''}`.trim();
+  const extra = meanings && Object.hasOwn(meanings, word.term) ? meanings[word.term] : '';
+  return extra && extra !== basic ? `${basic}\n${extra}` : basic;
 }
 
 export async function lessonView(lesson, sentence) {
   let word = lesson?.queue[lesson.position];
-  if (!word) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
+  if (!word) return { markup: empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map')) };
   const total = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
   const quiz = lesson.phase === 'quiz';
   if (quiz && lesson.wordCount != null) {
@@ -213,22 +219,20 @@ export async function lessonView(lesson, sentence) {
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',
     spell: '把单词拼回来', dictation: '听声音，把单词拼出来', flip: '翻面猜词' }[mode];
   const fullMeaning = (!quiz || chosen) && !(word.sourceId || word.id).startsWith('user-');
-  const [phonetics, meanings] = await Promise.all([
-    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
-    fullMeaning ? json('data/meanings.json').catch(() => ({})) : {}
-  ]);
+  const pendingMeaning = fullMeaning && !studyMeanings
+    ? json('data/meanings.json').then(table => { studyMeanings = table; return table; }).catch(() => null)
+    : null;
+  const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   const ipa = wordPhonetic(phonetics, word);
   const pronunciation = ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : '';
-  const basic = [word.pos, word.meaning].filter(Boolean).join(' ').trim();
-  const extra = Object.hasOwn(meanings, word.term) ? meanings[word.term] : '';
-  const meaning = extra && extra !== basic ? `${basic}\n${extra}` : basic;
+  const meaning = studyMeaning(word, fullMeaning ? studyMeanings : null);
   const reaction = art(`reaction-${chosen ? chosen.correct ? 'good' : 'wrong-matte' : 'ask'}`, 'quiz-reaction');
   let dock = '';
   let content;
   if (!quiz) {
     dock = `<div class="actions">${button('这些词我熟悉，直接测', 'card-quiz')}
       ${button('记好了', 'card-next', 'arrow-right', 'btn primary')}</div>`;
-    content = `${lessonArt(word.art)}
+    content = `${lessonArt(wordCardArt(word))}
       <div class="lesson-card-text"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
       <div class="lesson-word-notes"><p class="meaning">${esc(meaning)}</p>
         ${button('听发音', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div>
@@ -305,7 +309,7 @@ export async function lessonView(lesson, sentence) {
     return `<i${fill === 1 ? ' class="punched"' : ''} style="--fill:${fill * 100}%"></i>`;
   }).join('');
   const back = lesson.returnTo || (lesson.station || lesson.dailyReview ? 'map' : 'review');
-  return `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
+  const markup = `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
       <div class="practice-bar"><a class="practice-back" href="#${esc(back)}" aria-label="${lesson.returnTo ? '返回随身词册' : back === 'map' ? '返回地图' : '返回复习'}">
         ${icon('chevron-left')}</a><strong>${esc(lesson.title || '今日重逢')}</strong></div>
@@ -313,6 +317,18 @@ export async function lessonView(lesson, sentence) {
     </header>
     <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article></div>
     ${dock ? `<footer class="practice-dock ${quiz ? '' : 'learn-dock'}">${dock}</footer>` : ''}</div>`;
+  return {
+    markup,
+    setupMeaning: pendingMeaning && (root => {
+      const field = root.querySelector('.lesson-body > article:first-child :is(.lesson-word-notes .meaning, .feedback-meaning)');
+      if (!field) return;
+      pendingMeaning.then(table => {
+        if (!table || !field.isConnected) return;
+        const expanded = studyMeaning(word, table);
+        if (expanded !== meaning) field.textContent = expanded;
+      });
+    })
+  };
 }
 
 function letterTiles(term, spelling) {

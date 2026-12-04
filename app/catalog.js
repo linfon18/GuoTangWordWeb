@@ -1,4 +1,4 @@
-import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordPhonetic } from './data.js';
+import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordCardArt, wordPhonetic } from './data.js';
 import { playCue, stopAudio } from './sound.js';
 import { familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
@@ -112,7 +112,7 @@ export function setupCatalog(page, books) {
           ${button('听例句', `speak/${actionID(source)}/${kind}`, 'volume-2', 'btn practice-listen')}</section>`);
       }
     }
-    const picture = word.art && word.art !== 'jacket-custom' && !word.art.startsWith('user-');
+    const picture = wordCardArt(word);
     const ipa = wordPhonetic(phonetics, word);
     const scroll = document.createElement('div');
     scroll.className = 'catalog-slide';
@@ -120,7 +120,7 @@ export function setupCatalog(page, books) {
     scroll.setAttribute('aria-hidden', 'true');
     scroll.style.setProperty('--position', position - index);
     scroll.innerHTML = `<article class="catalog-card${picture ? ' has-picture' : ''}">
-      ${picture ? `<div class="catalog-picture">${art(word.art, '', '', true)}</div>` : ''}
+      ${picture ? `<div class="catalog-picture">${art(picture, '', '', true)}</div>` : ''}
       <div class="catalog-copy">
         <div class="catalog-term"><div><h2 lang="en">${esc(word.term)}</h2>${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}</div>
           ${lightPicker(word, word.book, undefined, true)}

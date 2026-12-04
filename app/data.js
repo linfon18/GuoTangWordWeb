@@ -152,6 +152,11 @@ export function artPath(key) {
     : `assets/Art/${key}.webp`;
 }
 
+export function wordCardArt(word) {
+  const key = word.art ?? word.sourceId ?? word.id;
+  return key === 'jacket-custom' || key.startsWith('user-') ? '' : key;
+}
+
 export async function readLocalPhoto(file, maxSide) {
   if (file.size > 25000000) throw new Error('图片超过 25 MB');
   const source = URL.createObjectURL(file);
