@@ -131,7 +131,7 @@ async function render(keepScroll = false, previousWord = null) {
     } else if (page === 'study') {
       const lesson = state.resume;
       if (portraitMap.matches && lesson && !lesson.queue[lesson.position]) {
-        const origin = lesson.dailyReview ? 'review' : lesson.returnTo ? 'words' : 'map';
+        const origin = lesson.returnTo ? 'words' : 'map';
         const checkIn = checkInView(checkInDay(lesson.finishedOn), true, origin);
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
@@ -417,7 +417,7 @@ function closeWordCard() {
 }
 
 function pauseDailyReview() {
-  if (!state.resume?.dailyReview) return;
+  if (!state.resume?.dailyReview || state.resume.finishedOn) return;
   state.pausedReview = state.resume;
   state.resume = state.pausedStation;
   state.pausedStation = null;
@@ -703,7 +703,7 @@ async function act(element) {
     go('study');
   } else if (action === 'finish') {
     const lesson = state.resume;
-    const page = lesson.dailyReview ? 'review' : lesson.returnTo || (lesson.station || portraitMap.matches ? 'map' : 'review');
+    const page = lesson.returnTo || (lesson.station || lesson.dailyReview || portraitMap.matches ? 'map' : 'review');
     state.resume = lesson.dailyReview ? state.pausedStation : null;
     if (lesson.dailyReview) state.pausedStation = null;
     save();
@@ -933,11 +933,12 @@ async function previewRestore(read) {
     await upgradeStationLayout(backup);
     if (request !== restoreRead || location.hash !== origin) return;
     restorePending = backup;
-    const inProgress = [backup.resume, backup.pausedReview, backup.pausedStation]
-      .some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
+    const drafts = [backup.resume, backup.pausedReview, backup.pausedStation];
+    const inProgress = drafts.some(draft => draft?.queue[draft.position]) ? ' · 含未完成的练习' : '';
+    const settlement = drafts.some(draft => draft?.finishedOn) ? ' · 含待查看的结算' : '';
     const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
     showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
-      `<p>${esc(backup.settings.name)} · ${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}</p>
+      `<p>${esc(backup.settings.name)} · ${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根${inProgress}${settlement}</p>
       <p>当前进度会先备份到本机，再用这份存档替换。</p>${unsupported}
       <div class="actions">${button('取消', 'close', '')}${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}</div>`);
     dialog.dataset.view = 'restore-preview';

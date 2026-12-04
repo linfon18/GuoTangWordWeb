@@ -143,12 +143,14 @@ export async function lessonView(lesson, sentence) {
   const total = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
   if (!word) {
     const correct = (lesson.priorCorrect || 0) + Object.values(lesson.results).filter(Boolean).length;
-    const ticket = lesson.station && state.tickets[stageKey(lesson.book, lesson.station)];
+    const key = lesson.station && stageKey(lesson.book, lesson.station);
+    const ticket = key && state.tickets[key];
+    const stamped = key && state.stations[key] && !lesson.legacyStation;
     return `<section class="lesson-finish">${art(lesson.art || 'guide-mail')}
       <div>${icon('award')}<h1>${lesson.station ? '本站练习结束' : '本轮复习结束'}</h1>
       <p>${correct} / ${total} 词已记住</p>
-      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : lesson.station && !lesson.legacyStation ? '<span class="tag">已盖章</span>' : ''}
-      <div class="actions">${button(lesson.station ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
+      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : stamped ? '<span class="tag">已盖章</span>' : ''}
+      <div class="actions">${button(lesson.returnTo ? '返回随身词册' : lesson.station || lesson.dailyReview ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
       ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
   }
   const quiz = lesson.phase === 'quiz';

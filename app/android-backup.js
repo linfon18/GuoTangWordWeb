@@ -90,8 +90,8 @@ function draftSources(journal) {
   return [journal, journal?.pausedReview, ...entries(journal?.parked).map(([, draft]) => draft)].filter(isObject);
 }
 
-const roundFields = ['round', 'savedRoundBeforeReview', 'interruptedRound'];
-const receiptFields = ['receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
+const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
+  'receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
 
 function importRound(round, book, byBook, byStation, historic) {
@@ -160,6 +160,30 @@ function importRound(round, book, byBook, byStation, historic) {
   };
 }
 
+function importReceipt(receipt, book, byBook, byStation, historic, study) {
+  const finishedOn = day(receipt.issued);
+  const review = receipt.reviewing ?? receipt.review;
+  const { chapter, count } = receipt;
+  const destination = historic[book]?.legacy[chapter] || chapter;
+  const group = byStation.get(book)?.get(destination);
+  if (!finishedOn || typeof review !== 'boolean' || !Number.isSafeInteger(count) || count < 1 ||
+      Object.hasOwn(receipt, 'legacyTitle') || (!review && !group)) return null;
+
+  const recovered = new Set(list(receipt.recovered));
+  const wordIDs = new Set(list(receipt.wordIDs));
+  for (const id of wordIDs) {
+    const source = receipt.reviewEditions?.[id] ?? book;
+    const word = byBook.get(source)?.ids.get(id);
+    if (word) study(finishedOn, familiarityKey(word), word);
+  }
+  const missed = [...wordIDs].filter(id => recovered.has(id)).length;
+  return {
+    book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
+    ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
+    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn
+  };
+}
+
 export async function decodeAndroidBackup(archive) {
   const payload = await unpack(archive);
   const { library } = payload;
@@ -207,7 +231,7 @@ export async function decodeAndroidBackup(archive) {
   }
   for (const [, journal] of journals) {
     for (const source of draftSources(journal)) {
-      for (const field of roundFields) {
+      for (const field of draftFields) {
         for (const [, book] of entries(source[field]?.reviewEditions)) {
           if (catalog.has(book)) origins.add(book);
         }
@@ -358,25 +382,30 @@ export async function decodeAndroidBackup(archive) {
     }
   }
 
+  const notices = [];
+  const activeJournal = library.journals[edition] || {};
+  const importedDrafts = new Set();
+  const convert = (round, receipt) => {
+    const source = isObject(round) ? round : receipt;
+    if (!isObject(source)) return null;
+    const draft = source === round ? importRound(round, edition, byBook, byStation, historic)
+      : importReceipt(receipt, edition, byBook, byStation, historic, study);
+    if (draft) importedDrafts.add(source);
+    return draft;
+  };
+  const resume = convert(activeJournal.round, activeJournal.receipt);
+  const pausedReview = !resume?.dailyReview
+    ? convert(activeJournal.pausedReview?.round, activeJournal.pausedReview?.receipt) : null;
+  const pausedStation = resume?.dailyReview
+    ? convert(activeJournal.savedRoundBeforeReview ?? activeJournal.interruptedRound,
+      activeJournal.savedReceiptBeforeReview ?? activeJournal.interruptedReceipt) : null;
   for (const [date, words] of importedHistory) {
     days[date] = [...words.values()].map(ensureRecord);
   }
-  const notices = [];
-  const activeJournal = library.journals[edition] || {};
-  const importedRounds = new Set();
-  const convert = round => {
-    if (!isObject(round)) return null;
-    const draft = importRound(round, edition, byBook, byStation, historic);
-    if (draft) importedRounds.add(round);
-    return draft;
-  };
-  const resume = convert(activeJournal.round);
-  const pausedReview = !resume?.dailyReview ? convert(activeJournal.pausedReview?.round) : null;
-  const pausedStation = resume?.dailyReview
-    ? convert(activeJournal.savedRoundBeforeReview ?? activeJournal.interruptedRound) : null;
   if (journals.some(([, journal]) => draftSources(journal).some(source =>
-    roundFields.some(field => source[field] && !importedRounds.has(source[field])) ||
-    receiptFields.some(field => source[field])))) notices.push('部分练习或结算');
+    draftFields.some(field => source[field] && !importedDrafts.has(source[field]))))) {
+    notices.push('部分练习或结算');
+  }
   if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
   if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
   return {

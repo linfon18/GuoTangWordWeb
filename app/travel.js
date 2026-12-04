@@ -98,9 +98,9 @@ export function mapView(book, stations, page, terms) {
       || nextUnstudied(book.id, stations, terms)
       || stations.find(row => masteredCount(book.id, row, terms) < row.count)
     : stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
-  const canResume = state.resume?.book === book.id && state.resume.station;
-  const hasReceipt = canResume && !state.resume.queue[state.resume.position];
-  const nextLabel = portrait && hasReceipt ? '查看结算' : '继续学习';
+  const hasReceipt = state.resume?.book === book.id && state.resume.finishedOn;
+  const canResume = state.resume?.book === book.id && (state.resume.station || hasReceipt);
+  const nextLabel = hasReceipt ? '查看结算' : '继续学习';
   const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
@@ -157,7 +157,7 @@ export function mapView(book, stations, page, terms) {
       </div>`}
       <footer class="atlas-actions">
         ${link('复习模式', 'review', 'rotate-ccw')}
-        ${next ? (portrait && !canResume
+        ${next || canResume ? (portrait && !canResume
           ? button(nextLabel, `start/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
           : link(nextLabel, canResume ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue'))
           : stations.length || portrait ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
