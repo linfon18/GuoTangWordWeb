@@ -1543,10 +1543,12 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 }
 .check-in-share { margin-top: 18px; }
 .check-in-share:disabled, .check-in-save:disabled { opacity: .5; }
+.check-in-share .icon { width: 20px; height: 20px; }
 .check-in-save {
   display: block; width: 100%; min-height: 46px; margin: 10px 0 4px; padding: 7px 0;
-  text-align: left; border: 0; background: transparent; color: var(--leaf); font-weight: 700;
+  text-align: center; border: 0; background: transparent; color: var(--leaf); font-weight: 700;
 }
+.check-in-note { margin: 0; color: var(--muted); text-align: center; font-size: 13px; }
 .check-in-empty {
   display: grid; align-content: center; justify-items: center; gap: 8px;
   min-height: 256px; text-align: center; color: var(--muted);

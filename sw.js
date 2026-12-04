@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v91';
+const shell = 'fructose-shell-v92';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -18,7 +18,7 @@ const files = [
   ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage', 'thank-custom',
     'sponsor-postbox', 'sponsor-bindery', 'junior-01', 'school-greenhouse', 'school-a5ad89565607', 'school-f683740cded6',
     'school-116f54c41d04', 'school-e5d5b971139e', 'school-9e78b43ea00e', 'school-525eca1d5089'].map(id => `assets/Art/${id}.webp`),
-  ...['portrait-P', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
+  ...['portrait-P', 'portrait-P-upright', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
   ...['ask', 'good', 'wrong-matte'].map(name => `assets/Art/reaction-${name}.webp`),
   ...['A-Heart', 'B-Michael', 'C-Emma', 'Kitten-Jasper', 'Kitten-Bella'].map(name => `assets/VoiceSamples/${name}.m4a`),
   ...['letter-key', 'ticket-glint', 'stamp-press', 'choice-tap', 'paper-open', 'paper-turn',
