@@ -298,17 +298,21 @@ function thanksView(key, ticket, returnRoute) {
     ...face, key, ticket, illustrations: [],
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
-      ${ticketFace({ ...face, full: true })}
-      <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
-      <section class="thanks-letter" style="--seal-ink:${face.ink}">
-        <header><span>${icon('mail')} 果糖的感谢信</span>
-          ${letterDate ? `<time datetime="${dateKey(new Date(date))}">${letterDate[0]}年${letterDate[1]}月${letterDate[2]}日</time>` : ''}</header>
-        <div class="thanks-letter-heading">${thanksSeal(face.motif, face.ink)}<div><h2>${esc(face.name)}</h2><small>感谢票  ${esc(design.serial)}</small></div></div>
-        <p><strong>亲爱的小旅人，</strong></p>
-        <p>${esc(face.message)} 谢谢你支持免费的学习软件。</p>
-        <p class="thanks-letter-signature"><strong>果糖</strong></p>
-      </section>
-      <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+      <div class="ticket-detail-preview">
+        ${ticketFace({ ...face, full: true })}
+        <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
+      </div>
+      <div class="ticket-detail-content">
+        <section class="thanks-letter" style="--seal-ink:${face.ink}">
+          <header><span>${icon('mail')} 果糖的感谢信</span>
+            ${letterDate ? `<time datetime="${dateKey(new Date(date))}">${letterDate[0]}年${letterDate[1]}月${letterDate[2]}日</time>` : ''}</header>
+          <div class="thanks-letter-heading">${thanksSeal(face.motif, face.ink)}<div><h2>${esc(face.name)}</h2><small>感谢票  ${esc(design.serial)}</small></div></div>
+          <p><strong>亲爱的小旅人，</strong></p>
+          <p>${esc(face.message)} 谢谢你支持免费的学习软件。</p>
+          <p class="thanks-letter-signature"><strong>果糖</strong></p>
+        </section>
+        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+      </div>
     </section>`
   };
 }
@@ -353,23 +357,27 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
     key, ticket, label, name, serial, mark, glyph, source, illustrations, byId, phonetics, selectedArt: word?.id,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
-      ${ticketFace({ source, label, name, serial, mark, glyph, full: true })}
-      <div class="ticket-detail-actions">
-        ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
-        ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
+      <div class="ticket-detail-preview">
+        ${ticketFace({ source, label, name, serial, mark, glyph, full: true })}
+        <div class="ticket-detail-actions">
+          ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
+          ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
+        </div>
       </div>
-      ${word ? `<section class="ticket-note">
-        <header><h2>${icon('ticket')} 票背词记</h2>
-          ${word.example ? button('听例句', `speak/${book.id}/${enc(word.id)}/example`, 'volume-2', 'text-btn') : ''}</header>
-        <h3 lang="en">${esc(word.term)} ${ipa ? `<small>/${esc(ipa)}/</small>` : ''}</h3>
-        <p>${esc([word.pos, word.meaning].filter(Boolean).join(' '))}</p>
-        ${word.example ? `<div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>` : ''}
-      </section>` : ''}
-      ${recoveredIDs.length ? `<section class="ticket-recovered">
-        <h2>这次重新记住了</h2>
-        ${recovered.map(word => recoveredRow(word, ticket.book, phonetics)).join('')}
-      </section>` : ''}
-      <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+      <div class="ticket-detail-content">
+        ${word ? `<section class="ticket-note">
+          <header><h2>${icon('ticket')} 票背词记</h2>
+            ${word.example ? button('听例句', `speak/${book.id}/${enc(word.id)}/example`, 'volume-2', 'text-btn') : ''}</header>
+          <h3 lang="en">${esc(word.term)} ${ipa ? `<small>/${esc(ipa)}/</small>` : ''}</h3>
+          <p>${esc([word.pos, word.meaning].filter(Boolean).join(' '))}</p>
+          ${word.example ? `<div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>` : ''}
+        </section>` : ''}
+        ${recoveredIDs.length ? `<section class="ticket-recovered">
+          <h2>这次重新记住了</h2>
+          ${recovered.map(word => recoveredRow(word, ticket.book, phonetics)).join('')}
+        </section>` : ''}
+        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+      </div>
     </section>`
   };
 }
