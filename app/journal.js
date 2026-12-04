@@ -1,4 +1,5 @@
 import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
+import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
 
@@ -9,18 +10,26 @@ export function journalHome(catalog, atlas, pocket) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
     const key = dateKey(date);
     const count = state.days[key]?.length || 0;
-    const className = key === today ? 'today' : count ? 'studied' : '';
-    return `<button type="button" data-action="day/${key}" class="${className}" aria-label="${key}，${count} 个词">
+    const className = `${key === today ? 'today' : ''}${count ? ' studied' : ''}`;
+    return `<button type="button" data-action="check-in/${key}/journal" class="${className}" style="--day-index:${index}" aria-label="${key}，${count} 个词">
       <span class="week-star" aria-hidden="true">${count ? '★' : '✦'}</span>
       <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
   }).join('');
+  const count = state.days[today]?.length || 0;
+  const checkIn = count ? `<button type="button" class="journal-week-check-in" data-action="check-in/${today}/journal" aria-label="生成今日签到卡">
+    <span class="journal-check-in-print" aria-hidden="true"><span>${art('journal-counter')}${icon('check')}</span></span>
+    <span><strong>生成今日签到卡</strong><small>${now.getMonth() + 1}月${now.getDate()}日 星期${'日一二三四五六'[now.getDay()]} · ${count} 词</small></span>
+    ${icon('chevron-right')}</button>` : '今天背了 0 个词';
+  const stampKeys = new Set([...Object.keys(state.stations),
+    ...Object.entries(state.tickets).filter(([key, ticket]) => key === `${ticket.book}/${ticket.id}`).map(([key]) => key)]);
   const albums = catalog.map(book => {
     const details = atlas.books[book.id];
     const color = /^[a-f\d]{6}$/i.test(details?.color) ? `#${details.color}` : '#214d68';
-    const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book.id}/`)).length;
-    return `<a class="journal-album" href="#journal/album/${book.id}" style="--album:${color}" aria-label="${esc(book.label)}集章册">
-      <small>${esc(details?.code)}</small>${icon('award')}<strong>旅行集章册</strong><span>${esc(book.label)}</span>
-      <small>已收集 ${collected} 枚</small></a>`;
+    const collected = [...stampKeys].filter(key => key.startsWith(`${book.id}/`)).length;
+    return `<a class="journal-album" data-cover-book="${esc(book.id)}" href="#journal/album/${book.id}" style="--album:${color}" aria-label="${esc(book.label)}集章册">
+      <canvas class="journal-album-stock" aria-hidden="true"></canvas>
+      <span class="journal-album-label"><small>${esc(details?.code)}</small><canvas class="journal-album-mark" aria-hidden="true"></canvas>
+      <strong>旅行集章册</strong><span>${esc(book.label)}</span><small>已收集 ${collected} 枚</small></span></a>`;
   }).join('');
   return `<div class="journal-home">
     <header class="journal-heading"><h1>旅行手帐</h1>
@@ -32,11 +41,37 @@ export function journalHome(catalog, atlas, pocket) {
       <a href="#journal/days" class="journal-week-head" aria-label="学习周历，打开日历"><div><small>${now.getFullYear()} 年 ${now.getMonth() + 1} 月</small>
       <h2>${icon('moon')} 学习周历</h2></div><span>日历 ${icon('chevron-right')}</span></a>
       <div class="journal-week-days">${days}</div>
-      <div class="journal-week-foot">${state.days[today]?.length ? button('生成今日签到卡', 'check-in', 'image') : '今天背了 0 个词'}</div>
+      <div class="journal-week-foot">${checkIn}</div>
     </section>
     <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
     ${pocket}
   </div>`;
+}
+
+export function drawJournalCovers(root) {
+  const ratio = Math.min(devicePixelRatio || 1, 3);
+  for (const cover of root.querySelectorAll('[data-cover-book]')) {
+    drawStamp(cover.querySelector('.journal-album-mark'), coverGlyph(cover.dataset.coverBook), {
+      size: Math.round(36 * ratio), ink: [247, 214, 155]
+    });
+    const stock = cover.querySelector('.journal-album-stock');
+    stock.width = Math.round(116 * ratio);
+    stock.height = Math.round(164 * ratio);
+    const context = stock.getContext('2d');
+    if (!context) continue;
+    context.scale(ratio, ratio);
+    context.lineWidth = .55;
+    context.strokeStyle = '#ffffff26';
+    for (let index = 0; index < 5; index++) {
+      const radius = (.39 + index * .085) * 116;
+      context.beginPath();
+      context.arc(116 * 1.12, -164 * .08, radius, 0, Math.PI * 2);
+      context.stroke();
+      context.beginPath();
+      context.arc(-116 * .12, 164 * 1.1, radius, 0, Math.PI * 2);
+      context.stroke();
+    }
+  }
 }
 
 export function journalView(tab, month, records) {

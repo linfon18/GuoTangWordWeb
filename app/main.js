@@ -7,7 +7,7 @@ import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, 
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { journalHome, journalView, settingsView } from './journal.js';
+import { drawJournalCovers, journalHome, journalView, settingsView } from './journal.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
@@ -220,6 +220,7 @@ async function render(keepScroll = false, previousWord = null) {
       const pocket = ticketPocket(catalog);
       markup = journalHome(catalog, await atlas(), pocket.markup);
       setup = () => {
+        drawJournalCovers(main);
         stopTicketPocket = setupTicketPocket(main, pocket.faces);
         if (closingPocket) {
           restorePocketScroll(main, pocketScroll);
@@ -1107,7 +1108,7 @@ async function act(element) {
     showDialog(id, words.length ? `${wordRows(words)}${button('查看签到卡', `check-in/${id}`, 'image')}` : '<p>这一天还没有学习记录。</p>');
   } else if (action === 'check-in') {
     if (dialog.open) dialog.close();
-    go(`check-in/${checkInDay(id)}`);
+    go(`check-in/${checkInDay(id)}${sub === 'journal' ? '/journal' : ''}`);
   } else if (action === 'save-check-in' || action === 'share-check-in') {
     const file = main.querySelector('.check-in-print canvas')?.printFile;
     if (!file) return;

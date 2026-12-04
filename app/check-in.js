@@ -2,7 +2,7 @@ import { decorateImages, json, wordPhonetic } from './data.js';
 import { dateKey, playerAvatar, restore, state, streak } from './store.js';
 import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
-export function checkInView(day, settlement = false, origin = 'journal') {
+export function checkInView(day, settlement = false, origin = 'calendar') {
   const records = (state.days[day] || []).map(key => state.records[key]).filter(Boolean);
   const choices = records.filter(word => word.art && word.id).sort((a, b) => {
     const first = a.term.toLowerCase();
@@ -10,9 +10,10 @@ export function checkInView(day, settlement = false, origin = 'journal') {
     return first < second ? -1 : first > second ? 1 : 0;
   });
   const finishLabel = { words: '返回随身词册', review: '返回复习模式' }[origin] || '返回地图';
+  const returnRoute = { map: 'map', journal: 'journal' }[origin] || `journal/days/${day.slice(0, 7)}`;
   const back = settlement
     ? `<button class="icon-btn" type="button" data-action="finish" title="${finishLabel}" aria-label="${finishLabel}">${icon('arrow-left')}</button>`
-    : `<a class="icon-btn" href="#${origin === 'map' ? 'map' : `journal/days/${esc(day.slice(0, 7))}`}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
+    : `<a class="icon-btn" href="#${esc(returnRoute)}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
   return {
     day, choices, count: records.length,
     markup: `<section class="check-in-view">
