@@ -1,0 +1,268 @@
+import { allWords, books, groups, json, personalWordID } from './data.js';
+import { currentStationLayout, dateKey, familiarityKey, wordKey, wordSnapshot } from './store.js';
+
+export const androidArchiveFormat = 'studio.guotang.words.travel-save';
+
+const entries = object => isObject(object) ? Object.entries(object) : [];
+const list = value => Array.isArray(value) ? value : [];
+const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
+const lights = new Set(['red', 'yellow', 'blue']);
+
+function day(value) {
+  if (typeof value === 'number' && Number.isFinite(new Date(value).valueOf())) return dateKey(new Date(value));
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return '';
+  const date = new Date(`${value}T12:00:00`);
+  return Number.isFinite(date.valueOf()) && dateKey(date) === value ? value : '';
+}
+
+function timestamp(value) {
+  if (typeof value === 'number' && Number.isFinite(new Date(value).valueOf())) return value;
+  const date = day(value);
+  return date ? new Date(`${date}T00:00:00`).valueOf() : 0;
+}
+
+async function unpack(archive) {
+  if (archive.version !== 1 || typeof archive.payload !== 'string' ||
+      typeof archive.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(archive.sha256)) {
+    throw new Error('安卓旅行存档版本不兼容');
+  }
+  if (!globalThis.crypto?.subtle) throw new Error('请通过 HTTPS 或本机预览验证安卓旅行存档');
+  const bytes = new TextEncoder().encode(archive.payload);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+  if (actual !== archive.sha256) throw new Error('安卓旅行存档校验失败');
+  const payload = JSON.parse(archive.payload);
+  const library = payload?.library;
+  if (library?.format !== 6 || !['progress', 'journals', 'changes'].every(key => isObject(library[key])) ||
+      !isObject(payload.preferences) || !isObject(payload.pictures)) throw new Error('安卓词库存档格式不兼容');
+  return payload;
+}
+
+function nativeLayout(payload, archive) {
+  if (payload.stationLayout === currentStationLayout) return currentStationLayout;
+  if (payload.stationLayout === 'android-small-stations') return 'android-small-stations';
+  if (payload.stationLayout) throw new Error('安卓存档的站点版本不兼容');
+  // Match the older Android envelope detection used by TravelArchive.decode().
+  const outerKeys = Object.keys(archive);
+  const libraryKeys = Object.keys(payload.library);
+  if (outerKeys.indexOf('version') < outerKeys.indexOf('payload') &&
+      (Object.keys(payload)[0] === 'edition' ||
+      (libraryKeys.includes('souvenirLetters') && libraryKeys.indexOf('reviewLimit') > libraryKeys.indexOf('souvenirLetters')))) {
+    return 'android-small-stations';
+  }
+  return currentStationLayout;
+}
+
+function preferences(library, settings) {
+  const result = {
+    theme: ['system', 'light', 'dark'].includes(settings.appearance) ? settings.appearance : 'system',
+    rate: [.85, 1, 1.15].includes(Number(settings.rate)) ? Number(settings.rate) : 1,
+    autoplay: settings.autoread !== false,
+    reduceMotion: settings.reduce === true
+  };
+  if (Number.isInteger(library.reviewLimit) && library.reviewLimit > 0 && library.reviewLimit <= 100) result.goal = library.reviewLimit;
+  if (typeof library.playerName === 'string' && library.playerName.trim()) result.name = library.playerName.trim().slice(0, 24);
+  const avatar = library.avatar === 'player' ? 'portrait-G' : library.avatar;
+  if (/^portrait-[GPS]$/.test(avatar)) result.avatar = avatar;
+  return result;
+}
+
+function personalWord(word) {
+  if (!isObject(word) || typeof word.id !== 'string' || typeof word.term !== 'string' || !word.id || !word.term.trim()) {
+    throw new Error('安卓存档含有无效的个人词条');
+  }
+  const value = { id: word.id, term: word.term.trim(), book: 'custom' };
+  for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context']) {
+    if (typeof word[key] === 'string') value[key] = word[key];
+  }
+  if (typeof word.art === 'string' && /^[a-z0-9_/-]+$/i.test(word.art) && !word.art.startsWith('drawing-')) value.art = word.art;
+  if (['G', 'P', 'S'].includes(word.actor)) value.actor = word.actor;
+  if (word.caseSensitiveSpelling === true) value.caseSensitiveSpelling = true;
+  return value;
+}
+
+export async function decodeAndroidBackup(archive) {
+  const payload = await unpack(archive);
+  const { library } = payload;
+  const layout = nativeLayout(payload, archive);
+  const catalog = new Set((await books()).map(book => book.id));
+  const edition = payload.edition || library.activeBook;
+  if (!catalog.has(edition)) throw new Error('找不到安卓存档对应的词书');
+  const saved = Object.create(null);
+  const custom = Object.create(null);
+  const records = Object.create(null);
+  const shared = Object.create(null);
+  const stations = Object.create(null);
+  const tickets = Object.create(null);
+  const days = Object.create(null);
+  const byBook = new Map();
+  const byTerm = new Map();
+  const byStation = new Map();
+  const pins = list(library.homeTicketIDs);
+  const journals = entries(library.journals);
+  const progress = entries(library.progress);
+  const origins = new Set([edition, ...journals.map(([book]) => book)]);
+
+  for (const [book] of entries(library.changes)) {
+    if (!catalog.has(book)) throw new Error('安卓存档含有未知词书');
+  }
+  for (const [, record] of progress) {
+    if (!catalog.has(record?.origin) || !lights.has(record.light)) throw new Error('安卓存档含有无效的熟悉度记录');
+    origins.add(record.origin);
+  }
+  for (const [, visits] of entries(library.visits)) {
+    for (const visit of list(visits)) if (catalog.has(visit?.bookID)) origins.add(visit.bookID);
+  }
+  const personal = library.changes.custom;
+  const removed = new Set(list(personal?.removed));
+  const customSource = list(personal?.extras).map(personalWord);
+  function indexBook(book, words) {
+    const ids = new Map();
+    const terms = new Map();
+    for (const word of words) {
+      const term = familiarityKey(word);
+      const value = { ...word, book };
+      ids.set(word.id, value);
+      if (!terms.has(term)) terms.set(term, value);
+      if (!byTerm.has(term)) byTerm.set(term, value);
+    }
+    byBook.set(book, { ids, terms });
+  }
+
+  for (const book of origins) {
+    if (!catalog.has(book)) throw new Error('安卓存档含有未知词书');
+    if (book === 'custom') continue;
+    try {
+      const [words, locations] = await Promise.all([allWords(book), groups(book)]);
+      indexBook(book, words);
+      byStation.set(book, new Map(locations.map(row => [row.id, row])));
+    } catch {
+      throw new Error(`无法读取 ${book} 词书。请先下载词书，再恢复安卓存档`);
+    }
+  }
+  indexBook('custom', customSource.filter(word => !removed.has(word.id)));
+  for (const word of customSource) {
+    if (removed.has(word.id)) continue;
+    const original = [...byBook.values()].map(({ ids }) => ids.get(word.id)).find(value => value?.book !== 'custom');
+    if (original) saved[wordKey(original.book, original.id)] = wordSnapshot(original, original.book);
+    else custom[familiarityKey(word)] = wordSnapshot(word, 'custom');
+  }
+  const customOrder = [...new Map([...Object.values(saved), ...Object.values(custom)]
+    .map(word => [personalWordID(word), word])).values()];
+  const customRows = new Map();
+  for (let i = 0; i < customOrder.length; i += 25) {
+    const id = customRows.size + 1;
+    customRows.set(id, { id, words: customOrder.slice(i, i + 25).map(word => word.id) });
+  }
+  byStation.set('custom', customRows);
+  const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
+
+  const findTerm = (term, book) => byBook.get(book)?.terms.get(term) || byTerm.get(term);
+  const ensureRecord = word => {
+    const key = wordKey(word.book, word.id);
+    records[key] ||= wordSnapshot(word, word.book);
+    return key;
+  };
+  const latestReview = new Map();
+  for (const [date, terms] of entries(library.reviewed).sort(([a], [b]) => a.localeCompare(b))) {
+    if (day(date)) for (const term of list(terms)) latestReview.set(term, date);
+  }
+  for (const [term, record] of progress) {
+    const word = findTerm(term, record.origin) || { book: record.origin, id: `imported-${term}`, term };
+    if (!term) throw new Error('安卓存档含有空的熟悉度词条');
+    const key = ensureRecord(word);
+    Object.assign(records[key], {
+      light: record.light,
+      due: day(record.due) || null,
+      updated: timestamp(record.updatedAt),
+      previewOnly: record.previewOnly === true,
+      lastPassDay: day(record.lastPassDay) || latestReview.get(term)
+    });
+    shared[term] = key;
+  }
+
+  const importedHistory = new Map();
+  const study = (date, term, word) => {
+    if (!day(date) || typeof term !== 'string' || !term) return;
+    if (!importedHistory.has(date)) importedHistory.set(date, new Map());
+    const seen = importedHistory.get(date);
+    if (!seen.has(term)) seen.set(term, word || { id: `imported-${term}`, term, book: edition });
+  };
+  for (const [date, visits] of entries(library.visits)) {
+    for (const visit of list(visits)) for (const term of list(visit?.terms)) study(date, term, findTerm(term, visit.bookID));
+  }
+  for (const [date, terms] of entries(library.days)) {
+    for (const term of list(terms)) study(date, term, findTerm(term, edition));
+  }
+
+  const historic = layout !== currentStationLayout ? await json('data/station-layout.json') : {};
+  for (const [book, journal] of journals) {
+    if (!isObject(journal)) throw new Error('安卓存档含有无效的词书记录');
+    const { ids } = byBook.get(book);
+    for (const id of list(journal.saved)) {
+      const word = ids.get(id);
+      if (word && !removed.has(id)) saved[wordKey(book, id)] = wordSnapshot(word, book);
+    }
+    for (const id of list(journal.today)) {
+      const word = ids.get(id);
+      if (word) study(journal.studyDay, familiarityKey(word), word);
+    }
+    const stickers = new Set(list(journal.stickers).map(String));
+    const stamped = new Set([...stickers, ...entries(journal.ticketDates).map(([id]) => id)]);
+    for (const id of stamped) {
+      const number = Number(id);
+      if (!Number.isSafeInteger(number) || number < 1) continue;
+      const stampDate = timestamp(journal.ticketDates?.[id]) || timestamp(payload.created) || 1;
+      const filed = timestamp(journal.filingDates?.[id]) || stampDate;
+      const key = wordKey(book, number);
+      stations[key] = stampDate;
+      if (!stickers.has(id)) continue;
+      const mapped = historic[book]?.legacy[number] || number;
+      const row = byStation.get(book).get(mapped);
+      const word = ids.get(journal.ticketPictures?.[id]) || ids.get(row?.words[0]);
+      const pin = pins.indexOf(`${book}/stop-${number}`);
+      tickets[key] = {
+        book, id: number, title: row?.title, name: row?.ticket || '旅行票根',
+        pictureWord: displayID(book, word), art: word?.art || row?.art || `jacket-${book}`,
+        date: new Date(filed).toISOString(), pinned: pin >= 0 ? pin + 1 : undefined,
+        recovered: list(journal.ticketWords?.[id]).map(wordID => displayID(book, ids.get(wordID))).filter(Boolean)
+      };
+    }
+    for (const [index, old] of list(journal.oldTickets).entries()) {
+      if (!isObject(old)) continue;
+      const words = list(old.wordIDs).filter(id => ids.has(id));
+      const number = Number(old.chapter);
+      if (!Number.isSafeInteger(number) || number < 1) continue;
+      const row = [...byStation.get(book).values()].find(row => row.words.includes(words[0]));
+      const word = ids.get(old.pictureWordID) || ids.get(words[0]);
+      const filed = timestamp(old.filed) || timestamp(old.issued);
+      const pin = pins.indexOf(`${book}/archive-${index}`);
+      tickets[`android/${book}/${index}`] = {
+        book, id: number, destination: row?.id, name: typeof old.legacyTitle === 'string' ? old.legacyTitle : '旅行票根',
+        pictureWord: displayID(book, word), art: word?.art || `jacket-${book}`,
+        wordIDs: words.map(id => displayID(book, ids.get(id))),
+        recovered: list(old.recovered).map(id => displayID(book, ids.get(id))).filter(Boolean),
+        date: filed ? new Date(filed).toISOString() : undefined, pinned: pin >= 0 ? pin + 1 : undefined
+      };
+    }
+  }
+
+  for (const [date, words] of importedHistory) {
+    days[date] = [...words.values()].map(ensureRecord);
+  }
+  const notices = [];
+  const draftFields = ['round', 'receipt', 'savedRoundBeforeReview', 'savedReceiptBeforeReview', 'interruptedRound', 'interruptedReceipt'];
+  if (journals.some(([, journal]) => draftFields.some(key => journal[key]))) notices.push('未结束的练习');
+  if (Object.keys(payload.pictures).length) notices.push('个人配图');
+  if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
+  if (entries(library.changes).some(([book, value]) => book !== 'custom' && (list(value?.extras).length || list(value?.removed).length))) {
+    notices.push('内置词书的个性化修改');
+  }
+  return {
+    data: {
+      version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
+      saved, custom, records, lights: shared, stations, tickets, days, settings: preferences(library, payload.preferences)
+    },
+    notices
+  };
+}

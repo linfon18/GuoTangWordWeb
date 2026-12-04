@@ -1,4 +1,4 @@
-import { wordsAt, json } from './data.js';
+import { allWords, wordsAt, json } from './data.js';
 import { dateKey, state } from './store.js';
 import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
 
@@ -13,14 +13,18 @@ export async function ticketView(key, books) {
   if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', 'journal/tickets', 'arrow-left')) };
   const book = books.find(book => book.id === ticket.book);
   const station = ticket.destination || ticket.id;
-  const [details, phonetics] = await Promise.all([
+  const [details, phonetics, archiveWords] = await Promise.all([
     book ? wordsAt(book.id, station).catch(() => null) : null,
-    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
+    book && (ticket.wordIDs?.length || ticket.pictureWord) ? allWords(book.id).catch(() => []) : []
   ]);
-  const words = details?.words || [];
-  const word = words.find(word => word.id === ticket.pictureWord) || words[0];
+  const byId = archiveWords.length ? new Map(archiveWords.map(word => [word.id, word])) : details?.byId;
+  const words = ticket.wordIDs?.length && archiveWords.length
+    ? ticket.wordIDs.map(id => byId.get(id)).filter(Boolean)
+    : details?.words || [];
+  const word = byId?.get(ticket.pictureWord) || words[0];
   const illustrations = words.filter(word => word.art);
-  const source = (ticket.pictureWord ? word?.art : ticket.art || word?.art) || 'guide-mail';
+  const source = (ticket.pictureWord && word?.art || ticket.art || word?.art) || 'guide-mail';
   const label = book?.label || '旅行票根';
   const name = ticket.name || ticket.title || label;
   const date = new Date(ticket.date);
@@ -28,7 +32,7 @@ export async function ticketView(key, books) {
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
   const ipa = word && (phonetics[`${word.id}|${word.term.trim()}`] || phonetics[word.term.trim().toLowerCase()]);
   return {
-    key, ticket, label, name, serial, mark, source, illustrations, byId: details?.byId,
+    key, ticket, label, name, serial, mark, source, illustrations, byId,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#journal/tickets" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
       <div class="ticket-face">${art(source)}

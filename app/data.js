@@ -1,4 +1,4 @@
-import { state } from './store.js';
+import { familiarityKey, state } from './store.js';
 
 const requests = new Map();
 const packRequests = new Map();
@@ -31,11 +31,13 @@ export function wordFiles(book, stations) {
   return [...shards].map(shard => `data/books/${book}/${shard}.json`);
 }
 
+export const personalWordID = word => `personal-${familiarityKey(word)}`;
+
 function customWords() {
   const words = new Map();
   for (const word of Object.values(state.saved).concat(Object.values(state.custom))) {
-    const term = word.term.trim().toLowerCase();
-    words.set(term, { ...word, id: `personal-${term}`, sourceId: word.sourceId || word.id,
+    const id = personalWordID(word);
+    words.set(id, { ...word, id, sourceId: word.sourceId || word.id,
       sourceBook: word.sourceBook || word.book, book: 'custom' });
   }
   return [...words.values()];

@@ -19,7 +19,7 @@ export async function upgradeStationLayout(save) {
   }
   for (const [key, ticket] of Object.entries(save.tickets)) {
     const layout = layouts[ticket.book];
-    if (!layout) tickets[key] = ticket;
+    if (!layout || key.startsWith('android/')) tickets[key] = ticket;
     else {
       const destination = layout.legacy[ticket.id];
       const direct = layout.sources[destination]?.length === 1 &&

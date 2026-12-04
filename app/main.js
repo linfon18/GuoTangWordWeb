@@ -10,6 +10,7 @@ import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFile
 import { speak, stopAudio, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
+import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { printTicket, ticketView } from './tickets.js';
 
 let lookup = new Map();
@@ -513,6 +514,7 @@ async function act(element) {
 }
 
 let restorePending;
+let restoreRead = 0;
 document.addEventListener('change', async event => {
   const control = event.target;
   if (control.closest('.settings-paper')) {
@@ -538,13 +540,24 @@ document.addEventListener('change', async event => {
   const [file] = event.target.files;
   event.target.value = '';
   if (!file) return;
+  const request = ++restoreRead;
+  restorePending = null;
   try {
     if (file.size > 25000000) throw new Error('存档超过 25 MB');
-    restorePending = decodeBackup(await file.text());
-    await upgradeStationLayout(restorePending);
-    showDialog('恢复这份旅行存档？', `<p>${Object.keys(restorePending.records).length} 个已记录词 ·
-      ${Object.keys(restorePending.tickets).length} 张票根</p>${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
+    const text = await file.text();
+    const envelope = JSON.parse(text);
+    const android = envelope?.format === androidArchiveFormat;
+    const imported = android ? await decodeAndroidBackup(envelope) : null;
+    const backup = decodeBackup(imported ? JSON.stringify(imported.data) : text);
+    await upgradeStationLayout(backup);
+    if (request !== restoreRead) return;
+    restorePending = backup;
+    const unsupported = imported?.notices.length ? `<p>此文件还包括暂不能恢复的内容：${esc(imported.notices.join('、'))}。</p>` : '';
+    showDialog(android ? '恢复安卓旅行存档？' : '恢复这份旅行存档？',
+      `<p>${Object.keys(backup.records).length} 个已记录词 · ${Object.keys(backup.tickets).length} 张票根</p>${unsupported}
+      ${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
   } catch (error) {
+    if (request !== restoreRead) return;
     restorePending = null;
     toast(error.message);
   }
@@ -592,7 +605,7 @@ document.addEventListener('input', event => {
 dialog.addEventListener('close', () => {
   offlineTask?.pending?.abort();
   offlineTask = null;
-  restorePending = null;
+  if (!dialog.open) restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
 portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'settings'].includes(route()[0])) render(); });
