@@ -1,5 +1,5 @@
 import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
+import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
 import { pocketTickets } from './tickets.js';
 
@@ -45,19 +45,12 @@ export function journalHome(catalog, atlas) {
 }
 
 export function journalView(tab, month, records) {
-  const links = `<nav class="tabs" aria-label="学习手帐">${[['days', '学习日历'], ['tickets', '旅行集章册'], ['saved', '最近收藏']]
+  const links = `<nav class="tabs" aria-label="学习手帐">${[['days', '学习日历'], ['tickets', '票根收藏'], ['saved', '最近收藏']]
     .map(([key, label]) => `<a href="#journal/${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
   let content;
   if (tab === 'saved') {
     const words = Object.values(state.saved).reverse();
     content = words.length ? wordRows(words) : empty('bookmark', '还没有收藏的单词', link('去学单词', 'map', 'arrow-right'));
-  } else if (tab === 'tickets') {
-    const tickets = Object.entries(state.tickets).reverse();
-    content = tickets.length ? `<div class="ticket-grid">${tickets.map(([key, ticket]) => `<article>
-      ${art(ticket.art || 'guide-mail')}<div><span class="eyebrow">第 ${esc(ticket.id)} 站</span>
-      <h2>${esc(ticket.name || ticket.title)}</h2><p>${esc(ticket.title)}</p>
-      ${link('票背词记', `journal/ticket/${enc(key)}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
-      : empty('ticket', '还没有收集到票根', link('回到地图', 'map', 'map'));
   } else {
     const now = new Date();
     const selected = /^\d{4}-\d{2}$/.test(month || '') ? new Date(`${month}-01T12:00:00`) : now;
@@ -83,7 +76,7 @@ export function journalView(tab, month, records) {
        ${button('保存签到卡', 'check-in', 'image')}</div>${wordRows(records)}` : ''}`;
   }
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}
-    ${title(tab === 'tickets' ? '票根收藏' : tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
+    ${title(tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
 export function settingsView(offline, book, needsVoice) {

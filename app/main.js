@@ -18,7 +18,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, printTicket, ticketView } from './tickets.js';
+import { drawTicketMark, printTicket, setupTicketList, ticketList, ticketListRoute, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
@@ -39,6 +39,8 @@ let wordShelf;
 let wordCatalog;
 let openTicket;
 let stopAlbum;
+let stopTicketList;
+let ticketListScroll;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
@@ -82,12 +84,15 @@ async function render(keepScroll = false, previousWord = null) {
   cancelWordTurn?.();
   stopAlbum?.();
   stopAlbum = undefined;
+  stopTicketList?.();
+  stopTicketList = undefined;
   wordCatalog?.stop();
   wordCatalog = null;
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   const version = ++renderVersion;
-  const [page, arg, extra] = route();
+  const [page, arg, extra, category] = route();
+  if (page !== 'journal' || !['tickets', 'ticket'].includes(arg)) ticketListScroll = undefined;
   if (page !== 'map') clearArrival();
   const apply = () => Promise.resolve().then(async () => {
     upgrade ||= upgradeStationLayout(state).then(changed => { if (changed) save(); }).catch(error => {
@@ -201,8 +206,20 @@ async function render(keepScroll = false, previousWord = null) {
       const spec = design.books[book.id];
       markup = albumView(book, spec, stations);
       setup = () => { stopAlbum = setupAlbum(main, book, spec, stations); };
+    } else if (page === 'journal' && arg === 'tickets') {
+      const list = await ticketList(catalog, extra);
+      markup = list.markup;
+      setup = () => {
+        stopTicketList = setupTicketList(main, list.faces, () => {
+          ticketListScroll = { category: extra, y: window.scrollY };
+        });
+        if (ticketListScroll && ticketListScroll.category === extra) {
+          window.scrollTo({ top: ticketListScroll.y, behavior: 'instant' });
+        }
+        ticketListScroll = undefined;
+      };
     } else if (page === 'journal' && arg === 'ticket') {
-      const detail = await ticketView(extra, catalog);
+      const detail = await ticketView(extra, catalog, ticketListRoute(catalog.some(book => book.id === category) || category === 'thanks' ? category : ''));
       markup = detail.markup;
       setup = () => {
         if (!detail.ticket) return;
@@ -249,7 +266,7 @@ async function render(keepScroll = false, previousWord = null) {
     refreshWordEditor = null;
     setTheme();
     document.body.dataset.page = page;
-    document.body.dataset.view = page === 'journal' ? ({ ticket: 'ticket-detail', album: 'album' })[arg] || '' : '';
+    document.body.dataset.view = page === 'journal' ? ({ ticket: 'ticket-detail', tickets: 'ticket-cabinet', album: 'album' })[arg] || '' : '';
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
     sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
@@ -1026,20 +1043,27 @@ async function act(element) {
     const blob = await printTicket(detail);
     if (blob) download(`${detail.name.replace(/[<>:"/\\|?*]/g, '_')}.png`, blob);
   } else if (action === 'pin-ticket' && openTicket) {
-    const pinned = Object.entries(state.tickets).filter(([, ticket]) => ticket.pinned);
+    const pinned = Object.entries(state.tickets).filter(([, ticket]) => ticket.pinned)
+      .sort(([, a], [, b]) => a.pinned - b.pinned);
     if (!openTicket.ticket.pinned && pinned.length >= 3) {
       showDialog('替换哪张首页票根？', `<div class="actions">${pinned.map(([key, ticket]) =>
         button(ticket.name || ticket.title || '旅行票根', `replace-ticket-pin/${enc(key)}`, 'ticket')).join('')}</div>`);
       return;
     }
-    if (openTicket.ticket.pinned) delete openTicket.ticket.pinned;
-    else openTicket.ticket.pinned = Date.now();
+    if (openTicket.ticket.pinned) {
+      delete openTicket.ticket.pinned;
+      playCue('bookmark-out');
+    } else {
+      openTicket.ticket.pinned = Date.now();
+      playCue('bookmark-in');
+    }
     save();
     await render(true);
   } else if (action === 'replace-ticket-pin' && openTicket) {
     if (!Object.hasOwn(state.tickets, id) || !state.tickets[id].pinned) return;
     openTicket.ticket.pinned = state.tickets[id].pinned;
     delete state.tickets[id].pinned;
+    playCue('bookmark-in');
     save();
     dialog.close();
     await render(true);
@@ -1344,6 +1368,8 @@ dialog.addEventListener('close', () => {
 window.addEventListener('pagehide', () => {
   stopAlbum?.();
   stopAlbum = undefined;
+  stopTicketList?.();
+  stopTicketList = undefined;
   stopCues();
   turningWord = null;
   cancelWordTurn?.();
@@ -1355,7 +1381,7 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('pageshow', event => {
   const [page, view] = route();
-  if (event.persisted && (page === 'catalog' || (page === 'journal' && view === 'album'))) render();
+  if (event.persisted && (page === 'catalog' || (page === 'journal' && ['album', 'tickets'].includes(view)))) render(true);
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.visualViewport?.addEventListener('resize', syncStudyKeyboard);

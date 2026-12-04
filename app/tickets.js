@@ -1,14 +1,18 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
-import { allWords, wordsAt, json, wordPhonetic } from './data.js';
+import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { dateKey, state } from './store.js';
 import { art, button, drawArt, empty, enc, esc, icon, link, loadArt } from './ui.js';
 
-export function pocketTickets() {
-  const tickets = Object.values(state.tickets);
-  const pinned = tickets.filter(ticket => ticket.pinned).sort((a, b) => a.pinned - b.pinned);
-  return (pinned.length ? pinned : tickets.reverse()).slice(0, 3);
+const filedDate = ticket => new Date(ticket.date).getTime() || 0;
+const collectedTickets = () => Object.entries(state.tickets).sort(([, a], [, b]) => filedDate(b) - filedDate(a));
+
+function featuredTickets(tickets) {
+  const pinned = tickets.filter(([, ticket]) => ticket.pinned).sort(([, a], [, b]) => a.pinned - b.pinned);
+  return [...pinned, ...tickets.filter(([, ticket]) => !ticket.pinned)].slice(0, 3);
 }
 
+export const pocketTickets = () => featuredTickets(collectedTickets()).map(([, ticket]) => ticket);
+export const ticketListRoute = category => `journal/tickets${category ? `/${enc(category)}` : ''}`;
 const ticketInk = [34, 87, 106];
 
 export function drawTicketMark(root, glyph) {
@@ -16,19 +20,176 @@ export function drawTicketMark(root, glyph) {
   if (canvas && glyph) {
     drawStamp(canvas, glyph, { size: Math.round(31 * Math.min(devicePixelRatio || 1, 3)), ink: ticketInk });
   }
+  const motif = root.querySelector('.ticket-thanks-motif canvas');
+  if (motif) drawThanksMotif(motif, motif.dataset.motif);
 }
 
-export function ticketFace({ source, label, name, serial, mark, glyph }) {
-  return `<div class="ticket-face">${art(source)}
+function drawThanksMotif(canvas, motif) {
+  const size = Math.round(25 * Math.min(devicePixelRatio || 1, 3));
+  if (motif !== 'soda' && motif !== 'lamp') {
+    drawStamp(canvas, motif, { size, ink: [255, 255, 255] });
+    return;
+  }
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.scale(size / 24, size / 24);
+  const round = (x, y, width, height, radius) => {
+    context.beginPath();
+    if (context.roundRect) context.roundRect(x, y, width, height, radius);
+    else context.rect(x, y, width, height);
+    context.fill();
+  };
+  context.fillStyle = '#fff';
+  if (motif === 'soda') {
+    round(9, 2, 6, 3, 1);
+    round(10, 4, 4, 4, 1);
+    round(6.5, 7, 11, 15, 3.5);
+    context.fillStyle = '#616161a0';
+    round(8.5, 12, 7, 4, 1);
+  } else {
+    context.beginPath();
+    context.moveTo(8, 4);
+    context.lineTo(16, 4);
+    context.lineTo(20, 13);
+    context.lineTo(4, 13);
+    context.closePath();
+    context.fill();
+    round(11, 12, 2, 8, 1);
+    round(7, 19, 10, 2, 1);
+  }
+}
+
+export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif }) {
+  return `<div class="ticket-face${locked ? ' ticket-face-locked' : ''}">${source ? art(source) : ''}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
-    <div class="ticket-face-stamp" aria-hidden="true">${glyph ? '<canvas></canvas>' : icon('award')}<small>${esc(mark)}</small></div>
+    ${locked ? '<span class="ticket-locked-label">未收藏</span>' : ''}
+    ${motif ? `<span class="ticket-thanks-motif" aria-hidden="true"><canvas data-motif="${esc(motif)}"></canvas></span>` :
+      `<div class="ticket-face-stamp" aria-hidden="true">${glyph ? '<canvas></canvas>' : icon('award')}<small>${esc(mark)}</small></div>`}
   </div>`;
 }
 
-export async function ticketView(key, books) {
+const thanksDesigns = [
+  ['橘子汽水', 'soda', 'soda'], ['海岸邮戳', 'coast', '\u26f5'], ['星灯小站', 'lamp', 'lamp'],
+  ['潮汐灯塔', 'lighthouse', '\u224b'], ['月亮邮航', 'voyage', '\u263e']
+];
+
+export async function ticketList(books, requestedCategory) {
+  const categories = [['', '全部'], ['thanks', '感谢来信'], ...books.map(book => [book.id, book.label])];
+  const category = categories.some(([id]) => id === requestedCategory) ? requestedCategory : '';
+  const availableBooks = books.filter(book => !category || category === book.id);
+  const chapters = new Map(await Promise.all(availableBooks.map(async ({ id }) => [id, await groups(id).catch(() => [])])));
+  const collected = collectedTickets();
+  const featured = category ? [] : featuredTickets(collected);
+  const featuredKeys = new Set(featured.map(([key]) => key));
+  const earned = collected.filter(([key, ticket]) => !featuredKeys.has(key) && (!category || category === ticket.book));
+  const labels = new Map(categories);
+  const faces = [];
+  const earnedFace = ([key, ticket]) => {
+    const chapter = chapters.get(ticket.book)?.find(row => row.id === (ticket.destination || ticket.id));
+    const label = labels.get(ticket.book) || '旅行票根';
+    const date = filedDate(ticket);
+    const mark = `${String(ticket.book || '').toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
+    const archived = key !== `${ticket.book}/${ticket.id}`;
+    return {
+      key, ticket, chapter, archived, label, mark, name: ticket.name || ticket.title || label,
+      serial: `№ ${String(ticket.id).padStart(3, '0')}${date ? ` · ${dateKey(new Date(date)).replaceAll('-', '/')}` : ''}`,
+      source: ticket.art || chapter?.art || `jacket-${ticket.book}`,
+      glyph: archived ? '\u2726' : chapter ? stampGlyph(chapter) || defaultMark : defaultMark
+    };
+  };
+  const row = face => {
+    const slot = faces.push(face) - 1;
+    const markup = ticketFace({ ...face, source: '' });
+    return `<article class="cabinet-row" data-face="${slot}">
+      ${face.key ? `<a href="#journal/ticket/${enc(face.key)}${category ? `/${enc(category)}` : ''}" aria-label="${esc(face.name)}">${markup}</a>` : markup}
+      ${face.requirement ? `<p>${esc(face.requirement)}</p>` : ''}
+    </article>`;
+  };
+  const section = (title, items) => items.length
+    ? `<section class="cabinet-section">${!category && title ? `<h2>${esc(title)}</h2>` : ''}<div>${items.map(row).join('')}</div></section>`
+    : '';
+  let content = section(collected.some(([, ticket]) => ticket.pinned) ? '首页票根' : '最近收藏', featured.map(earnedFace));
+  content += section('其余收藏', earned.map(earnedFace));
+  if (!category || category === 'thanks') {
+    content += section('感谢来信', thanksDesigns.map(([name, art, motif], index) => ({
+      name, source: `thank-${art}`, label: '赞助感谢票', serial: `0${index + 1} / 05`, locked: true, motif
+    })));
+  }
+  for (const book of availableBooks) {
+    content += section(book.label, chapters.get(book.id).filter(chapter => !Object.hasOwn(state.tickets, `${book.id}/${chapter.id}`)).map(chapter => ({
+      book: book.id, chapter, locked: true, label: book.label, name: chapter.ticket,
+      serial: `№ ${String(chapter.id).padStart(3, '0')}`, mark: `${book.id.toUpperCase()} · ${String(chapter.id).padStart(2, '0')}`,
+      source: chapter.art || `jacket-${book.id}`, glyph: stampGlyph(chapter) || defaultMark,
+      requirement: `需完全完成${book.label}第${chapter.id}关 · ${chapter.title}`
+    })));
+  }
+  return {
+    faces,
+    markup: `<section class="ticket-cabinet">
+      <a href="#journal" class="icon-btn" aria-label="返回旅行手帐">${icon('arrow-left')}</a>
+      <header><h1>票根收藏</h1>
+        ${collected.length ? '' : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}
+        <nav class="cabinet-categories" aria-label="票根分类">${categories.map(([id, label]) =>
+          `<a href="#${esc(ticketListRoute(id))}"${id === category ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
+      </header>
+      ${content || '<p>这本词书还没有站点。</p>'}
+    </section>`
+  };
+}
+
+export function setupTicketList(root, faces, rememberScroll) {
+  const cabinet = root.querySelector('.ticket-cabinet');
+  const rows = root.querySelectorAll('.cabinet-row');
+  const hydrated = new Set();
+  let active = true;
+  async function paint(row) {
+    hydrated.add(row);
+    const face = faces[row.dataset.face];
+    let { source, glyph } = face;
+    if (face.chapter && !face.archived) {
+      const book = face.ticket?.book || face.book;
+      const info = await wordsAt(book, face.chapter.id).catch(() => null);
+      const first = info?.byId.get(face.chapter.words[0]);
+      const word = info?.byId.get(face.ticket?.pictureWord) || (!face.ticket?.pictureWord ? first : null);
+      source = word?.art || source;
+      glyph = stampGlyph(face.chapter, first) || defaultMark;
+    }
+    if (!active || !row.isConnected) return;
+    row.querySelector('.ticket-face').outerHTML = ticketFace({ ...face, source, glyph });
+    drawTicketMark(row, glyph);
+    decorateImages(row);
+  }
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      observer.unobserve(entry.target);
+      paint(entry.target);
+    }
+  }, { rootMargin: '210px' }) : null;
+  for (const row of rows) {
+    if (observer) observer.observe(row);
+    else paint(row);
+  }
+  const selected = root.querySelector('.cabinet-categories [aria-current]');
+  if (selected) selected.parentElement.scrollLeft = Math.max(0, selected.offsetLeft - selected.parentElement.offsetLeft - 30);
+  const onOpen = event => {
+    if (event.target.closest('.cabinet-row a')) rememberScroll();
+  };
+  cabinet.addEventListener('click', onOpen);
+  return () => {
+    active = false;
+    observer?.disconnect();
+    cabinet.removeEventListener('click', onOpen);
+    for (const row of hydrated) releaseImages(row);
+    hydrated.clear();
+  };
+}
+
+export async function ticketView(key, books, returnRoute = ticketListRoute('')) {
   const ticket = Object.hasOwn(state.tickets, key) ? state.tickets[key] : null;
-  if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', 'journal/tickets', 'arrow-left')) };
+  if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', returnRoute, 'arrow-left')) };
   const book = books.find(book => book.id === ticket.book);
   const station = ticket.destination || ticket.id;
   const [details, phonetics, archiveWords] = await Promise.all([
@@ -49,14 +210,15 @@ export async function ticketView(key, books) {
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
   const chapter = details?.group;
-  const glyph = chapter && ticket.book !== 'thanks' && Number(ticket.id) > 0
+  const glyph = key !== `${ticket.book}/${ticket.id}` && ticket.book !== 'thanks' ? '\u2726'
+    : chapter && ticket.book !== 'thanks' && Number(ticket.id) > 0
     ? stampGlyph(chapter, byId?.get(chapter.words[0]) || details.byId.get(chapter.words[0])) || defaultMark
     : '';
   const ipa = word && wordPhonetic(phonetics, word);
   return {
     key, ticket, label, name, serial, mark, glyph, source, illustrations, byId,
     markup: `<section class="ticket-detail-view">
-      <header class="check-in-header"><a class="icon-btn" href="#journal/tickets" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
+      <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
       ${ticketFace({ source, label, name, serial, mark, glyph })}
       <div class="ticket-detail-actions">
         ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
