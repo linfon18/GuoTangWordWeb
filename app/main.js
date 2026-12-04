@@ -503,24 +503,29 @@ function scheduleLessonVoice(lesson, sentence) {
   }
 }
 
-function animateWordTurn({ article, bounds }) {
+function animateWordTurn({ article, bounds, viewport }) {
   const body = main.querySelector('.portrait-lesson .lesson-body');
   const incoming = body?.firstElementChild;
-  if (!incoming?.animate) return;
+  if (!incoming?.animate || viewport.width !== innerWidth || viewport.screenHeight !== innerHeight) return;
   const dock = main.querySelector('.portrait-lesson .practice-dock');
   incoming.inert = true;
   if (dock) dock.inert = true;
   article.classList.add('turning-word');
   article.setAttribute('inert', '');
   article.setAttribute('aria-hidden', 'true');
-  const bodyBounds = body.getBoundingClientRect();
-  article.style.top = `${bounds.top - bodyBounds.top}px`;
-  article.style.left = `${bounds.left - bodyBounds.left}px`;
+  const overlay = document.createElement('div');
+  overlay.className = 'word-turn-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.style.top = `${viewport.top}px`;
+  overlay.style.height = `${viewport.height}px`;
+  article.style.top = `${bounds.top - viewport.top}px`;
+  article.style.left = `${bounds.left}px`;
   article.style.width = `${bounds.width}px`;
   article.style.margin = '0';
-  body.append(article);
+  overlay.append(article);
+  body.append(overlay);
   const timing = { duration: 365, easing: 'cubic-bezier(.28,.04,.17,1)' };
-  const distance = bodyBounds.width;
+  const distance = bounds.width;
   const exiting = article.animate([{ transform: 'translateX(0)', opacity: 1 },
     { transform: `translateX(${-distance}px)`, opacity: .32 }], timing);
   const entering = incoming.animate([{ transform: `translateX(${distance}px)`, opacity: .32 },
@@ -530,7 +535,7 @@ function animateWordTurn({ article, bounds }) {
     cancelWordTurn = null;
     exiting.cancel();
     entering.cancel();
-    article.remove();
+    overlay.remove();
     incoming.inert = false;
     if (dock) dock.inert = false;
   };
@@ -546,7 +551,14 @@ async function turnWord(advance) {
   turningWord = turn;
   const article = main.querySelector('.portrait-lesson .lesson-body > article');
   const motion = article && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previous = motion ? { article, bounds: article.getBoundingClientRect() } : null;
+  let previous = null;
+  if (motion) {
+    const top = main.querySelector('.practice-header').getBoundingClientRect().bottom;
+    const bottom = main.querySelector('.practice-dock').getBoundingClientRect().top;
+    previous = { article, bounds: article.getBoundingClientRect(), viewport: {
+      top, height: Math.max(0, bottom - top), width: innerWidth, screenHeight: innerHeight
+    } };
+  }
   try {
     stopLessonVoice();
     playCue('paper-turn');
@@ -1467,7 +1479,10 @@ window.addEventListener('pageshow', event => {
   const [page, view] = route();
   if (event.persisted && (page === 'catalog' || (page === 'journal' && ['album', 'tickets'].includes(view)))) render(true);
 });
-window.addEventListener('resize', syncArtworkDensity);
+window.addEventListener('resize', () => {
+  syncArtworkDensity();
+  cancelWordTurn?.();
+});
 window.visualViewport?.addEventListener('resize', syncStudyKeyboard);
 window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {

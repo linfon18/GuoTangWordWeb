@@ -635,8 +635,9 @@ button.guide-lamp { margin-inline: 9px; }
 }
 .portrait-lesson .lesson-body, .portrait-lesson .lesson-card { display: block; }
 .portrait-lesson .lesson-body { position: relative; }
-.portrait-lesson .lesson-body:has(> .turning-word) { overflow: clip; overflow-clip-margin: 4px; }
-.portrait-lesson .turning-word { position: absolute; left: 0; width: 100%; pointer-events: none; }
+html:has(.word-turn-overlay) { overflow-x: clip; }
+.word-turn-overlay { position: fixed; inset-inline: 0; z-index: 1; overflow: clip; pointer-events: none; }
+.portrait-lesson .turning-word { position: absolute; pointer-events: none; }
 .portrait-lesson .lesson-card, .portrait-lesson .quiz-example { border: 1px solid var(--stroke); border-radius: 8px; overflow: hidden; padding: 0; background: var(--panel); }
 .portrait-lesson .lesson-card-text, .portrait-lesson .quiz-example blockquote { padding: 14px; }
 .lesson-media { display: contents; }
