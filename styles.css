@@ -672,15 +672,24 @@ button.guide-lamp { margin-inline: 9px; }
   display: grid; align-content: start; gap: 4px; min-height: 84px; border-radius: 18px;
   padding: 10px 13px; color: var(--ink); line-height: 1.3; font-size: 18px;
 }
+@media (orientation: portrait) {
+  .portrait-lesson .option { align-self: start; }
+  .portrait-lesson .options > .option:last-child:nth-child(odd) {
+    grid-column: 1 / -1; margin-inline-end: 5px;
+  }
+}
 .portrait-lesson .option-top { display: flex; align-items: center; justify-content: space-between; margin: 0; }
-.portrait-lesson .option-top b { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 8px; background: var(--sand); color: var(--muted); font: 12px monospace; }
+.portrait-lesson .option-top b { display: grid; place-items: center; width: 23px; height: 23px; border-radius: 12px; background: var(--sand); color: var(--muted); font: 12px monospace; }
 .portrait-lesson .option-mark { color: var(--study-orange); font-size: 14px; font-style: normal; }
 .portrait-lesson .option[aria-pressed="true"]:not(:disabled) { background: var(--study-option-selected); border-color: var(--study-orange); box-shadow: inset 0 0 0 1px var(--study-orange); }
 .portrait-lesson .option:is([aria-pressed="true"], .right) b { background: var(--ink); color: var(--panel); }
 .portrait-lesson .option[aria-pressed="true"] .option-mark::before { content: "\25cf"; }
 .portrait-lesson .option.right { background: var(--panel); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .portrait-lesson .option.right .option-mark::before { content: "\2713"; color: var(--ink); }
-.portrait-lesson .option.wrong { background: var(--study-wrong); border-color: var(--study-red); box-shadow: inset 0 0 0 1px var(--study-red); }
+.portrait-lesson .option.wrong {
+  background: var(--study-option-wrong, var(--study-wrong));
+  border-color: var(--study-red); box-shadow: inset 0 0 0 1px var(--study-red);
+}
 .portrait-lesson .option.wrong .option-mark::before { content: "\00d7"; color: var(--study-red); }
 .portrait-lesson .option.wrong b { background: var(--study-red); }
 .portrait-lesson .feedback {
@@ -759,7 +768,7 @@ main[data-prompt-playing] .study-voice-wave i { animation: study-voice-wave 349m
 body:has(.portrait-lesson) {
   --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadee2;
   --sand: #f2f3f4; --blue: #e7efff; color: var(--ink); background: var(--bg);
-  --study-orange: #fd893f; --study-feedback-accent: #ffab63; --study-selected: #ffece8;
+  --study-orange: #fd893f; --study-feedback-accent: #ffab63; --study-selected: #ffecd8;
   --study-option-selected: #fff2e6; --study-wrong: #ffeeeb; --study-red: #b22c3a;
   --study-blue: #195795; --study-stamp-border: #a0b8d3;
 }
@@ -769,7 +778,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7; --stroke: #464a52;
   --sand: #2a2e35; --blue: #1e344a;
   --study-orange: #ff9d63; --study-feedback-accent: #9e3800; --study-selected: #432d22;
-  --study-option-selected: #442f23; --study-wrong: #402320; --study-red: #ff9aa4;
+  --study-option-selected: #443023; --study-option-wrong: #452622; --study-wrong: #402320; --study-red: #ff9aa4;
   --study-blue: #89c4ff; --study-stamp-border: #536c87;
   --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14;
 }
@@ -778,7 +787,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
     --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7; --stroke: #464a52;
     --sand: #2a2e35; --blue: #1e344a;
     --study-orange: #ff9d63; --study-feedback-accent: #9e3800; --study-selected: #432d22;
-    --study-option-selected: #442f23; --study-wrong: #402320; --study-red: #ff9aa4;
+    --study-option-selected: #443023; --study-option-wrong: #452622; --study-wrong: #402320; --study-red: #ff9aa4;
     --study-blue: #89c4ff; --study-stamp-border: #536c87;
     --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14;
   }
