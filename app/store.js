@@ -1,17 +1,17 @@
 const storageKey = 'fructose-web-1';
-const schedule = [1, 3, 7, 14, 30, 60];
 const defaults = () => ({
   version: 1,
   book: 'primary',
   guideComplete: false,
   records: {},
+  lights: {},
   stations: {},
   saved: {},
   custom: {},
   days: {},
   tickets: {},
   resume: null,
-  settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: false, reduceMotion: false, goal: 25 }
+  settings: { name: '小旅人', theme: 'system', rate: 1, autoplay: false, reduceMotion: false, goal: 10 }
 });
 
 function validObject(value) {
@@ -30,6 +30,17 @@ export function decodeBackup(text) {
   }
   for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'tickets']) {
     if (validObject(value[key])) result[key] = value[key];
+  }
+  if (validObject(value.lights)) result.lights = value.lights;
+  else {
+    for (const [key, record] of Object.entries(result.records)) {
+      if (typeof record?.term !== 'string') continue;
+      const term = familiarityKey(record);
+      const previous = result.records[result.lights[term]];
+      if ((previous?.updated ?? -1) > (record.updated ?? 0)) continue;
+      record.light = record.level < 0 ? 'red' : 'blue';
+      Object.defineProperty(result.lights, term, { value: key, enumerable: true, writable: true, configurable: true });
+    }
   }
   result.settings = { ...result.settings, ...value.settings };
   result.resume = value.resume?.type && Array.isArray(value.resume.queue) ? value.resume : null;
@@ -85,28 +96,46 @@ export function wordKey(book, id) {
 }
 
 export function wordSnapshot(word, book) {
-  const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases, sourceBook, sourceId } = word;
-  return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases, book, sourceBook, sourceId };
+  const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
+    sourceBook, sourceId, caseSensitiveSpelling } = word;
+  return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
+    book, sourceBook, sourceId, caseSensitiveSpelling };
 }
 
-export function mark(word, book, correct) {
+export function familiarityKey(word) {
+  const term = word.term.normalize('NFC').replace(/\u2019/g, "'").trim().replace(/\s+/g, ' ');
+  return word.caseSensitiveSpelling ? term : term.toLowerCase();
+}
+
+export function familiarityForKey(term) {
+  return Object.hasOwn(state.lights, term) ? state.records[state.lights[term]] : undefined;
+}
+
+export function familiarity(word) {
+  return familiarityForKey(familiarityKey(word));
+}
+
+export function mark(word, book, light, { studied = false, preview = false } = {}) {
   const key = wordKey(book, word.id);
-  const previous = state.records[key];
-  const level = correct ? Math.min((previous?.level ?? -1) + 1, schedule.length - 1) : -1;
+  const term = familiarityKey(word);
+  const previous = familiarityForKey(term);
   const next = new Date();
-  if (level >= 0) next.setDate(next.getDate() + schedule[level]);
-  state.records[key] = { ...wordSnapshot(word, book), level, due: dateKey(next), updated: Date.now() };
-  const today = dateKey();
-  state.days[today] ||= [];
-  if (!state.days[today].includes(key)) state.days[today].push(key);
-  save();
+  next.setDate(next.getDate() + (light === 'yellow' ? 3 : 1));
+  const previewOnly = preview && (!previous || previous.previewOnly);
+  state.records[key] = { ...wordSnapshot(word, book), light, previewOnly, due: light === 'blue' ? null : dateKey(next), updated: Date.now() };
+  Object.defineProperty(state.lights, term, { value: key, enumerable: true, writable: true, configurable: true });
+  if (studied) {
+    const today = dateKey();
+    state.days[today] ||= [];
+    if (!state.days[today].some(id => state.records[id] && familiarityKey(state.records[id]) === term)) state.days[today].push(key);
+  }
   return state.records[key];
 }
 
 export function dueWords() {
-  const today = dateKey();
-  return Object.values(state.records).filter(record => record.due <= today)
-    .sort((a, b) => a.due.localeCompare(b.due) || a.updated - b.updated);
+  return Object.values(state.lights).map(key => state.records[key])
+    .filter(record => record && !record.previewOnly && record.light !== 'blue')
+    .sort((a, b) => Number(a.light === 'yellow') - Number(b.light === 'yellow') || a.term.localeCompare(b.term));
 }
 
 export function toggleSaved(word, book) {

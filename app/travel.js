@@ -1,5 +1,5 @@
-import { state, dateKey, streak, dueWords, wordKey } from './store.js';
-import { artPath, groups, wordsAt } from './data.js';
+import { state, dateKey, streak, dueWords, wordKey, familiarity, familiarityForKey, familiarityKey } from './store.js';
+import { allWords, artPath, groups, json, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -19,6 +19,31 @@ export function terrain(book, sheet) {
 }
 
 export const portraitMap = matchMedia('(orientation: portrait)');
+
+export async function stationTerms(book) {
+  if (!Object.keys(state.lights).length) return {};
+  if (book !== 'custom') return (await json('data/mastery-index.json').catch(() => ({})))[book] || {};
+  const terms = (await allWords(book)).map(familiarityKey);
+  return Object.fromEntries(Array.from({ length: Math.ceil(terms.length / 25) }, (_, i) => [i + 1, terms.slice(i * 25, i * 25 + 25)]));
+}
+
+export function masteredCount(book, row, terms) {
+  if (terms[row.id]) return terms[row.id].filter(term => familiarityForKey(term)?.light === 'blue').length;
+  return row.words.filter(id => state.records[wordKey(book, id)]?.light === 'blue').length;
+}
+
+export function collectTickets(book, stations, terms) {
+  let changed = false;
+  for (const row of stations) {
+    const key = stageKey(book, row.id);
+    if (state.tickets[key] || !row.count || masteredCount(book, row, terms) !== row.count) continue;
+    const date = new Date();
+    state.stations[key] ||= date.getTime();
+    state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
+    changed = true;
+  }
+  return changed;
+}
 
 export function setupMap(book, stations) {
   onSearch(query => {
@@ -44,7 +69,7 @@ export function setupMap(book, stations) {
   updateTerrain();
 }
 
-export function mapView(book, stations, page) {
+export function mapView(book, stations, page, terms) {
   const today = state.days[dateKey()]?.length || 0;
   const due = dueWords().length;
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
@@ -78,7 +103,7 @@ export function mapView(book, stations, page) {
         ${stops.map((row, index) => {
           const { x, y } = points[index];
           const stamped = Boolean(state.stations[stageKey(book.id, row.id)]);
-          const known = row.words.filter(id => state.records[wordKey(book.id, id)]?.light === 'blue').length;
+          const known = masteredCount(book.id, row, terms);
           const mastered = row.count > 0 && known === row.count;
           return `<a class="atlas-stop ${next === row ? 'here' : ''} ${stamped ? 'stamped' : ''} ${mastered ? 'mastered' : ''} ${x > 50 ? 'facing-left' : ''}"
             href="#station/${book.id}/${row.id}" style="--x:${x}%;--y:${y}%;--extra:${(String(row.id).length - 1) * 7}px" aria-label="第 ${esc(row.id)} 站，${esc(row.title)}，已掌握 ${known}/${row.count}">
@@ -162,15 +187,24 @@ export function wordRows(words, book, { remove = false } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
-    const record = state.records[wordKey(book || word.book, word.id)];
+    const light = familiarity(word)?.light;
     return `<article class="word-row">
       <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
-      ${record ? `<span class="tag ${record.level < 0 ? 'warm' : ''}">${record.level < 0 ? '待复习' : '已记住'}</span>` : ''}
+      ${lightPicker(word, book || word.book, light)}
       ${iconButton('听单词', `speak/${id}/term`, 'volume-2')}
       ${remove ? iconButton('从个人词书移除', `remove/${id}`, 'trash-2') : iconButton('收藏单词', `save/${id}`, 'bookmark',
         `aria-pressed="${Boolean(state.saved[wordKey(book || word.book, word.id)])}"`)}
     </article>`;
   }).join('')}</div>`;
+}
+
+export function lightPicker(word, book, light = familiarity(word)?.light) {
+  const id = `${book}/${enc(word.id)}`;
+  const states = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
+  const [next] = states[(states.findIndex(([color]) => color === light) + 1) % states.length];
+  const label = states.find(([color]) => color === light)?.[1] || '未学习';
+  return `<button type="button" class="word-light" data-light="${light || 'none'}" data-action="light/${id}/${next}"
+    title="${label} · 切换熟悉度" aria-label="${esc(word.term)}：${label}，切换熟悉度"><span></span></button>`;
 }
 
 export function stationView(book, details) {

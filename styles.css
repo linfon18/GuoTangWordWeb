@@ -464,6 +464,19 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 }
 
 body[data-page="guide"] { color: #19191b; background: #fff; }
+.word-light {
+  --lamp-color: var(--muted); width: 40px; height: 40px; flex: none;
+  display: inline-grid; place-items: center; border-radius: 50%;
+}
+.word-light[data-light="red"] { --lamp-color: #cb454d; }
+.word-light[data-light="yellow"] { --lamp-color: #ab7620; }
+.word-light[data-light="blue"] { --lamp-color: #1d65bd; }
+.word-light span {
+  width: 20px; height: 20px; border: 3px solid var(--panel); border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--lamp-color); background: var(--lamp-color);
+}
+.word-light[data-light="none"] span { background: transparent; }
+.word-light:hover { background: var(--mint); }
 body[data-page="guide"] :is(.topbar, .sidebar) { display: none; }
 body[data-page="guide"] .workspace { margin: 0; }
 body[data-page="guide"] main { width: 100%; padding: 0; }

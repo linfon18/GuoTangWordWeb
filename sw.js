@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v6';
+const shell = 'fructose-shell-v7';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -8,7 +8,7 @@ const files = [
   'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/Art/cover.webp', 'assets/Art/route-junior.webp', 'assets/Art/route-primary.webp', 'assets/Art/map-junior.webp', 'assets/Art/jacket-junior.webp',
   'assets/Art/jacket-primary.webp', 'assets/Art/jacket-custom.webp', 'assets/Art/guide-mail.webp',
-  'assets/Art/journal-counter.webp', 'assets/Art/guide-travel-walk.webp', 'data/books.json', 'data/atlas.json', 'data/review.json',
+  'assets/Art/journal-counter.webp', 'assets/Art/guide-travel-walk.webp', 'data/books.json', 'data/atlas.json', 'data/review.json', 'data/mastery-index.json',
   'data/books/junior/index.json', 'data/books/junior/0.json', 'data/books/primary/index.json', 'data/books/primary/0.json',
   ...['senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `assets/Art/jacket-${id}.webp`)
 ];

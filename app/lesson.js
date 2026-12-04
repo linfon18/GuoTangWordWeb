@@ -1,7 +1,7 @@
-import { state, mark, save, wordKey } from './store.js';
+import { state, dateKey, familiarity, mark, save, wordKey } from './store.js';
 import { wordsAt } from './data.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
-import { stageKey } from './travel.js';
+import { lightPicker, stageKey } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn') {
   state.resume = {
@@ -46,12 +46,13 @@ export async function lessonView() {
   const total = Object.keys(lesson.results).length;
   if (!word) {
     const correct = Object.values(lesson.results).filter(Boolean).length;
+    const ticket = lesson.station && state.tickets[stageKey(lesson.book, lesson.station)];
     return `<section class="lesson-finish">${art(lesson.art || 'guide-mail')}
       <div>${icon('award')}<h1>${lesson.station ? '本站练习结束' : '本轮复习结束'}</h1>
       <p>${correct} / ${total} 词已记住</p>
-      ${lesson.station && total === correct ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : ''}
+      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : lesson.station ? '<span class="tag">已盖章</span>' : ''}
       <div class="actions">${button(lesson.station ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
-      ${lesson.station && total === correct ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
+      ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
   }
   const key = wordKey(word.book, word.id);
   const chosen = lesson.answer;
@@ -63,6 +64,7 @@ export async function lessonView() {
   if (!quiz) {
     content = `${art(word.art || 'guide-mail', 'lesson-art')}
       <div class="lesson-card-text"><div class="term-head"><h1 lang="en">${esc(word.term)}</h1>
+        ${lightPicker(word, word.book)}
         ${iconButton('听单词', 'lesson-audio/term', 'volume-2')}
         ${iconButton('收藏单词', 'lesson-save', 'bookmark', `aria-pressed="${Boolean(state.saved[key])}"`)}</div>
       <p class="meaning"><small>${esc(word.pos)}</small> ${esc(word.meaning)}</p>
@@ -114,8 +116,11 @@ export function grade(value, direct) {
   const word = lesson.queue[lesson.position];
   if (lesson.answer || !word) return;
   const mode = answerMode(lesson, word);
-  const normalize = input => String(input || '').trim().toLowerCase().normalize('NFKC').replace(/[‘’]/g, "'");
-  const answers = mode === 'context' || mode === 'spell' ? [word.term, ...(word.aliases || [])] : [word.meaning];
+  const normalize = input => {
+    const clean = String(input || '').normalize('NFC').trim().replace(/\s+/g, ' ').replace(/\u2019/g, "'");
+    return mode === 'spell' && word.caseSensitiveSpelling ? clean : clean.toLowerCase();
+  };
+  const answers = mode === 'context' || mode === 'spell' ? [word.term, ...(word.caseSensitiveSpelling ? [] : word.spellings || word.aliases || [])] : [word.meaning];
   lesson.answer = { value, correct: direct ?? answers.some(answer => normalize(answer) === normalize(value)) };
   save();
 }
@@ -124,7 +129,12 @@ function advance(lesson, correct) {
   const word = lesson.queue[lesson.position];
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
-  mark(word, word.book, correct);
+  const previous = familiarity(word);
+  const reviewedToday = previous?.lastPassDay === dateKey();
+  const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
+    : lesson.type === 'review' && (previous?.light === 'red' || reviewedToday) ? 'yellow' : 'blue';
+  const record = mark(word, word.book, light, { studied: true });
+  if (light === 'yellow' && lesson.type === 'review') record.lastPassDay = dateKey();
   if (!correct && !lesson.attempts[key]) {
     lesson.attempts[key] = 1;
     lesson.queue.push(word);
@@ -133,11 +143,9 @@ function advance(lesson, correct) {
   lesson.answer = null;
   lesson.revealed = false;
   if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
-  if (lesson.station && lesson.position === lesson.queue.length && Object.values(lesson.results).every(Boolean)) {
+  if (lesson.station && lesson.position === lesson.queue.length) {
     const key = stageKey(lesson.book, lesson.station);
     state.stations[key] ||= Date.now();
-    state.tickets[key] ||= { book: lesson.book, id: lesson.station, title: lesson.title, name: lesson.ticket,
-      art: lesson.art, date: new Date().toISOString() };
   }
   save();
 }

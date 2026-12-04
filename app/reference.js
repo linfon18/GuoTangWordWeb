@@ -1,6 +1,6 @@
-import { state, save } from './store.js';
+import { state, save, familiarity } from './store.js';
 import { allWords, decorateImages, json } from './data.js';
-import { wordRows } from './travel.js';
+import { lightPicker, wordRows } from './travel.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
 export async function referenceView(mode, book) {
@@ -24,8 +24,8 @@ export async function referenceView(mode, book) {
   const actions = mode === 'custom' ? button('采一个词', 'add-word', 'plus', 'btn primary') : '';
   const caption = mode === 'words' ? book.title : '';
   const filters = mode === 'words' || mode === 'custom' ? `<label class="field-inline">显示
-    <select id="familiarity" aria-label="筛选熟悉度"><option value="">全部</option><option value="known">已记住</option>
-    <option value="due">待复习</option><option value="new">未学习</option></select></label>` : '';
+    <select id="familiarity" aria-label="筛选熟悉度"><option value="">全部</option><option value="blue">已会</option>
+    <option value="yellow">模糊</option><option value="red">不会</option><option value="new">未学习</option></select></label>` : '';
   return `${title(heading, caption, actions)}<div class="section-head search-line">
       ${search(mode === 'words' ? '搜索单词、中文或例句' : '搜索英文或中文')}${filters}</div><div id="matches"></div>`;
 }
@@ -55,10 +55,8 @@ export async function setupReference(mode, book, showWords) {
     if (!region.isConnected) return;
     const results = (mode === 'dictionary' && !query ? rows.filter(row => ['badge', 'boat', 'book', 'travel'].includes(row.term)) : rows)
       .filter(row => {
-        const record = state.records[`${activeBook}/${row.id}`];
-        if (filter?.value === 'known' && !(record?.level >= 0)) return false;
-        if (filter?.value === 'due' && !(record?.level < 0)) return false;
-        if (filter?.value === 'new' && record) return false;
+        const light = familiarity(row)?.light || 'new';
+        if (filter?.value && filter.value !== light) return false;
         return [row.term, row.meaning, row.example, ...(row.aliases || [])].some(value =>
           String(value || '').toLowerCase().includes(query));
       });
@@ -80,7 +78,7 @@ export async function wordDetail(word, book) {
   const id = `${book}/${enc(word.id)}`;
   showDialog('单词详情', `<div class="detail-card">
     ${word.art ? art(word.art, 'detail-art') : ''}
-    <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
+    <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${lightPicker(word, book)}${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
     ${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}
     <p class="meaning">${esc(word.pos)} ${esc(word.meaning)}</p>
     ${word.aliases?.length ? `<p>课标同条收录 · ${esc(word.aliases.join(' / '))}</p>` : ''}

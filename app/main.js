@@ -1,7 +1,7 @@
-import { state, dateKey, decodeBackup, dueWords, restore, save, toggleSaved, wordKey } from './store.js';
+import { state, dateKey, decodeBackup, dueWords, mark, restore, save, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups } from './data.js';
 import { art, button, dialog, download, empty, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
-import { bookView, mapView, portraitMap, setupMap, shelfView, stationLookup, stationView, wordRows } from './travel.js';
+import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationTerms, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { checkIn, journalView, settingsView } from './journal.js';
@@ -56,7 +56,10 @@ async function render(keepScroll = false) {
     } else if (page === 'map' || page === 'book') {
       const book = page === 'map' ? active : selected;
       const stations = await groups(book.id);
-      markup = page === 'map' ? mapView(book, stations, arg) : bookView(book, stations);
+      const terms = page === 'map' ? await stationTerms(book.id) : {};
+      if (version !== renderVersion) return;
+      if (page === 'map' && collectTickets(book.id, stations, terms)) save();
+      markup = page === 'map' ? mapView(book, stations, arg, terms) : bookView(book, stations);
       setup = () => setupMap(book, stations);
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
@@ -110,8 +113,19 @@ function rememberWords(words, book) {
 }
 
 async function findWord(book, id) {
+  const current = state.resume?.queue[state.resume.position];
+  if (current?.id === id && current.book === book) return current;
   return (lookupBook === book && lookup.get(id)) || state.saved[wordKey(book, id)] || state.records[wordKey(book, id)]
     || (['dictionary', 'curriculum'].includes(book) ? null : (await allWords(book)).find(word => word.id === id));
+}
+
+async function refreshTickets(editions) {
+  const catalog = await books();
+  for (const book of new Set(editions)) {
+    if (!catalog.some(item => item.id === book)) continue;
+    const [stations, terms] = await Promise.all([groups(book), stationTerms(book)]);
+    if (collectTickets(book, stations, terms)) save();
+  }
 }
 
 function go(page) {
@@ -221,7 +235,11 @@ async function act(element) {
     enterQuiz();
     renderLesson();
   } else if (action === 'quiz-next') {
+    const lesson = state.resume;
     nextQuestion();
+    if (lesson && !lesson.queue[lesson.position]) {
+      await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
+    }
     renderLesson();
   } else if (action === 'answer' || action === 'remember') {
     grade(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
@@ -245,6 +263,23 @@ async function act(element) {
     state.resume = null;
     save();
     go(page);
+  } else if (action === 'light') {
+    if (!['red', 'yellow', 'blue'].includes(kind)) return;
+    const word = await findWord(id, sub);
+    if (!word) throw new Error('找不到这个词条');
+    mark(word, id, kind, { preview: route()[0] !== 'study' });
+    save();
+    if (kind === 'blue') await refreshTickets([id, state.book]).catch(console.error);
+    if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id);
+    else if (main.querySelector('#familiarity')?.value) main.querySelector('#familiarity').dispatchEvent(new Event('change'));
+    else if (element.isConnected) {
+      const restoreFocus = document.activeElement === element;
+      const holder = document.createElement('template');
+      holder.innerHTML = lightPicker(word, id);
+      const marker = holder.content.firstElementChild;
+      element.replaceWith(marker);
+      if (restoreFocus) marker.focus();
+    }
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
