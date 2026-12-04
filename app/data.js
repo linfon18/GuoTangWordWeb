@@ -132,6 +132,27 @@ export function artPath(key) {
     : `assets/Art/${key}.webp`;
 }
 
+export async function readLocalPhoto(file, maxSide) {
+  if (file.size > 25000000) throw new Error('图片超过 25 MB');
+  const source = URL.createObjectURL(file);
+  const canvas = document.createElement('canvas');
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d', { alpha: false }).drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', .86);
+  } catch {
+    throw new Error('无法读取这张图片');
+  } finally {
+    URL.revokeObjectURL(source);
+    canvas.width = canvas.height = 0;
+  }
+}
+
 export function reviewArtKey(word, picturedWords) {
   if (!word.review || word.review === word.example) return '';
   const id = word.sourceId || word.id;

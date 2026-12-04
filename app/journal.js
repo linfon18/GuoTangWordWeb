@@ -1,4 +1,4 @@
-import { dateKey, state, streak } from './store.js';
+import { dateKey, playerAvatar, state, streak } from './store.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, stageKey, wordRows } from './travel.js';
 import { pocketTickets } from './tickets.js';
@@ -104,7 +104,8 @@ export function settingsView(offline, book) {
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
     <form id="settings" class="settings-form">
-      <section><h2>旅人证</h2><label>旅人名称<input name="name" maxlength="24" value="${esc(name)}"></label></section>
+      <section><h2>旅人证</h2><label>旅人名称<input name="name" value="${esc(name)}"></label>
+        ${button('更换头像', 'settings-avatar', 'image')}</section>
       <section><h2>声音与外观</h2>
         <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
         <label>单词发音<select name="voice">${options([['us', '美音女声 · 课程用声'], ['male', '美音男声'], ['uk', '英音朗读']], voice || 'us')}</select></label>
@@ -137,7 +138,7 @@ export function backupControls() {
 }
 
 function portraitSettings(offline, book) {
-  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice, phonetics, avatar } = state.settings;
+  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice, phonetics } = state.settings;
   const options = (items, current) => items.map(([value, label]) =>
     `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(label)}</option>`).join('');
   const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
@@ -152,8 +153,9 @@ function portraitSettings(offline, book) {
   return `<div class="settings-paper">
     <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
     <div class="settings-passport">
-      <button type="button" data-action="settings-avatars" title="更换头像" aria-label="更换头像">${art(avatar || 'portrait-G')}</button>
-      <label><span>旅人证</span><input maxlength="24" data-setting="name" value="${esc(name)}" aria-label="旅人名称"></label>
+      <button class="passport-avatar" type="button" data-action="settings-avatar" title="更换头像" aria-label="更换头像">${art(playerAvatar())}</button>
+      <div class="passport-name"><span>旅人证</span><strong>${esc(name)}</strong></div>
+      ${iconButton('编辑旅人名称', 'settings-name', 'pencil')}
     </div>
     <div class="settings-sheet">
       ${section('外观', 'sun', `<div class="settings-harbor" data-theme-choice="${esc(theme)}">${art('route-primary')}${art(`puppet-${mode}`)}</div>

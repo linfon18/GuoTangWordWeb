@@ -1,5 +1,5 @@
-import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, restore, save, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json, preloadArt, releaseImages } from './data.js';
+import { state, dateKey, decodeBackup, dueWords, familiarityKey, mark, playerAvatar, restore, save, toggleSaved, wordKey } from './store.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
@@ -242,6 +242,23 @@ async function refreshTickets(editions) {
 function go(page) {
   if (location.hash === `#${page}`) render();
   else location.hash = page;
+}
+
+function pickLocalPhoto(parent, onPick) {
+  const picker = document.createElement('input');
+  picker.type = 'file';
+  picker.accept = 'image/*';
+  picker.hidden = true;
+  picker.addEventListener('change', async () => {
+    const [file] = picker.files;
+    picker.remove();
+    if (!file) return;
+    try { await onPick(file); }
+    catch (error) { toast(error.message); }
+  }, { once: true });
+  picker.addEventListener('cancel', () => picker.remove(), { once: true });
+  parent.append(picker);
+  picker.click();
 }
 
 function stopLessonVoice() {
@@ -506,14 +523,24 @@ async function act(element) {
     save();
     dialog.close();
     await render(true);
-  } else if (action === 'settings-avatars') {
-    showDialog('更换头像', `<div class="settings-avatar-picker">${['G', 'P', 'S'].map((actor, index) =>
-      `<button type="button" data-action="settings-avatar/${actor}" aria-label="${['果糖', '旅伴 P', '旅伴 S'][index]}">${art(`portrait-${actor}`)}</button>`).join('')}</div>`);
-  } else if (action === 'settings-avatar' && /^[GPS]$/.test(id)) {
-    state.settings.avatar = `portrait-${id}`;
-    save();
-    dialog.close();
-    await render(true);
+  } else if (action === 'settings-avatar') {
+    const version = renderVersion;
+    pickLocalPhoto(main, async file => {
+      const picture = await readLocalPhoto(file, 384);
+      if (version !== renderVersion) return;
+      const avatar = 'drawing-passport';
+      restore({ ...state, settings: { ...state.settings, avatar }, pictures: { ...state.pictures, [avatar]: picture } });
+      await render(true);
+    });
+  } else if (action === 'settings-name') {
+    showDialog('旅人名称', `<form class="form passport-name-form" id="passport-name">
+      ${art(playerAvatar())}
+      <input name="name" aria-label="旅人名称" enterkeyhint="done" placeholder="输入旅人名称" value="${esc(state.settings.name)}" required>
+      <div class="actions">${button('取消', 'close', '')}<button type="submit" class="btn primary" ${state.settings.name?.trim() ? '' : 'disabled'}>保存</button></div>
+    </form>`);
+    const field = dialog.querySelector('input');
+    field.focus();
+    field.select();
   } else if (action === 'settings-transfer') {
     showDialog('存档备份与转移', backupControls());
   } else if (action === 'map-today') {
@@ -742,22 +769,13 @@ async function act(element) {
       await refreshTickets([id]).catch(console.error);
       refreshWordEditor?.();
     } else if (action === 'editor-picture') {
-      const picker = document.createElement('input');
-      picker.type = 'file';
-      picker.accept = 'image/*';
-      picker.hidden = true;
-      picker.addEventListener('change', async () => {
-        try {
-          if (await editorPicture(id, sub, picker.files[0])) {
-            if (picker.isConnected) dialog.close();
-            if (route()[0] === 'word-editor') render(true);
-          }
-        } catch (error) { toast(error.message); }
-        finally { picker.remove(); }
-      }, { once: true });
-      picker.addEventListener('cancel', () => picker.remove(), { once: true });
-      dialog.append(picker);
-      picker.click();
+      const menu = dialog.querySelector('.word-editor-menu');
+      pickLocalPhoto(dialog, async file => {
+        if (await editorPicture(id, sub, file)) {
+          if (menu?.isConnected) dialog.close();
+          if (route()[0] === 'word-editor') await render(true);
+        }
+      });
     }
   } else if (action === 'add-word') addWord();
   else if (action === 'journal-shop') {
@@ -848,10 +866,7 @@ let restoreRead = 0;
 document.addEventListener('change', async event => {
   const control = event.target;
   if (control.closest('.settings-paper')) {
-    if (control.dataset.setting === 'name') {
-      state.settings.name = control.value.trim() || '小旅人';
-      control.value = state.settings.name;
-    } else if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
+    if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
       state.settings[control.name] = control.checked;
       setTheme();
     } else if (control.name === 'goal') {
@@ -920,7 +935,7 @@ main.addEventListener('mousedown', event => {
 
 document.addEventListener('submit', async event => {
   const form = event.target;
-  if (!['settings', 'new-word', 'editor-add', 'spell-form'].includes(form.id)) return;
+  if (!['settings', 'passport-name', 'new-word', 'editor-add', 'spell-form'].includes(form.id)) return;
   event.preventDefault();
   try {
     if (form.id === 'settings') {
@@ -931,6 +946,12 @@ document.addEventListener('submit', async event => {
       save();
       render(true);
       toast('已保存设置');
+    } else if (form.id === 'passport-name') {
+      const name = form.elements.name.value.trim();
+      if (!name) return;
+      restore({ ...state, settings: { ...state.settings, name } });
+      dialog.close();
+      await render(true);
     } else if (form.id === 'editor-add') {
       const submit = form.querySelector('button[type="submit"], button:not([type])');
       if (submit.disabled) return;
@@ -955,6 +976,10 @@ document.addEventListener('submit', async event => {
 });
 
 document.addEventListener('input', event => {
+  if (event.target.form?.id === 'passport-name') {
+    event.target.form.querySelector('[type="submit"]').disabled = !event.target.value.trim();
+    return;
+  }
   if (event.target.form?.id !== 'spell-form' || !state.resume) return;
   playCue('letter-key');
   state.resume.spelling = event.target.value;

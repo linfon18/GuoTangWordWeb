@@ -1,4 +1,4 @@
-import { allWords, json, wordPhonetic } from './data.js';
+import { allWords, json, readLocalPhoto, wordPhonetic } from './data.js';
 import { familiarity, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
 import { button, dialog, enc, esc, icon, iconButton, main, onSearch, showDialog } from './ui.js';
@@ -210,26 +210,7 @@ export function editorRemove(book, word) {
 
 export async function editorPicture(book, id, file) {
   if (!file || book !== state.book || !changesFor(book).extras.some(word => word.id === id)) return false;
-  if (file.size > 25000000) throw new Error('图片超过 25 MB');
-  const source = URL.createObjectURL(file);
-  const canvas = document.createElement('canvas');
-  let src;
-  try {
-    const image = new Image();
-    image.src = source;
-    await image.decode();
-    const scale = Math.min(1, 1100 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d', { alpha: false });
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    src = canvas.toDataURL('image/jpeg', .86);
-  } catch {
-    throw new Error('无法读取这张图片');
-  } finally {
-    URL.revokeObjectURL(source);
-    canvas.width = canvas.height = 0;
-  }
+  const src = await readLocalPhoto(file, 1100);
   const edit = changesFor(book);
   const word = edit.extras.find(entry => entry.id === id);
   if (!word || book !== state.book) return false;

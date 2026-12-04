@@ -53,7 +53,7 @@ function nativeLayout(payload, archive) {
   return currentStationLayout;
 }
 
-function preferences(library, settings) {
+function preferences(library, settings, pictures) {
   const result = {
     theme: ['system', 'light', 'dark'].includes(settings.appearance) ? settings.appearance : 'system',
     rate: [.85, 1, 1.15].includes(Number(settings.rate)) ? Number(settings.rate) : 1,
@@ -64,9 +64,9 @@ function preferences(library, settings) {
     reduceMotion: settings.reduce === true
   };
   if (Number.isInteger(library.reviewLimit) && library.reviewLimit > 0 && library.reviewLimit <= 100) result.goal = library.reviewLimit;
-  if (typeof library.playerName === 'string' && library.playerName.trim()) result.name = library.playerName.trim().slice(0, 24);
+  if (typeof library.playerName === 'string' && library.playerName.trim()) result.name = library.playerName.trim();
   const avatar = library.avatar === 'player' ? 'portrait-G' : library.avatar;
-  if (/^portrait-[GPS]$/.test(avatar)) result.avatar = avatar;
+  if (/^portrait-[GPS]$/.test(avatar) || Object.hasOwn(pictures, avatar)) result.avatar = avatar;
   return result;
 }
 
@@ -280,7 +280,7 @@ export async function decodeAndroidBackup(archive) {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
-      settings: preferences(library, payload.preferences)
+      settings: preferences(library, payload.preferences, pictures)
     },
     notices
   };

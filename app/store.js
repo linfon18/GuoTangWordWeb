@@ -91,6 +91,11 @@ export function isPicture(src) {
   return typeof src === 'string' && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(src);
 }
 
+export function playerAvatar() {
+  const { avatar } = state.settings;
+  return /^portrait-[GPS]$/.test(avatar) || Object.hasOwn(state.pictures, avatar) ? avatar : 'portrait-G';
+}
+
 export function save() {
   try {
     localStorage.setItem(storageKey, JSON.stringify(state));
