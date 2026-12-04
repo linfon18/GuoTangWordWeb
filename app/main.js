@@ -26,6 +26,7 @@ let openTicket;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
+let turningWord = false;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
@@ -46,7 +47,7 @@ function setTheme() {
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
 }
 
-async function render(keepScroll = false) {
+async function render(keepScroll = false, previousWord = null) {
   const version = ++renderVersion;
   const [page, arg, extra] = route();
   const apply = () => Promise.resolve().then(async () => {
@@ -160,7 +161,9 @@ async function render(keepScroll = false) {
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     main.innerHTML = markup;
     decorateImages(main);
+    const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
+    if (motion) await motion;
   });
   try {
     await apply();
@@ -225,13 +228,53 @@ function scheduleLessonVoice(lesson) {
     }, 230);
   } else if (answer) {
     lessonVoiceTimer = setTimeout(example, 430);
-  } else if (answerMode(lesson, word) === 'listen') {
+  } else if (['listen', 'dictation'].includes(answerMode(lesson, word))) {
     lessonVoiceTimer = setTimeout(() => { if (isCurrent()) speak(word, 'term', true); }, 150);
   }
 }
 
+function animateWordTurn({ article, top }) {
+  const body = main.querySelector('.portrait-lesson .lesson-body');
+  const incoming = body?.firstElementChild;
+  if (!incoming?.animate) return;
+  const dock = main.querySelector('.portrait-lesson .practice-dock');
+  incoming.inert = true;
+  if (dock) dock.inert = true;
+  article.classList.add('turning-word');
+  article.setAttribute('inert', '');
+  article.setAttribute('aria-hidden', 'true');
+  article.style.top = `${top - body.getBoundingClientRect().top}px`;
+  body.append(article);
+  const timing = { duration: 365, easing: 'cubic-bezier(.28,.04,.17,1)' };
+  const exiting = article.animate([{ transform: 'translateX(0)', opacity: 1 },
+    { transform: 'translateX(-100%)', opacity: .32 }], timing);
+  incoming.animate([{ transform: 'translateX(100%)', opacity: .32 },
+    { transform: 'translateX(0)', opacity: 1 }], timing);
+  return exiting.finished.catch(() => {}).finally(() => {
+    article.remove();
+    incoming.inert = false;
+    if (dock) dock.inert = false;
+  });
+}
+
+async function turnWord(advance) {
+  if (turningWord) return;
+  turningWord = true;
+  const article = main.querySelector('.portrait-lesson .lesson-body > article');
+  const motion = article && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const previous = motion ? { article, top: article.getBoundingClientRect().top } : null;
+  try {
+    stopLessonVoice();
+    playCue('paper-turn');
+    await advance();
+    await render(false, previous);
+  } finally {
+    turningWord = false;
+  }
+}
+
 function submitLesson(value, direct) {
-  if (!state.resume) return;
+  if (!state.resume || turningWord) return;
   const answer = grade(value, direct);
   if (!answer) return;
   stopLessonVoice();
@@ -307,6 +350,7 @@ async function runOffline(book) {
 
 async function act(element) {
   const [action, encoded, third, kind] = element.dataset.action.split('/');
+  if (turningWord && element.closest?.('.portrait-lesson')) return;
   const id = decodeURIComponent(encoded || '');
   const sub = decodeURIComponent(third || '');
   const current = state.resume?.queue[state.resume.position];
@@ -404,25 +448,18 @@ async function act(element) {
     dialog.close();
     await act({ dataset: { action: `${kind}/${id}/${sub}` } });
   } else if (action === 'card-next') {
-    stopLessonVoice();
-    playCue('paper-turn');
-    nextCard();
-    render(true);
+    await turnWord(nextCard);
   } else if (action === 'card-quiz') {
-    stopLessonVoice();
-    playCue('paper-turn');
-    enterQuiz();
-    render(true);
+    await turnWord(enterQuiz);
   } else if (action === 'quiz-next') {
     const lesson = state.resume;
     if (!lesson?.answer) return;
-    stopLessonVoice();
-    playCue('paper-turn');
-    nextQuestion();
-    if (!lesson.queue[lesson.position]) {
-      await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
-    }
-    render(true);
+    await turnWord(async () => {
+      nextQuestion();
+      if (!lesson.queue[lesson.position]) {
+        await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
+      }
+    });
   } else if (action === 'check-answer') {
     if (!state.resume || state.resume.selection == null) return;
     submitLesson(state.resume.selection);
@@ -431,6 +468,11 @@ async function act(element) {
     playCue('choice-tap');
     state.resume.selection = element.dataset.value;
     for (const option of main.querySelectorAll('.option')) option.setAttribute('aria-pressed', String(option === element));
+    const reply = main.querySelector('.quiz-reply');
+    if (reply) {
+      reply.classList.add('selected');
+      reply.querySelector('span').textContent = state.resume.selection;
+    }
     const check = main.querySelector('[data-action="check-answer"]');
     if (check) check.disabled = false;
     save();
@@ -439,12 +481,27 @@ async function act(element) {
     if (!field || !current) return;
     const start = field.selectionStart ?? field.value.length;
     const end = field.selectionEnd ?? start;
+    const previous = field.value;
     if (action === 'letter-delete') {
       field.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
     } else {
       field.setRangeText(id, start, end, 'end');
     }
-    if (field.value !== state.resume.spelling) field.dispatchEvent(new Event('input', { bubbles: true }));
+    if (field.value !== previous) field.dispatchEvent(new Event('input', { bubbles: true }));
+  } else if (action === 'letter-keyboard') {
+    const field = main.querySelector('#spell-form input');
+    if (field) {
+      field.inputMode = 'text';
+      field.focus();
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  } else if (action === 'show-listen-term') {
+    const term = main.querySelector('#listen-term');
+    if (term) {
+      term.hidden = !term.hidden;
+      element.setAttribute('aria-expanded', String(!term.hidden));
+      element.textContent = term.hidden ? '显示英文' : '隐藏英文';
+    }
   } else if (action === 'answer' || action === 'remember') {
     submitLesson(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
   } else if (action === 'reveal') {
@@ -741,6 +798,8 @@ document.addEventListener('input', event => {
   state.resume.spelling = event.target.value;
   const remove = main.querySelector('[data-action="letter-delete"]');
   if (remove) remove.disabled = !event.target.value;
+  const check = main.querySelector('button[form="spell-form"]');
+  if (check) check.disabled = !event.target.value.trim();
   save();
 });
 
