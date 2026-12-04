@@ -20,6 +20,7 @@ import { printTicket, ticketView } from './tickets.js';
 import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
+import { catalogView, setupCatalog } from './catalog.js';
 
 let lookup = new Map();
 let lookupBook;
@@ -33,6 +34,7 @@ let guideReplay = false;
 let visibleGuideStep;
 let updateStationProgress;
 let wordShelf;
+let wordCatalog;
 let openTicket;
 let voicedLesson;
 let voicedStep;
@@ -74,6 +76,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null) {
+  wordCatalog?.stop();
+  wordCatalog = null;
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   const version = ++renderVersion;
@@ -197,10 +201,13 @@ async function render(keepScroll = false, previousWord = null) {
       const widget = await widgetsView(arg, extra);
       markup = widget.markup;
       setup = () => { readings = widget.readings; };
-    } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools', 'catalog'].includes(page)) {
+    } else if (page === 'catalog') {
+      markup = catalogView();
+      setup = () => { wordCatalog = setupCatalog(main, catalog); };
+    } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools'].includes(page)) {
       markup = await referenceView(page, selected, extra);
       setup = async () => {
-        if (['tools', 'catalog'].includes(page)) return;
+        if (page === 'tools') return;
         const shelf = await setupReference(page, selected, rememberWords, extra);
         if (version === renderVersion) wordShelf = shelf;
       };
@@ -251,6 +258,8 @@ function rememberWords(words, book) {
 }
 
 async function findWord(book, id) {
+  const catalogWord = wordCatalog?.lookup(book, id);
+  if (catalogWord) return catalogWord;
   const extra = state.bookChanges[book]?.extras.find(word => word.id === id);
   if (extra) return extra;
   const current = state.resume?.queue[state.resume.position];
@@ -783,6 +792,10 @@ async function act(element) {
     go(page);
   } else if (action === 'light') {
     if (!['red', 'yellow', 'blue'].includes(kind)) return;
+    if (wordCatalog && route()[0] === 'catalog') {
+      wordCatalog.markLight(id, sub, kind, element);
+      return;
+    }
     playCue(`lamp-${kind}`);
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
@@ -807,6 +820,8 @@ async function act(element) {
     }
     if (updateStationProgress) await updateStationProgress();
     if (route()[0] === 'review' && portraitMap.matches) await render(true);
+  } else if (action === 'catalog-save') {
+    if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'shelf-save', 'review-word', 'remove'].includes(action)) {
     if (action === 'word' && portraitMap.matches) playCue('paper-open');
     const word = await findWord(id, sub);
@@ -1213,9 +1228,14 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  wordCatalog?.stop();
+  wordCatalog = null;
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   stopLessonVoice();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted && route()[0] === 'catalog') render();
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {

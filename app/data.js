@@ -110,15 +110,27 @@ export async function wordsAt(book, station, stations = null) {
   return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
 }
 
-export async function baseWords(book) {
+export async function baseWords(book, { signal } = {}) {
   if (book === 'custom') return customWords();
   const locations = await baseGroups(book);
-  const pages = await Promise.all(wordFiles(book, locations).map(json));
+  const files = wordFiles(book, locations);
+  const pages = signal ? [] : await Promise.all(files.map(json));
+  if (signal) {
+    for (let position = 0; position < files.length; position += 5) {
+      const batch = await Promise.all(files.slice(position, position + 5).map(async file => {
+        if (requests.has(file)) return requests.get(file);
+        const response = await fetch(url(file), { signal });
+        if (!response.ok) throw new Error(file);
+        return response.json();
+      }));
+      pages.push(...batch);
+    }
+  }
   return [...new Map(pages.flat().map(word => [word.id, word])).values()];
 }
 
-export async function allWords(book, { includeRemoved = false } = {}) {
-  const original = await baseWords(book);
+export async function allWords(book, { includeRemoved = false, signal } = {}) {
+  const original = await baseWords(book, { signal });
   const changes = state.bookChanges[book];
   if (!changes) return original;
   const words = original.concat(changes.extras);
