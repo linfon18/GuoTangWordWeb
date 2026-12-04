@@ -8,7 +8,7 @@ import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonV
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
-import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
+import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
@@ -203,7 +203,11 @@ async function render(keepScroll = false, previousWord = null) {
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
-    else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []), active);
+    else if (page === 'settings') {
+      const savedBooks = await offlineBooks().catch(() => []);
+      const needsVoice = savedBooks.length > 0 && (await missingOfflineVoice().catch(() => [])).length > 0;
+      markup = settingsView(savedBooks, active, needsVoice);
+    }
     else if (page === 'transfer') {
       const [copy, backup] = await Promise.all([hasRestoreCopy().catch(() => false), backupStatus().catch(() => null)]);
       markup = transferView(active, copy, backup);
@@ -587,10 +591,15 @@ async function prepareOffline(book) {
   const pending = new AbortController();
   const job = { pending, files: null };
   offlineTask = job;
-  const name = book === 'all' ? '完整词库' : (await books()).find(item => item.id === book)?.title || '离线词书';
+  const name = book === 'voice' ? '离线朗读' : book === 'all' ? '完整词库' :
+    (await books()).find(item => item.id === book)?.title || '离线词书';
   showDialog(name, '<p role="status" id="offline-status">正在列出离线资源…</p>');
   try {
-    const { files, bytes } = book === 'all' ? await completeLibrary() : { files: await requiredFiles(book) };
+    let resources;
+    if (book === 'voice') resources = await completeLibrary(await missingOfflineVoice());
+    else if (book === 'all') resources = await completeLibrary();
+    else resources = { files: await requiredFiles(book) };
+    const { files, bytes } = resources;
     if (!dialog.open || pending.signal.aborted || offlineTask !== job) return;
     showDialog(name, `<p role="status" id="offline-status">${bytes ? `完整下载约 ${Math.ceil(bytes / 1000000)} MB` : '准备下载'}</p>
       <progress id="offline-progress" max="${files.length}" value="0" aria-label="下载进度"></progress>
@@ -614,7 +623,8 @@ async function runOffline(book) {
       status.textContent = `已下载 ${done} / ${total} 个资源`;
     }, job.pending.signal, job.files);
     dialog.close();
-    toast(book === 'all' ? '完整词库已下载，可断网学习' : '词书已下载，可断网学习');
+    toast(book === 'voice' ? '离线朗读已更新' :
+      book === 'all' ? '完整词库已下载，可断网学习' : '词书已下载，可断网学习');
     if (route()[0] === 'settings') render(true);
   } catch (error) {
     if (!job.pending.signal.aborted && dialog.open) {

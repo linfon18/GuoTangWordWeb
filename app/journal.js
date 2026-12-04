@@ -97,8 +97,8 @@ export function journalView(tab, month, records) {
     ${title(tab === 'tickets' ? '票根收藏' : tab === 'saved' ? '最近收藏' : '学习日历', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
-export function settingsView(offline, book) {
-  if (portraitMap.matches) return portraitSettings(offline, book);
+export function settingsView(offline, book, needsVoice) {
+  if (portraitMap.matches) return portraitSettings(offline, book, needsVoice);
   const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
@@ -125,11 +125,12 @@ export function settingsView(offline, book) {
       <p>${offline.includes('all') ? '完整词库已下载' : offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
       <div class="actions">${link('前往书架', 'books', 'library-big')}
       ${offline.includes('all') ? '' : button('下载完整词库', 'offline/all', 'download')}
+      ${needsVoice ? button('更新离线朗读', 'offline/voice', 'download') : ''}
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
     <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
 }
 
-function portraitSettings(offline, book) {
+function portraitSettings(offline, book, needsVoice) {
   const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
     <span>${label}</span><span>${esc(value)} ${icon('chevron-right')}</span></button>`;
@@ -170,6 +171,7 @@ function portraitSettings(offline, book) {
       ${section('离线词书', 'download', `
         <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
         ${offline.includes('all') ? '<p>完整词库已下载</p>' : action('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
+        ${needsVoice ? action('更新离线朗读', 'offline/voice') : ''}
         ${offline.length ? action('清除下载', 'clear-offline') : ''}`)}
       ${section('问题反馈', 'circle-help', `<a class="settings-row" href="mailto:fructose@shouzhixing.cn"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
     </div>

@@ -25,6 +25,12 @@ export async function offlineBooks() {
   return marker ? marker.json() : [];
 }
 
+export async function missingOfflineVoice() {
+  const cache = await caches.open(library);
+  const present = await Promise.all(kittenVoiceFiles.map(name => cache.match(url(name))));
+  return kittenVoiceFiles.filter((_, index) => !present[index]);
+}
+
 export async function requiredFiles(book) {
   const [locations, words, illustrations, originals, recordings, reviewPictures] = await Promise.all([
     baseGroups(book), baseWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio'), json('data/review-art.json')
@@ -63,8 +69,9 @@ export async function requiredFiles(book) {
   return [...files];
 }
 
-export async function completeLibrary() {
-  const files = await json('data/offline-all.json');
+export async function completeLibrary(only = null) {
+  const manifest = await json('data/offline-all.json');
+  const files = only ? manifest.filter(file => only.includes(file.name)) : manifest;
   return { files: files.map(file => file.name), bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
 }
 
@@ -112,6 +119,7 @@ export async function downloadBook(book, onProgress, signal, files = null) {
   };
   await Promise.all(Array.from({ length: 2 }, run));
   if (failure || signal.aborted) throw failure || new Error('下载已取消');
+  if (book === 'voice') return;
   const books = book === 'all' ? ['all'] : [...new Set([...(await offlineBooks()), book])];
   await cache.put(url('data/offline-books'), new Response(JSON.stringify(books),
     { headers: { 'Content-Type': 'application/json' } }));
