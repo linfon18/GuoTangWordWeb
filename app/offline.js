@@ -49,7 +49,7 @@ export async function requiredFiles(book) {
       if (recorded) files.add(packPath('Audio', recorded[0]));
     }
   });
-  for (const actor of new Set(words.map(word => word.actor).filter(actor => /^[GPS]$/.test(actor)))) {
+  for (const actor of new Set(['G', ...words.map(word => word.actor).filter(actor => /^[GPS]$/.test(actor))])) {
     for (const pose of ['idle', 'listen', 'correct', 'retry']) files.add(`assets/Motion/${actor}-${pose}.webp`);
   }
   if (book === '01') {

@@ -1,7 +1,7 @@
 import { state, dateKey, familiarity, mark, save, wordKey } from './store.js';
-import { wordsAt } from './data.js';
+import { json, wordsAt } from './data.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
-import { lightPicker, stageKey } from './travel.js';
+import { lightPicker, portraitMap, stageKey } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn') {
   state.resume = {
@@ -60,18 +60,29 @@ export async function lessonView() {
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',
     spell: '把单词拼回来', flip: '翻面猜词' }[mode];
   const quiz = lesson.phase === 'quiz';
+  const portrait = portraitMap.matches;
+  const actor = /^[GPS]$/.test(word.actor) ? word.actor : 'G';
+  const pose = chosen ? (chosen.correct ? 'correct' : 'retry') : quiz ? 'listen' : 'idle';
+  const reaction = `<picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/Art/guide-mail.webp">
+    <img src="assets/Motion/${actor}-${pose}.webp" alt="" width="70" height="70"></picture>`;
+  let dock = '';
   let content;
   if (!quiz) {
-    content = `${art(word.art || 'guide-mail', 'lesson-art')}
+    const phonetics = portrait ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+    const ipa = phonetics[word.term.toLowerCase()];
+    const controls = `<div class="actions">${button('记好了', 'card-next', 'arrow-right', 'btn primary')}
+      ${button(portrait ? '这些词我熟悉，直接测' : '试着答题', 'card-quiz', 'zap')}</div>`;
+    if (portrait) dock = controls;
+    content = `${word.art || !portrait ? art(word.art || 'guide-mail', 'lesson-art') : ''}
       <div class="lesson-card-text"><div class="term-head"><h1 lang="en">${esc(word.term)}</h1>
         ${lightPicker(word, word.book)}
         ${iconButton('听单词', 'lesson-audio/term', 'volume-2')}
         ${iconButton('收藏单词', 'lesson-save', 'bookmark', `aria-pressed="${Boolean(state.saved[key])}"`)}</div>
+      ${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}
       <p class="meaning"><small>${esc(word.pos)}</small> ${esc(word.meaning)}</p>
       ${word.example ? `<blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
         ${iconButton('听例句', 'lesson-audio/example', 'volume-2')}</blockquote>` : ''}
-      <div class="actions">${button('记好了', 'card-next', 'arrow-right', 'btn primary')}
-        ${button('试着答题', 'card-quiz', 'zap')}</div></div>`;
+      ${portrait ? '' : controls}</div>`;
   } else {
     const answered = Boolean(chosen);
     const context = word.context || word.example?.replace(new RegExp(`\\b${word.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '____');
@@ -81,34 +92,71 @@ export async function lessonView() {
     const optionsView = options.map((option, i) => {
       const answer = mode === 'context' ? word.term : word.meaning;
       const style = !answered ? '' : option === answer.trim() ? 'right' : chosen.value === option ? 'wrong' : '';
-      return `<button type="button" data-action="answer/${i}" data-value="${esc(option)}" class="option ${style}" ${answered ? 'disabled' : ''}>
+      return `<button type="button" data-action="answer/${i}" data-value="${esc(option)}" class="option ${style}"
+        ${portrait ? `aria-pressed="${lesson.selection === option}"` : ''} ${answered ? 'disabled' : ''}>
         <span>${String.fromCharCode(65 + i)}</span>${esc(option)}</button>`;
     }).join('');
-    content = `<div class="quiz"><span class="eyebrow">${esc(heading)}</span>
-      ${mode === 'listen' ? `<h1>${iconButton('再听一次', 'lesson-audio/term', 'volume-2')}</h1>`
+    const prompt = mode === 'listen' ? `<h1>${portrait ? button('再听一次', 'lesson-audio/term', 'volume-2') : iconButton('再听一次', 'lesson-audio/term', 'volume-2')}</h1>`
       : `<h1 lang="${mode === 'meaning' || mode === 'context' ? 'en' : 'zh-CN'}">${esc(mode === 'context' && context ? context
-        : mode === 'meaning' || mode === 'flip' ? word.term : word.meaning)}</h1>`}
-      ${spelling ? `<form id="spell-form" class="actions"><input name="answer" autocomplete="off" autocorrect="off" spellcheck="false"
-        aria-label="拼写答案" placeholder="拼写答案" ${answered ? `disabled value="${esc(chosen.value)}"` : 'required'}>
-        <button class="btn secondary" ${answered ? 'disabled' : ''}>检查</button></form>
+        : mode === 'meaning' || mode === 'flip' ? word.term : word.meaning)}</h1>`;
+    const next = button(portrait && answered && !chosen.correct ? '待会儿再试' : '继续', 'quiz-next', 'arrow-right', 'btn primary');
+    const unknown = button('想不起来，看看答案', 'remember/no', '', portrait ? 'btn secondary' : 'text-btn');
+    if (portrait && answered) dock = `<div class="actions">${next}</div>`;
+    else if (portrait && !flip) dock = `<div class="actions">${unknown}${spelling
+      ? '<button type="submit" form="spell-form" class="btn primary">检查</button>'
+      : `<button type="button" class="btn primary" data-action="check-answer" ${lesson.selection == null ? 'disabled' : ''}>检查</button>`}</div>`;
+    content = `<div class="quiz">
+      ${portrait ? `<h2 class="quiz-heading" ${answered ? 'hidden' : ''}>${esc(heading)}</h2>`
+        : `<span class="eyebrow">${esc(heading)}</span>`}
+      ${!portrait || !answered ? `<div class="quiz-prompt">${portrait ? reaction : ''}${prompt}</div>` : ''}
+      ${spelling && (!portrait || !answered) ? `<form id="spell-form" class="actions"><input name="answer" autocomplete="off" autocorrect="off" spellcheck="false"
+        aria-label="拼写答案" placeholder="${portrait ? '点字母拼词' : '拼写答案'}" ${answered ? `disabled value="${esc(chosen.value)}"` : `required value="${esc(lesson.spelling)}"`}>
+        ${portrait ? '' : `<button class="btn secondary" ${answered ? 'disabled' : ''}>检查</button>`}</form>
+        ${portrait ? letterTiles(word.term, lesson.spelling || '') : ''}
         ${answered ? '' : button('听单词', 'lesson-audio/term', 'volume-2', 'text-btn')}` : ''}
       ${flip && !answered ? (lesson.revealed ? `<p class="meaning">${esc(word.meaning)}</p><div class="actions">
         ${button('想不起来', 'remember/no', 'x')}${button('记起来了', 'remember/yes', 'check', 'btn primary')}</div>`
         : button('翻看释义', 'reveal', 'rotate-ccw')) : ''}
-      ${optionsView ? `<div class="options">${optionsView}</div>` : ''}
-      ${!answered && !flip ? button('想不起来，看看答案', 'remember/no', '', 'text-btn') : ''}
-      ${answered ? `<div class="feedback ${chosen.correct ? 'right' : 'wrong'}"><div>${icon(chosen.correct ? 'check-circle' : 'rotate-ccw')}
-        <strong>${chosen.correct ? '答对了' : '再练一次'}</strong><span>${esc(word.term)} · ${esc(word.meaning)}</span></div>
-        ${button('继续', 'quiz-next', 'arrow-right', 'btn primary')}</div>` : ''}</div>`;
+      ${optionsView && (!portrait || !answered) ? `<div class="options">${optionsView}</div>` : ''}
+      ${!portrait && !answered && !flip ? unknown : ''}
+      ${answered ? `<div class="feedback ${chosen.correct ? 'right' : 'wrong'}">
+        ${portrait ? reaction : ''}<div>${portrait ? '' : icon(chosen.correct ? 'check-circle' : 'rotate-ccw')}
+        <strong>${portrait ? chosen.correct ? '记起来了！' : '本轮会再练一次' : chosen.correct ? '答对了' : '再练一次'}</strong>
+        <span>${esc(word.term)} · ${esc(word.meaning)}</span>
+        ${portrait ? button('听单词', 'lesson-audio/term', 'volume-2', 'text-btn') : ''}</div>
+        ${portrait ? '' : next}</div>
+        ${portrait && word.example ? `<section class="quiz-example">${word.art ? art(word.art, 'lesson-art') : ''}
+          <blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
+          ${iconButton('听例句', 'lesson-audio/example', 'volume-2')}</blockquote></section>` : ''}
+        ${portrait && !chosen.correct && optionsView ? `<details><summary>查看本题选项</summary><div class="options">${optionsView}</div></details>` : ''}
+        ` : ''}</div>`;
   }
-  const actor = /^[GPS]$/.test(word.actor) && !state.settings.reduceMotion ? word.actor : null;
-  const pose = chosen ? (chosen.correct ? 'correct' : 'retry') : quiz ? 'listen' : 'idle';
-  const motion = actor ? `<picture class="lesson-guide"><source media="(prefers-reduced-motion: reduce)" srcset="assets/Art/guide-mail.webp">
-    <img src="assets/Motion/${actor}-${pose}.webp" alt="" width="70" height="70"></picture>` : '';
-  return `<div class="lesson-top">${link('暂时离开', routeBack(lesson), 'arrow-left', 'back-link')}
+  const motion = !portrait && !state.settings.reduceMotion && /^[GPS]$/.test(word.actor) ? `<div class="lesson-guide">${reaction}</div>` : '';
+  const count = lesson.queue.length - Object.keys(lesson.attempts).length;
+  const progress = quiz ? total : lesson.position;
+  const holes = Math.min(5, count);
+  const strip = Array.from({ length: holes }, (_, i) =>
+    `<i style="--fill:${Math.min(1, Math.max(0, progress * holes / count - i)) * 100}%"></i>`).join('');
+  return portrait ? `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
+    <header class="practice-header">
+      <a class="practice-back" href="#${lesson.station ? 'map' : 'review'}" aria-label="${lesson.station ? '返回地图' : '返回复习'}">
+        ${icon('arrow-left')}<strong>${esc(lesson.title)}</strong></a>
+      <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
+    </header>
+    <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article></div>
+    ${dock ? `<footer class="practice-dock ${quiz ? '' : 'learn-dock'}">${dock}</footer>` : ''}</div>`
+    : `<div class="lesson-top">${link('暂时离开', routeBack(lesson), 'arrow-left', 'back-link')}
     <span>${esc(lesson.title)} · ${lesson.position + 1} / ${lesson.queue.length}</span></div>
     <progress class="lesson-progress" aria-label="练习进度" max="${lesson.queue.length}" value="${lesson.position}"></progress>
     <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article>${motion}</div>`;
+}
+
+function letterTiles(term, spelling) {
+  const letters = Array.from(term.replace(/\s/g, '')).sort((a, b) => hash(`${term}${a}`) - hash(`${term}${b}`));
+  return `<div class="letter-tiles">
+    ${letters.map(letter => `<button type="button" data-action="letter/${encodeURIComponent(letter)}">${esc(letter)}</button>`).join('')}
+    ${term.includes(' ') ? button('空格', 'letter/%20') : ''}
+    ${iconButton('退格', 'letter-delete', 'arrow-left', spelling ? '' : 'disabled')}</div>`;
 }
 
 export function grade(value, direct) {
@@ -122,6 +170,8 @@ export function grade(value, direct) {
   };
   const answers = mode === 'context' || mode === 'spell' ? [word.term, ...(word.caseSensitiveSpelling ? [] : word.spellings || word.aliases || [])] : [word.meaning];
   lesson.answer = { value, correct: direct ?? answers.some(answer => normalize(answer) === normalize(value)) };
+  delete lesson.selection;
+  delete lesson.spelling;
   save();
 }
 

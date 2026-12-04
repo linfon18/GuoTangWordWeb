@@ -241,6 +241,27 @@ async function act(element) {
       await refreshTickets(lesson.station ? [lesson.book] : lesson.queue.map(word => word.book)).catch(console.error);
     }
     renderLesson();
+  } else if (action === 'check-answer') {
+    if (!state.resume || state.resume.selection == null) return;
+    grade(state.resume.selection);
+    renderLesson();
+  } else if (action === 'answer' && portraitMap.matches) {
+    state.resume.selection = element.dataset.value;
+    for (const option of main.querySelectorAll('.option')) option.setAttribute('aria-pressed', String(option === element));
+    const check = main.querySelector('[data-action="check-answer"]');
+    if (check) check.disabled = false;
+    save();
+  } else if (action === 'letter' || action === 'letter-delete') {
+    const field = main.querySelector('#spell-form input');
+    if (!field || !current) return;
+    const start = field.selectionStart ?? field.value.length;
+    const end = field.selectionEnd ?? start;
+    if (action === 'letter-delete') {
+      field.setRangeText('', start === end ? Math.max(0, start - 1) : start, end, 'end');
+    } else {
+      field.setRangeText(id, start, end, 'end');
+    }
+    field.dispatchEvent(new Event('input', { bubbles: true }));
   } else if (action === 'answer' || action === 'remember') {
     grade(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
     renderLesson();
@@ -387,13 +408,21 @@ document.addEventListener('submit', event => {
   } catch (error) { toast(error.message); }
 });
 
+document.addEventListener('input', event => {
+  if (event.target.form?.id !== 'spell-form' || !state.resume) return;
+  state.resume.spelling = event.target.value;
+  const remove = main.querySelector('[data-action="letter-delete"]');
+  if (remove) remove.disabled = !event.target.value;
+  save();
+});
+
 dialog.addEventListener('close', () => {
   offlineTask?.pending?.abort();
   offlineTask = null;
   restorePending = null;
 });
 window.addEventListener('hashchange', () => { stopAudio(); render(); });
-portraitMap.addEventListener('change', () => { if (route()[0] === 'map') render(); });
+portraitMap.addEventListener('change', () => { if (['map', 'study'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
 startOffline();
