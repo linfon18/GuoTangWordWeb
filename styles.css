@@ -1279,10 +1279,10 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
   background: transparent; color: #fff; box-shadow: none;
 }
 .chapter-arrival[open] { display: grid; place-items: center; }
-.chapter-arrival::backdrop { background: #00000073; }
+.chapter-arrival::backdrop { background: rgb(0 0 0 / calc(.451 * var(--arrival-shade, 1))); }
 .chapter-arrival.with-motion::backdrop { animation: arrival-shade 230ms ease-out both; }
-.chapter-arrival .study-confetti { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; }
-.arrival-ticket, .arrival-album { width: min(100%, 430px); text-align: center; }
+.chapter-arrival .study-confetti { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; }
+.arrival-ticket, .arrival-album { position: relative; z-index: 1; width: min(100%, 430px); text-align: center; }
 .arrival-ticket { display: grid; gap: 16px; }
 .arrival-ticket h1 { font-size: 28px; line-height: 1.2; }
 .arrival-ticket p { margin: 0; font-size: 15px; font-weight: 700; }
@@ -1316,7 +1316,7 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 .arrival-print small { font: bold 17px monospace; }
 .chapter-arrival[data-phase="stamp"] .arrival-print { visibility: hidden; }
 .arrival-pocket {
-  position: absolute; top: min(78%, calc(50% + 210px)); display: none; place-items: center;
+  position: absolute; z-index: 2; top: min(78%, calc(50% + 210px)); display: none; place-items: center;
   width: min(62%, 266px); height: 49px; border-radius: 8px; background: #344e36;
   font-weight: 700; pointer-events: none;
 }
@@ -1347,8 +1347,35 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 .chapter-arrival.with-motion[data-phase="printed"] .arrival-rays i {
   animation: arrival-ray 340ms cubic-bezier(.33,.67,.67,1) both;
 }
-.chapter-arrival.with-motion[data-phase="binding"] .arrival-album {
-  animation: arrival-bind 1420ms cubic-bezier(.29,.12,.66,.98) both;
+.chapter-arrival[data-phase="binding"] .arrival-album { z-index: 2; pointer-events: none; }
+.chapter-arrival[data-phase="binding"] .arrival-print { animation: none; }
+.arrival-binding { position: absolute; inset: 0; pointer-events: none; }
+.binding-back, .binding-hinge {
+  position: absolute;
+  top: calc(50% - var(--bound-height) / 2); left: calc(50% - var(--bound-width) / 2);
+  width: var(--bound-width); height: var(--bound-height);
+}
+.binding-back { z-index: 1; background: var(--album); border-radius: 6px; }
+.binding-back i { position: absolute; inset: 3px; border-radius: 4px; background: #f9efd4; }
+.binding-cover {
+  position: absolute; top: calc((100% - 164px) / 2); left: 0;
+  width: 116px; height: 164px; border-radius: 6px; transform-origin: left center;
+  background: linear-gradient(to right, transparent 5%, #0003 5% 10%, transparent 10%) var(--album);
+  color: #f7d69b;
+}
+.binding-cover-label {
+  position: absolute; inset: 5px; display: grid; place-content: center; justify-items: center;
+  padding: 5px 4px; border: 1px solid #8a754e88; border-radius: 2px; text-align: center; line-height: 1.15;
+}
+.binding-cover-label small { font-size: 10px; font-weight: 700; }
+.binding-cover-label canvas { display: block; width: 36px; height: 36px; margin: 6px 0 3px; }
+.binding-cover-label span { font-size: 12px; font-weight: 700; }
+.binding-cover-label small:last-child { margin-top: 8px; font-size: 11px; }
+.binding-inner-cover {
+  position: absolute; inset: 0; background: #f8ecd1; border: 1px solid var(--album); border-radius: inherit;
+}
+.binding-edge {
+  position: absolute; top: 50%; height: 98%; background: #decba9; transform: translate(-50%, -50%);
 }
 @media (orientation: portrait) {
   body:has(.chapter-arrival[open]) .sidebar { visibility: hidden; }
@@ -1375,11 +1402,6 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 @keyframes arrival-rays { from { opacity: 1; } to { opacity: 0; } }
 @keyframes arrival-ray {
   to { width: 0; transform: rotate(var(--angle)) translateX(57.2px); }
-}
-@keyframes arrival-bind {
-  0% { transform: none; }
-  49%, 83% { transform: translateY(min(15dvh, 103px)) scale(.3); opacity: 1; }
-  100% { transform: translateY(min(30dvh, 210px)) scale(.26); opacity: 0; }
 }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 48px; }

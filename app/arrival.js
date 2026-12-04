@@ -1,4 +1,5 @@
-import { decorateImages, releaseImages, wordsAt } from './data.js';
+import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
+import { bindAlbum, bindingDuration } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { confetti } from './milestone.js';
 import { dateKey, state, wordKey } from './store.js';
@@ -24,8 +25,13 @@ export function showArrivals(awards, catalog) {
   overlay.classList.toggle('with-motion', motion);
   let timer;
   let stopConfetti;
+  let stopBinding;
+  let designs;
   let index = 0;
   let press;
+  if (motion && awards.some(award => award.stamp)) {
+    atlas().then(design => { designs = design.books; }).catch(() => {});
+  }
   const replace = markup => {
     releaseImages(overlay);
     overlay.innerHTML = markup;
@@ -34,6 +40,7 @@ export function showArrivals(awards, catalog) {
   };
   stopArrival = () => {
     clearTimeout(timer);
+    stopBinding?.();
     stopConfetti?.();
     releaseImages(overlay);
     overlay.close();
@@ -48,6 +55,11 @@ export function showArrivals(awards, catalog) {
   }
 
   function next() {
+    if (stopBinding) {
+      stopBinding();
+      stopBinding = undefined;
+      replace('');
+    }
     stopConfetti?.();
     stopConfetti = undefined;
     if (index === awards.length) return clearArrival();
@@ -81,8 +93,11 @@ export function showArrivals(awards, catalog) {
       const closeAlbum = () => {
         press = null;
         playCue('paper-turn');
+        if (!motion) return next();
+        const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book}/`)).length;
         overlay.dataset.phase = 'binding';
-        wait(1420, next);
+        stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] });
+        wait(bindingDuration, next);
       };
       press = () => {
         if (printed) closeAlbum();
