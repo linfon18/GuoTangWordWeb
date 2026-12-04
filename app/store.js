@@ -256,14 +256,14 @@ export function mark(word, book, light, { studied = false, preview = false, revi
   return state.records[key];
 }
 
-export function markMissedAnswer(word, book, advanced = false) {
+export function markMissedAnswer(word, book, { advanced = false, light = 'red' } = {}) {
   const previous = state.records[wordKey(book, word.id)];
   let card = previous?.legacyCard;
   if (card === undefined && previous?.due && !previous.previewOnly) {
     const level = previous.light === 'blue' ? 2 : previous.light === 'yellow' && previous.lastPassDay ? 1 : 0;
     card = { level, due: new Date(`${previous.due}T00:00:00`).getTime() };
   }
-  const record = mark(word, book, 'red');
+  const record = mark(word, book, light);
   if (advanced) card = { level: 0, due: new Date(`${record.due}T00:00:00`).getTime() };
   // A wrong answer can set the shared light before the journal has a card.
   record.legacyCard = card ? { ...card, difficult: true } : null;

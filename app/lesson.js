@@ -340,6 +340,10 @@ function acceptsSpelling(value, word) {
     .some(answer => input.toLowerCase() === answer.toLowerCase());
 }
 
+function missedLight(lesson, key) {
+  return lesson.auditKeys?.includes(key) ? 'yellow' : 'red';
+}
+
 export function grade(value, direct) {
   const lesson = state.resume;
   const word = lesson.queue[lesson.position];
@@ -350,8 +354,9 @@ export function grade(value, direct) {
     : value === (mode === 'context' ? word.term : word.meaning ?? '').trim());
   lesson.answer = { value, correct };
   if (!lesson.answer.correct && lesson.wordCount != null) {
-    lesson.attempts[wordKey(word.book, word.id)] = 1;
-    markMissedAnswer(word, word.book);
+    const key = wordKey(word.book, word.id);
+    lesson.attempts[key] = 1;
+    markMissedAnswer(word, word.book, { light: missedLight(lesson, key) });
   }
   lesson.streakBeforeAnswer = lesson.streak || 0;
   lesson.streak = lesson.answer.correct ? (lesson.streak || 0) + 1 : 0;
@@ -375,10 +380,13 @@ function finishWord(lesson, word, correct) {
   const needsReviewPass = lesson.wordCount != null
     ? !previous?.lastPassDay || previous.lastPassDay === day
     : previous?.light === 'red' || passedToday;
-  const light = !correct || (lesson.type !== 'review' && lesson.attempts[key]) ? 'red'
-    : lesson.type === 'review' && needsReviewPass ? 'yellow' : 'blue';
+  const audit = lesson.auditKeys?.includes(key);
+  const missed = !correct || (lesson.type !== 'review' && lesson.attempts[key]);
+  const light = missed ? missedLight(lesson, key)
+    : lesson.type === 'review' && needsReviewPass && !audit ? 'yellow' : 'blue';
   const reviewPass = lesson.type === 'review' && correct && light === 'yellow';
   const record = mark(word, word.book, light, { studied: true, reviewPass });
+  if (missed) record.legacyCard.difficult = true;
   if (!state.firstStudyWords[day]) {
     const candidates = firstResolved ? lesson.queue : [word];
     const picture = candidates.find(candidate => candidate.art && candidate.art !== 'jacket-custom');
@@ -413,7 +421,10 @@ export function reconcileLesson(lesson) {
     seen.add(key);
     const removed = state.bookChanges[word.book]?.removed.includes(word.id);
     const reviewed = lesson.dailyReview && (done.has(familiarityKey(word)) || accepted >= remaining);
-    const mastered = (lesson.dailyReview || lesson.station) && familiarity(word)?.light === 'blue';
+    const record = familiarity(word);
+    const audit = lesson.type === 'review' && lesson.auditKeys?.includes(key) &&
+      state.settings.auditBlue === true && !record?.manuallyMastered;
+    const mastered = (lesson.dailyReview || lesson.station) && record?.light === 'blue' && !audit;
     if (removed || reviewed || mastered) dropped.add(key);
     else accepted++;
   }
@@ -425,6 +436,7 @@ export function reconcileLesson(lesson) {
   const resolved = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
   const updated = { ...lesson, queue, position, wordCount: Math.max(resolved, lesson.wordCount - dropped.size) };
   if (lesson.receiptWords) updated.receiptWords = lesson.receiptWords.filter(keep);
+  if (lesson.auditKeys) updated.auditKeys = lesson.auditKeys.filter(key => !dropped.has(key));
   updated.attempts = Object.fromEntries(Object.entries(lesson.attempts).filter(([key]) => !dropped.has(key)));
   if (current && !keep(current)) {
     if (lesson.streakBeforeAnswer != null) updated.streak = lesson.streakBeforeAnswer;
@@ -452,7 +464,7 @@ function advance(lesson, correct) {
   const key = wordKey(word.book, word.id);
   if (lesson.wordCount != null) {
     if (!correct) {
-      markMissedAnswer(word, word.book, true);
+      markMissedAnswer(word, word.book, { advanced: true, light: missedLight(lesson, key) });
       const { questionOptions, questionOptionRefs, ...retry } = word;
       const written = ['spell', 'dictation'].includes(retry.questionKind);
       lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });

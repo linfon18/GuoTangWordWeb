@@ -62,6 +62,8 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
   const reviewEditions = Object.create(null);
   const wordIDs = new Set();
   const missed = new Set();
+  const auditIDs = new Set();
+  const auditKeys = new Set(draft.auditKeys);
   for (const word of draft.receiptWords || original) {
     const id = idFor(word.book, word.id);
     if (!id || !word.book || (!reviewing && word.book !== book)) return null;
@@ -69,6 +71,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
     wordIDs.add(id);
     reviewEditions[id] = word.book;
     if (word.recovered || draft.attempts?.[wordKey(word.book, word.id)]) missed.add(id);
+    if (auditKeys.has(wordKey(word.book, word.id))) auditIDs.add(id);
   }
   const resolved = (draft.priorResolved || 0) + Object.keys(draft.results || {}).length;
   if (new Set(steps.map(word => wordKey(word.book, word.id))).size !== draft.wordCount - resolved) return null;
@@ -114,6 +117,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
   return {
     chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: isStation,
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
+    auditIDs: auditIDs.size ? [...auditIDs] : undefined,
     selectedID, spelling: draft.spelling || undefined,
     answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,
     consecutive: draft.streakBeforeAnswer ?? Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
@@ -304,6 +308,7 @@ async function makeArchive(state, editions) {
       reviewed: state.reviewed, checkInPictures, firstStudyWords, hasSettled: state.hasSettled,
       homeTicketIDs: pins.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([pin]) => pin),
       festivalRemainder: state.festivalRemainder, reviewLimit: settings.goal, playerName: settings.name,
+      auditBlue: settings.auditBlue === true,
       avatar: mapPicture(settings.avatar) || 'portrait-G'
     },
     preferences: {

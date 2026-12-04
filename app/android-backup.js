@@ -65,7 +65,8 @@ function preferences(library, settings, pictures) {
     sentences: settings.sentences !== false,
     effects: settings.effects !== false,
     haptics: settings.haptics !== false,
-    reduceMotion: settings.reduce === true
+    reduceMotion: settings.reduce === true,
+    auditBlue: library.auditBlue === true
   };
   if (typeof settings.phonetics === 'boolean') result.phonetics = settings.phonetics;
   if (Number.isInteger(library.reviewLimit) && library.reviewLimit > 0 && library.reviewLimit <= 100) result.goal = library.reviewLimit;
@@ -123,6 +124,11 @@ function importRound(round, book, byBook, byStation, historic) {
 
   const wordBook = id => Object.hasOwn(round.reviewEditions || {}, id) ? round.reviewEditions[id] : book;
   const displayWord = word => word.book === 'custom' ? { ...word, id: personalWordID(word) } : word;
+  const auditKeys = new Set();
+  for (const id of list(round.auditIDs)) {
+    const word = byBook.get(wordBook(id))?.ids.get(id);
+    if (word) auditKeys.add(wordKey(word.book, displayID(word.book, word)));
+  }
   const queue = [];
   const missed = new Set(list(round.missed));
   const attempts = {};
@@ -169,6 +175,7 @@ function importRound(round, book, byBook, byStation, historic) {
     title: review ? '今日重逢' : group.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
     phase: recognized ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
     priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
+    auditKeys: auditKeys.size ? [...auditKeys] : undefined,
     recognized: recognized || undefined, cardOffset: recognized ? total - recognized : undefined,
     answer, selection: answer ? undefined : selection,
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
@@ -309,9 +316,18 @@ export async function decodeAndroidBackup(archive) {
     return key;
   };
   const reviewed = Object.create(null);
-  for (const [date, terms] of entries(library.reviewed)) {
-    if (!day(date)) continue;
-    reviewed[date] = [...new Set(list(terms).filter(term => typeof term === 'string' && term))];
+  const addReviewed = (date, terms) => {
+    if (!day(date)) return;
+    reviewed[date] ||= new Set();
+    for (const term of terms) {
+      if (typeof term === 'string' && term) reviewed[date].add(term);
+    }
+  };
+  for (const [date, terms] of entries(library.reviewed)) addReviewed(date, list(terms));
+  for (const [, journal] of journals) {
+    for (const [date, edits] of entries(journal?.reviewEdits)) {
+      addReviewed(date, entries(edits).map(([term]) => term));
+    }
   }
   for (const [term, record] of progress) {
     const word = findTerm(term, record.origin) || { book: record.origin, id: `imported-${term}`, term };
@@ -461,7 +477,8 @@ export async function decodeAndroidBackup(archive) {
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
-      saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
+      saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days,
+      reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
       festivalRemainder: library.festivalRemainder,
       ...currentDrafts, bookDrafts,
