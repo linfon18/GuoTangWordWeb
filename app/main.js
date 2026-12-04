@@ -926,6 +926,9 @@ async function previewRestore(read) {
     const android = envelope?.format === androidArchiveFormat;
     const imported = android ? await decodeAndroidBackup(envelope) : null;
     const backup = decodeBackup(imported ? JSON.stringify(imported.data) : text);
+    if (android && backup.settings.phonetics === undefined && state.settings.phonetics !== undefined) {
+      backup.settings.phonetics = state.settings.phonetics;
+    }
     await upgradeStationLayout(backup);
     if (request !== restoreRead || location.hash !== origin) return;
     restorePending = backup;

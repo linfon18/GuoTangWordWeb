@@ -63,6 +63,7 @@ function preferences(library, settings, pictures) {
     haptics: settings.haptics !== false,
     reduceMotion: settings.reduce === true
   };
+  if (typeof settings.phonetics === 'boolean') result.phonetics = settings.phonetics;
   if (Number.isInteger(library.reviewLimit) && library.reviewLimit > 0 && library.reviewLimit <= 100) result.goal = library.reviewLimit;
   if (typeof library.playerName === 'string' && library.playerName.trim()) result.name = library.playerName.trim();
   const avatar = library.avatar === 'player' ? 'portrait-G' : library.avatar;
