@@ -24,7 +24,7 @@ export function newLesson(book, group, words, mode = 'learn', returnTo, dailyRev
   restore({ ...state, resume, parkedStations });
 }
 
-function recallQueue(words) {
+export function recallQueue(words) {
   return words.flatMap((word, index) => {
     const { exercise, context } = word;
     const kind = exercise === 'context' && context ? 'context'

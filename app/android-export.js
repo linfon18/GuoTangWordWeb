@@ -1,5 +1,6 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
-import { personalWordID } from './data.js';
+import { allWords, groups, personalWordID, wordsAt } from './data.js';
+import { recallQueue } from './lesson.js';
 import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey } from './store.js';
 
 function timestamp(value) {
@@ -34,7 +35,89 @@ function portableReceipt(draft, state, idFor, supported) {
   };
 }
 
-function makeArchive(state, editions) {
+const choiceKinds = new Set(['context', 'meaning', 'listen']);
+
+async function portableRound(draft, idFor, readGroups, readVocabulary) {
+  if (!Number.isSafeInteger(draft?.wordCount) || draft.wordCount < 1 || draft.finishedOn ||
+    draft.legacyStation || draft.returnTo) return null;
+  const { book, station, dailyReview, position, phase } = draft;
+  const ownerRows = await readGroups(book);
+  const isStation = Number.isSafeInteger(station) && station > 0;
+  if (!ownerRows.length || (!dailyReview && !isStation) ||
+    (isStation && !ownerRows.some(row => row.id === station))) return null;
+
+  const original = draft.queue;
+  const pending = original.slice(position);
+  let steps = pending;
+  if (phase === 'card') {
+    const recognized = draft.recognized || original.length;
+    const cards = original.slice(position, recognized).map(word => ({ ...word, questionKind: 'learn' }));
+    const exercises = original[0]?.questionKind === 'learn' ? original.slice(recognized) : recallQueue(original);
+    steps = [...cards, ...exercises];
+  }
+  if (!steps.length) return null;
+  const reviewing = Boolean(dailyReview);
+  const reviewEditions = Object.create(null);
+  const wordIDs = new Set();
+  const missed = new Set();
+  for (const word of draft.receiptWords || original) {
+    const id = idFor(word.book, word.id);
+    if (!id || !word.book || (!reviewing && word.book !== book)) return null;
+    if (wordIDs.has(id) && reviewEditions[id] !== word.book) return null;
+    wordIDs.add(id);
+    reviewEditions[id] = word.book;
+    if (word.recovered || draft.attempts?.[wordKey(word.book, word.id)]) missed.add(id);
+  }
+  const resolved = (draft.priorResolved || 0) + Object.keys(draft.results || {}).length;
+  if (new Set(steps.map(word => wordKey(word.book, word.id))).size !== draft.wordCount - resolved) return null;
+
+  const queue = [];
+  let selectedID;
+  for (const word of steps) {
+    const id = idFor(word.book, word.id);
+    const kind = word.questionKind;
+    const rows = word.book === book ? ownerRows : await readGroups(word.book);
+    const row = rows.find(row => row.words.includes(word.id));
+    if (!row || !wordIDs.has(id) || reviewEditions[id] !== word.book) return null;
+    if (!choiceKinds.has(kind)) {
+      if (!['learn', 'dictation', 'spell'].includes(kind)) return null;
+      queue.push({ id, kind });
+      continue;
+    }
+    const field = kind === 'context' ? 'term' : 'meaning';
+    const labelOf = candidate => candidate[field]?.trim();
+    const vocabulary = await readVocabulary(word.book, row.id);
+    const byLabel = new Map();
+    for (const candidate of vocabulary) {
+      const label = labelOf(candidate);
+      if (label && !byLabel.has(label)) byLabel.set(label, idFor(word.book, candidate.id));
+    }
+    const correct = labelOf(word);
+    if (correct) byLabel.set(correct, id);
+    const labels = word.questionOptions ||
+      (correct ? [...byLabel.keys()].filter(label => label !== correct).slice(0, 3) : []);
+    if (!word.questionOptions && correct) labels.splice(Math.floor(Math.random() * (labels.length + 1)), 0, correct);
+    const options = labels.map(label => byLabel.get(label));
+    if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) {
+      if (word.questionOptions || (!queue.length && (draft.answer || draft.selection))) return null;
+      queue.push({ id, kind: word.questionRetry ? 'spell' : 'dictation' });
+      continue;
+    }
+    if (!queue.length && draft.selection) selectedID = byLabel.get(draft.selection);
+    queue.push({ id, kind, options });
+  }
+  const chapter = station || ownerRows.find(row => row.words.includes(steps[0].id))?.id || ownerRows[0].id;
+  return {
+    chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: isStation,
+    total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
+    selectedID, spelling: draft.spelling || undefined,
+    answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,
+    consecutive: Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
+    earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+  };
+}
+
+async function makeArchive(state, editions) {
   const { settings } = state;
   const pictures = {};
   const pictureNames = new Map();
@@ -148,24 +231,50 @@ function makeArchive(state, editions) {
   const checkInPictures = Object.fromEntries(Object.entries(state.checkInPictures).map(([day, id]) => [day, idFor('custom', id)]));
   const firstStudyWords = Object.fromEntries(Object.entries(state.firstStudyWords).map(([day, id]) => [day, idFor('custom', id)]));
   const edition = state.book;
+  const rowCache = new Map();
+  const vocabularyCache = new Map();
+  const readGroups = book => {
+    if (!ok(book)) return [];
+    if (!rowCache.has(book)) rowCache.set(book, groups(book).catch(() => []));
+    return rowCache.get(book);
+  };
+  const readVocabulary = async (book, chapter) => {
+    if (!vocabularyCache.has(book)) vocabularyCache.set(book, allWords(book).catch(() => null));
+    const vocabulary = await vocabularyCache.get(book);
+    if (vocabulary) return vocabulary;
+    return wordsAt(book, chapter).then(({ byId }) => [...byId.values()]).catch(() => []);
+  };
   let omittedDrafts = 0;
   for (const [book, drafts] of [[edition, state], ...Object.entries(state.bookDrafts)]) {
-    const convert = draft => {
+    const convert = async draft => {
       if (!draft) return null;
-      const receipt = ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)
-        ? portableReceipt(draft, state, idFor, supported) : null;
-      if (!receipt) omittedDrafts++;
-      return receipt;
+      if (ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)) {
+        const key = draft.finishedOn ? 'receipt' : 'round';
+        const portable = draft.finishedOn ? portableReceipt(draft, state, idFor, supported)
+          : await portableRound(draft, idFor, readGroups, readVocabulary);
+        if (portable) return { key, portable };
+      }
+      omittedDrafts++;
+      return null;
     };
-    const current = convert(drafts.resume);
-    const pausedReview = convert(drafts.pausedReview);
-    const pausedStation = convert(drafts.pausedStation);
-    const parked = (drafts.parkedStations || []).map(convert).filter(Boolean).sort((a, b) => a.chapter - b.chapter);
-    const receipt = current || pausedStation || parked.shift();
-    if (receipt) journal(book).receipt = receipt;
-    if (current?.reviewing && pausedStation) journal(book).savedReceiptBeforeReview = pausedStation;
-    if (pausedReview) journal(book).pausedReview = { receipt: pausedReview };
-    if (parked.length) journal(book).parked = Object.fromEntries(parked.map(receipt => [receipt.chapter, { receipt }]));
+    const current = await convert(drafts.resume);
+    const pausedReview = await convert(drafts.pausedReview);
+    const pausedStation = await convert(drafts.pausedStation);
+    const parked = [];
+    for (const draft of drafts.parkedStations || []) {
+      const item = await convert(draft);
+      if (item) parked.push(item);
+    }
+    parked.sort((a, b) => a.portable.chapter - b.portable.chapter);
+    const active = current || pausedStation || parked.shift();
+    if (active) journal(book)[active.key] = active.portable;
+    if (current?.portable.reviewing && pausedStation) {
+      const key = pausedStation.key === 'round' ? 'savedRoundBeforeReview' : 'savedReceiptBeforeReview';
+      journal(book)[key] = pausedStation.portable;
+    }
+    if (pausedReview) journal(book).pausedReview = { [pausedReview.key]: pausedReview.portable };
+    if (parked.length) journal(book).parked = Object.fromEntries(parked.map(({ key, portable }) =>
+      [portable.chapter, { [key]: portable }]));
   }
   const archive = {
     edition, created: Date.now(), stationLayout: currentStationLayout, pictures,
@@ -188,7 +297,7 @@ function makeArchive(state, editions) {
 export async function androidArchiveFile(state, editions) {
   if (!globalThis.crypto?.subtle) throw new Error('请通过 HTTPS 或本机预览导出安卓旅行存档');
   if (state.stationLayout !== currentStationLayout || !editions.includes(state.book)) throw new Error('无法识别当前词书使用的站点版本');
-  const { archive, omittedDrafts } = makeArchive(state, editions);
+  const { archive, omittedDrafts } = await makeArchive(state, editions);
   const payload = JSON.stringify(archive);
   const sha256 = await androidArchiveChecksum(payload);
   const file = new File([JSON.stringify({ format: androidArchiveFormat, version: 1, payload, sha256 })],

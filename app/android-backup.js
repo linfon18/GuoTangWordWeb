@@ -99,6 +99,16 @@ const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
 const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
 
+function draftWords(draft, book, byBook, recovered) {
+  const words = [];
+  for (const id of new Set(list(draft.wordIDs))) {
+    const source = draft.reviewEditions?.[id] ?? book;
+    const word = byBook.get(source)?.ids.get(id);
+    if (word) words.push({ book: source, id: displayID(source, word), word, recovered: recovered.has(id) });
+  }
+  return words;
+}
+
 function importRound(round, book, byBook, byStation, historic) {
   const steps = list(round.queue);
   const total = round.total ?? round.count;
@@ -152,11 +162,13 @@ function importRound(round, book, byBook, byStation, historic) {
   const answer = !recognized && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
   const consecutive = Number.isSafeInteger(round.consecutive) && round.consecutive > 0 ? round.consecutive : 0;
   if (answer && !answer.correct) attempts[wordKey(queue[0].book, queue[0].id)] = 1;
+  const original = draftWords(round, book, byBook, missed);
+  const receiptWords = original.length >= total ? original.map(({ book, id, recovered }) => ({ book, id, recovered })) : undefined;
   return {
     book, station, type: review ? 'review' : recognized ? 'learn' : 'quiz', dailyReview: review,
     title: review ? '今日重逢' : group.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
     phase: recognized ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
-    priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore),
+    priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
     recognized: recognized || undefined, cardOffset: recognized ? total - recognized : undefined,
     answer, selection: answer ? undefined : selection,
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
@@ -177,14 +189,10 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
 
   const recovered = new Set(list(receipt.recovered));
   const wordIDs = new Set(list(receipt.wordIDs));
-  const receiptWords = [];
-  for (const id of wordIDs) {
-    const source = receipt.reviewEditions?.[id] ?? book;
-    const word = byBook.get(source)?.ids.get(id);
-    if (!word) continue;
+  const receiptWords = draftWords(receipt, book, byBook, recovered).map(({ word, ...entry }) => {
     study(finishedOn, familiarityKey(word), word);
-    receiptWords.push({ book: source, id: displayID(source, word), recovered: recovered.has(id) });
-  }
+    return entry;
+  });
   const missed = [...wordIDs].filter(id => recovered.has(id)).length;
   return {
     book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
