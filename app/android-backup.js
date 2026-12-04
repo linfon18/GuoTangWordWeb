@@ -204,14 +204,20 @@ export async function decodeAndroidBackup(archive) {
   }
 
   const importedHistory = new Map();
-  const study = (date, term, word) => {
-    if (!day(date) || typeof term !== 'string' || !term) return;
+  const study = (value, term, word) => {
+    const date = day(value);
+    if (!date || typeof term !== 'string' || !term) return;
     if (!importedHistory.has(date)) importedHistory.set(date, new Map());
     const seen = importedHistory.get(date);
     if (!seen.has(term)) seen.set(term, word || { id: `imported-${term}`, term, book: edition });
   };
   for (const [date, visits] of entries(library.visits)) {
     for (const visit of list(visits)) for (const term of list(visit?.terms)) study(date, term, findTerm(term, visit.bookID));
+  }
+  for (const [book, journal] of journals) {
+    for (const [date, terms] of entries(journal?.dayEdits)) {
+      for (const [term] of entries(terms)) study(date, term, findTerm(term, book));
+    }
   }
   for (const [date, terms] of entries(library.days)) {
     for (const term of list(terms)) study(date, term, findTerm(term, edition));
