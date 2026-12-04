@@ -8,7 +8,8 @@ let objectURL;
 let onPlaybackChange;
 let sampleDownload;
 let worker;
-let pending = new Map();
+let workerIdle;
+const pending = new Map();
 let effectsContext;
 let cueGeneration = 0;
 const effects = new Map();
@@ -30,6 +31,10 @@ function releasePlayer() {
 
 export function stopAudio() {
   generation++;
+  if (pending.size) {
+    worker?.postMessage({ id: generation });
+    for (const resolve of pending.values()) resolve();
+  }
   sampleDownload?.abort();
   sampleDownload = null;
   releasePlayer();
@@ -107,17 +112,22 @@ export function tapFeedback() {
   if (state.settings.haptics !== false) navigator.vibrate?.(10);
 }
 
-async function synthesis(text, id) {
+function releaseWorker() {
+  clearTimeout(workerIdle);
+  worker?.terminate();
+  worker = null;
+  for (const resolve of pending.values()) resolve();
+}
+
+async function synthesis(text, id, sourceID, term) {
   if (!('Worker' in window) || !('WebAssembly' in window)) return null;
   if (!worker) {
     worker = new Worker(new URL('./tts-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => pending.get(data.id)?.(data.bytes);
-    worker.onerror = () => {
-      worker.terminate();
-      worker = null;
-      [...pending.values()].forEach(resolve => resolve());
-    };
+    worker.onerror = releaseWorker;
   }
+  clearTimeout(workerIdle);
+  workerIdle = setTimeout(releaseWorker, 120_000);
   const voice = { us: 'slt', uk: 'awb', male: 'rms' }[state.settings.voice || 'us'];
   return new Promise(resolve => {
     const timeout = setTimeout(() => end(), 30000);
@@ -127,7 +137,7 @@ async function synthesis(text, id) {
       resolve(bytes ? new Blob([bytes], { type: 'audio/wav' }) : null);
     }
     pending.set(id, end);
-    worker.postMessage({ text, voice, id });
+    worker.postMessage({ text, voice, id, sourceID, term });
   });
 }
 
@@ -151,12 +161,14 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
   };
   const text = word[type] || word.term;
   if (!text) return;
+  const sourceID = word.sourceId || word.id;
+  const recordingType = type === 'review' && word.review === word.example ? 'example' : type;
   let blob;
   if (!state.settings.voice || state.settings.voice === 'us') {
-    blob = await media('Audio', `${word.sourceId || word.id}-${type}`).catch(() => null);
+    blob = await media('Audio', `${sourceID}-${recordingType}`).catch(() => null);
   }
   if (id !== generation) return;
-  if (!blob) blob = await synthesis(text, id).catch(() => null);
+  if (!blob) blob = await synthesis(text, id, sourceID, type === 'term').catch(() => null);
   if (id !== generation) return;
   if (blob) {
     try {

@@ -1,9 +1,9 @@
-const shell = 'fructose-shell-v74';
+const shell = 'fructose-shell-v75';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/lesson.js',
+  'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/lesson.js', 'app/kitten-voice.js',
   'app/reference.js', 'app/journal.js', 'app/check-in.js', 'app/tickets.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/station-layout.js',
   'app/android-backup.js', 'app/android-export.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
   'data/ArtFull-packs.json', 'data/meanings.json', 'data/review-art.json',

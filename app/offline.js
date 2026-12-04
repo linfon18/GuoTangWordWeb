@@ -1,8 +1,10 @@
 import { artPath, baseGroups, baseWords, json, mediaIndex, packPath, reviewArtKey, url, wordFiles } from './data.js';
 import { terrain } from './travel.js';
+import { kittenVoiceFiles } from './kitten-voice.js';
 
 const library = 'fructose-library-v1';
 const common = [
+  ...kittenVoiceFiles,
   'app/tts-worker.js', 'assets/tts/flite.wasm', 'assets/tts/wasi/debug.js', 'assets/tts/wasi/fd.js',
   'assets/tts/wasi/fs_mem.js', 'assets/tts/wasi/fs_opfs.js', 'assets/tts/wasi/index.js',
   'assets/tts/wasi/strace.js', 'assets/tts/wasi/wasi.js', 'assets/tts/wasi/wasi_defs.js',

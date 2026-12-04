@@ -1,0 +1,2 @@
+assets/tts/kitten/*.bin binary
+assets/tts/kitten/runtime/*.wasm binary
