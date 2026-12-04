@@ -946,26 +946,29 @@ async function act(element) {
     }
     download(file.name, file);
     toast('已导出旅行存档');
-  } else if (action === 'backup-android' || action === 'confirm-backup-android') {
-    let hasDraft = false;
-    mapStudyDrafts(state, draft => {
-      hasDraft ||= Boolean(draft);
-      return draft;
-    });
-    if (hasDraft && action === 'backup-android') {
-      showDialog('导出安卓旅行存档？', `<p>安卓格式暂不包含未结束的练习和待查看的结算。完整进度可以另存为网页旅行存档。</p>
-        <div class="actions">${button('取消', 'close', '')}${button('导出安卓存档', 'confirm-backup-android', 'download', 'btn primary')}</div>`);
-      return;
-    }
+  } else if (action === 'backup-android') {
     element.disabled = true;
     try {
-      const file = await androidArchiveFile(state, (await books()).map(book => book.id));
+      const { file, omittedDrafts } = await androidArchiveFile(state, (await books()).map(book => book.id));
+      if (!element.isConnected || route()[0] !== 'transfer') return;
+      if (omittedDrafts) {
+        androidExportPending = file;
+        showDialog('导出安卓旅行存档？', `<p>有 ${omittedDrafts} 份练习或结算只能通过网页旅行存档保留。</p>
+          <div class="actions">${button('取消', 'close', '')}${button('导出安卓存档', 'confirm-backup-android', 'download', 'btn primary')}</div>`);
+        dialog.dataset.view = 'android-export';
+        return;
+      }
       download(file.name, file);
-      if (action === 'confirm-backup-android' && element.isConnected && dialog.open) dialog.close();
       toast('已导出安卓旅行存档');
     } finally {
       element.disabled = false;
     }
+  } else if (action === 'confirm-backup-android' && androidExportPending) {
+    const file = androidExportPending;
+    androidExportPending = null;
+    download(file.name, file);
+    dialog.close();
+    toast('已导出安卓旅行存档');
   } else if (action === 'restore') {
     if (dialog.open) dialog.close();
     document.querySelector('#restore-file')?.click();
@@ -1021,6 +1024,7 @@ async function act(element) {
 }
 
 let restorePending;
+let androidExportPending;
 let restoreRead = 0;
 
 async function previewRestore(read) {
@@ -1203,7 +1207,10 @@ dialog.addEventListener('close', () => {
   if (!dialog.open && ['word-card', 'voice-samples'].includes(dialog.dataset.view)) stopAudio();
   offlineTask?.pending?.abort();
   offlineTask = null;
-  if (!dialog.open) restorePending = null;
+  if (!dialog.open) {
+    restorePending = null;
+    androidExportPending = null;
+  }
 });
 window.addEventListener('pagehide', () => {
   cancelArtSchedule?.();
@@ -1213,7 +1220,7 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
   restoreRead++;
-  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'check-in-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
+  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   render();

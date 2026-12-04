@@ -7,6 +7,33 @@ function timestamp(value) {
   return date.getTime() || undefined;
 }
 
+function portableReceipt(draft, state, idFor, supported) {
+  if (!draft?.finishedOn || draft.legacyStation || draft.returnTo) return null;
+  const { book, station, dailyReview, attempts } = draft;
+  if (!supported.has(book) || (!dailyReview && (!Number.isSafeInteger(station) || station < 1))) return null;
+  const issued = timestamp(draft.finishedOn);
+  if (!issued) return null;
+  const wordIDs = new Set();
+  const recovered = new Set();
+  const reviewEditions = Object.create(null);
+  for (const word of draft.receiptWords || draft.queue) {
+    if (!word.id || !supported.has(word.book) || (!dailyReview && word.book !== book)) return null;
+    const id = idFor(word.book, word.id);
+    if (wordIDs.has(id) && reviewEditions[id] !== word.book) return null;
+    wordIDs.add(id);
+    reviewEditions[id] = word.book;
+    if (word.recovered || attempts?.[wordKey(word.book, word.id)]) recovered.add(id);
+  }
+  const count = draft.wordCount ?? wordIDs.size;
+  if (!wordIDs.size || !Number.isSafeInteger(count) || count < 1) return null;
+  return {
+    issued, chapter: station || 1, reviewing: Boolean(dailyReview), count,
+    wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions,
+    earnedStamp: draft.earnedStamp === true, impressed: Boolean(station && state.stations[wordKey(book, station)]),
+    earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+  };
+}
+
 function makeArchive(state, editions) {
   const { settings } = state;
   const pictures = {};
@@ -121,7 +148,26 @@ function makeArchive(state, editions) {
   const checkInPictures = Object.fromEntries(Object.entries(state.checkInPictures).map(([day, id]) => [day, idFor('custom', id)]));
   const firstStudyWords = Object.fromEntries(Object.entries(state.firstStudyWords).map(([day, id]) => [day, idFor('custom', id)]));
   const edition = state.book;
-  return {
+  let omittedDrafts = 0;
+  for (const [book, drafts] of [[edition, state], ...Object.entries(state.bookDrafts)]) {
+    const convert = draft => {
+      if (!draft) return null;
+      const receipt = ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)
+        ? portableReceipt(draft, state, idFor, supported) : null;
+      if (!receipt) omittedDrafts++;
+      return receipt;
+    };
+    const current = convert(drafts.resume);
+    const pausedReview = convert(drafts.pausedReview);
+    const pausedStation = convert(drafts.pausedStation);
+    const parked = (drafts.parkedStations || []).map(convert).filter(Boolean).sort((a, b) => a.chapter - b.chapter);
+    const receipt = current || pausedStation || parked.shift();
+    if (receipt) journal(book).receipt = receipt;
+    if (current?.reviewing && pausedStation) journal(book).savedReceiptBeforeReview = pausedStation;
+    if (pausedReview) journal(book).pausedReview = { receipt: pausedReview };
+    if (parked.length) journal(book).parked = Object.fromEntries(parked.map(receipt => [receipt.chapter, { receipt }]));
+  }
+  const archive = {
     edition, created: Date.now(), stationLayout: currentStationLayout, pictures,
     library: {
       format: 6, activeBook: edition, completedGuide: state.guideComplete, journals, changes, progress, days, visits,
@@ -136,15 +182,17 @@ function makeArchive(state, editions) {
       effects: settings.effects !== false, haptics: settings.haptics !== false, phonetics: settings.phonetics !== false
     }
   };
+  return { archive, omittedDrafts };
 }
 
 export async function androidArchiveFile(state, editions) {
   if (!globalThis.crypto?.subtle) throw new Error('请通过 HTTPS 或本机预览导出安卓旅行存档');
   if (state.stationLayout !== currentStationLayout || !editions.includes(state.book)) throw new Error('无法识别当前词书使用的站点版本');
-  const payload = JSON.stringify(makeArchive(state, editions));
+  const { archive, omittedDrafts } = makeArchive(state, editions);
+  const payload = JSON.stringify(archive);
   const sha256 = await androidArchiveChecksum(payload);
   const file = new File([JSON.stringify({ format: androidArchiveFormat, version: 1, payload, sha256 })],
     `果糖安卓旅行存档-${dateKey()}.json`, { type: 'application/json' });
   if (file.size > 25000000) throw new Error('存档超过 25 MB');
-  return file;
+  return { file, omittedDrafts };
 }
