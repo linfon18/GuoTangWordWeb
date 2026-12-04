@@ -1,6 +1,6 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
 import { allWords, groups, personalWordID, reviewStation, wordsAt } from './data.js';
-import { prepareLessonOptions, recallQueue } from './lesson.js';
+import { answerSelection, prepareLessonOptions, recallQueue } from './lesson.js';
 import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey } from './store.js';
 
 function timestamp(value) {
@@ -80,6 +80,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
 
   const queue = [];
   let selectedID;
+  const selection = exportDraft.answer ? answerSelection(exportDraft.answer) : exportDraft.selection;
   for (const word of steps) {
     const id = idFor(word.book, word.id);
     const kind = word.questionKind;
@@ -94,7 +95,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
     if (word.questionOptions?.length === 4 && word.questionOptionRefs?.length === 4) {
       const options = word.questionOptionRefs.map(ref => ref?.id && idFor(word.book, ref.id));
       if (options.every(Boolean) && options.includes(id) && new Set(options).size === 4) {
-        if (!queue.length && exportDraft.selection) selectedID = options[word.questionOptions.indexOf(exportDraft.selection)];
+        if (!queue.length && selection != null) selectedID = options[word.questionOptions.indexOf(selection)];
         queue.push({ id, kind, options });
         continue;
       }
@@ -112,7 +113,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
     const labels = word.questionOptions || [];
     const options = labels.map(label => byLabel.get(label));
     if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) return null;
-    if (!queue.length && exportDraft.selection) selectedID = byLabel.get(exportDraft.selection);
+    if (!queue.length && selection != null) selectedID = byLabel.get(selection);
     queue.push({ id, kind, options });
   }
   const chapter = reviewing ? reviewStation(ownerRows, draft).id : station;

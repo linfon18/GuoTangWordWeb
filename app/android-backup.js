@@ -166,6 +166,7 @@ function importRound(round, book, byBook, byStation, historic) {
   const correct = round.answer?.correct ?? round.correct;
   const value = round.answer?.typed ?? round.given;
   const answer = !recognized && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
+  if (answer && !['spell', 'dictation'].includes(queue[0].questionKind)) answer.selection = selection ?? null;
   const consecutive = Number.isSafeInteger(round.consecutive) && round.consecutive > 0 ? round.consecutive : 0;
   if (answer && !answer.correct) attempts[wordKey(queue[0].book, queue[0].id)] = 1;
   const original = draftWords(round, book, byBook, missed);

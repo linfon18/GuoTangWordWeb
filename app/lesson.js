@@ -250,10 +250,11 @@ export async function lessonView(lesson, sentence) {
     const listening = mode === 'listen' || mode === 'dictation';
     const flip = mode === 'flip' || (mode === 'context' && !context);
     const options = !spelling && !flip ? word.questionOptions || await lessonOptions(lesson, word, mode) : [];
+    const selectedOption = answered ? answerSelection(chosen) : lesson.selection;
     const optionsView = options.map((option, i) => {
       const answer = mode === 'context' ? word.term : word.meaning;
-      const style = !answered ? '' : option === answer.trim() ? 'right' : chosen.value === option ? 'wrong' : '';
-      const selected = (answered ? chosen.value : lesson.selection) === option;
+      const selected = selectedOption === option;
+      const style = !answered ? '' : option === answer.trim() ? 'right' : selected ? 'wrong' : '';
       const letter = String.fromCharCode(65 + i);
       return `<button type="button" data-action="answer/${i}" data-value="${esc(option)}" class="option ${style}"
         aria-pressed="${selected}" ${answered ? 'disabled' : ''}>
@@ -346,6 +347,10 @@ function missedLight(lesson, key) {
   return lesson.auditKeys?.includes(key) ? 'yellow' : 'red';
 }
 
+export function answerSelection(answer) {
+  return answer.selection === undefined ? answer.value : answer.selection;
+}
+
 export function grade(value, direct) {
   const lesson = state.resume;
   const word = lesson.queue[lesson.position];
@@ -355,6 +360,7 @@ export function grade(value, direct) {
   const correct = direct ?? (written ? acceptsSpelling(value, word)
     : value === (mode === 'context' ? word.term : word.meaning ?? '').trim());
   lesson.answer = { value, correct };
+  if (!written) lesson.answer.selection = direct == null ? lesson.selection ?? null : null;
   if (!lesson.answer.correct && lesson.wordCount != null) {
     const key = wordKey(word.book, word.id);
     lesson.attempts[key] = 1;
