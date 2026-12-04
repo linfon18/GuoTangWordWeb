@@ -28,12 +28,13 @@ export async function upgradeStationLayout(save) {
       tickets[id] = { ...ticket, id: direct ? destination : ticket.id, destination };
     }
   }
-  if (save.resume?.station) {
-    const { book, station } = save.resume;
+  for (const draft of [save.resume, save.pausedStation, save.pausedReview]) {
+    if (!draft?.station) continue;
+    const { book, station } = draft;
     if (layouts[book]) {
       const destination = layouts[book].legacy[station];
-      save.resume.legacyStation = station;
-      if (destination) save.resume.station = destination;
+      draft.legacyStation = station;
+      if (destination) draft.station = destination;
     }
   }
   save.stations = stations;

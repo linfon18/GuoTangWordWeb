@@ -140,9 +140,9 @@ export async function lessonSentence(lesson) {
 export async function lessonView(lesson, sentence) {
   if (!lesson) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
   const word = lesson.queue[lesson.position];
-  const total = Object.keys(lesson.results).length;
+  const total = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
   if (!word) {
-    const correct = Object.values(lesson.results).filter(Boolean).length;
+    const correct = (lesson.priorCorrect || 0) + Object.values(lesson.results).filter(Boolean).length;
     const ticket = lesson.station && state.tickets[stageKey(lesson.book, lesson.station)];
     return `<section class="lesson-finish">${art(lesson.art || 'guide-mail')}
       <div>${icon('award')}<h1>${lesson.station ? '本站练习结束' : '本轮复习结束'}</h1>
@@ -237,7 +237,7 @@ export async function lessonView(lesson, sentence) {
         ` : ''}</div>`;
   }
   const count = lesson.wordCount ?? lesson.queue.length - Object.keys(lesson.attempts).length;
-  const progress = quiz ? total : lesson.position;
+  const progress = quiz ? total : lesson.position + (lesson.cardOffset || 0);
   const holes = Math.min(5, count);
   const strip = Array.from({ length: holes }, (_, i) =>
     `<i style="--fill:${Math.min(1, Math.max(0, progress * holes / count - i)) * 100}%"></i>`).join('');
@@ -350,7 +350,9 @@ export function nextCard() {
 
 export function enterQuiz() {
   const lesson = state.resume;
-  if (lesson.phase === 'card' && lesson.wordCount != null) lesson.queue = recallQueue(lesson.queue);
+  if (lesson.phase === 'card' && lesson.wordCount != null) {
+    lesson.queue = lesson.queue[0]?.questionKind === 'learn' ? lesson.queue.slice(lesson.recognized) : recallQueue(lesson.queue);
+  }
   lesson.phase = 'quiz';
   lesson.position = 0;
   save();

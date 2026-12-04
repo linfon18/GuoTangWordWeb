@@ -278,7 +278,8 @@ function stopLessonVoice() {
 
 function scheduleNextLessonArt(lesson, version) {
   if (lesson?.phase !== 'card') return;
-  const key = lesson.queue[lesson.position + 1]?.art;
+  const next = lesson.queue[lesson.position + 1];
+  const key = next?.questionKind ? next.questionKind === 'learn' && next.art : next?.art;
   if (!key) return;
 
   function warmNextArt() {

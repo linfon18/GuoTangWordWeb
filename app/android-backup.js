@@ -86,6 +86,80 @@ function personalWord(word, book, pictures) {
   return value;
 }
 
+function draftSources(journal) {
+  return [journal, journal?.pausedReview, ...entries(journal?.parked).map(([, draft]) => draft)].filter(isObject);
+}
+
+const roundFields = ['round', 'savedRoundBeforeReview', 'interruptedRound'];
+const receiptFields = ['receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
+const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
+
+function importRound(round, book, byBook, byStation, historic) {
+  const steps = list(round.queue);
+  const total = round.total ?? round.count;
+  const resolved = round.resolved ?? round.done;
+  const chapter = round.chapter;
+  const review = round.reviewing ?? round.review;
+  const station = review ? null : chapter;
+  const destination = historic[book]?.legacy[chapter] || chapter;
+  const group = byStation.get(book)?.get(destination);
+  if (!steps.length || !Number.isSafeInteger(total) || !Number.isSafeInteger(resolved) ||
+      resolved < 0 || resolved >= total || typeof review !== 'boolean' || (!review && !group)) return null;
+
+  const wordBook = id => Object.hasOwn(round.reviewEditions || {}, id) ? round.reviewEditions[id] : book;
+  const displayWord = word => word.book === 'custom' ? { ...word, id: personalWordID(word) } : word;
+  const queue = [];
+  const missed = new Set(list(round.missed));
+  const attempts = {};
+  let recognized = 0;
+  let selection;
+  for (const step of steps) {
+    if (!questionKinds.has(step?.kind)) return null;
+    const ids = byBook.get(wordBook(step.id))?.ids;
+    const source = ids?.get(step.id);
+    if (!source) return null;
+    const word = displayWord(source);
+    const question = { ...word, questionKind: step.kind, meaning: word.meaning || '' };
+    if (missed.has(step.id)) attempts[wordKey(word.book, word.id)] = 1;
+    if (step.kind === 'learn') {
+      if (review || recognized !== queue.length) return null;
+      recognized++;
+    } else if (['meaning', 'listen', 'context'].includes(step.kind)) {
+      const options = list(step.options);
+      const field = step.kind === 'context' ? 'term' : 'meaning';
+      if (options.length !== 4 || !options.includes(step.id)) return null;
+      const labels = options.map(id => ids.get(id)?.[field]?.trim());
+      if (labels.some(label => !label) || new Set(labels).size !== labels.length) return null;
+      question.questionOptions = labels;
+      if (!queue.length) {
+        const index = options.indexOf(round.selectedID ?? round.selected);
+        if (index !== -1) selection = labels[index];
+      }
+    }
+    queue.push(question);
+  }
+  if (recognized > total || recognized === queue.length) return null;
+  const pending = new Set(steps.map(step => step.id));
+  if (pending.size !== total - resolved) return null;
+  const wrongBefore = [...missed].filter(id => !pending.has(id)).length;
+  const correct = round.answer?.correct ?? round.correct;
+  const value = round.answer?.typed ?? round.given;
+  const answer = !recognized && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
+  const consecutive = Number.isSafeInteger(round.consecutive) && round.consecutive > 0 ? round.consecutive : 0;
+  if (answer && !answer.correct) attempts[wordKey(queue[0].book, queue[0].id)] = 1;
+  return {
+    book, station, type: review ? 'review' : recognized ? 'learn' : 'quiz', dailyReview: review,
+    title: review ? '今日重逢' : group.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
+    phase: recognized ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
+    priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore),
+    recognized: recognized || undefined, cardOffset: recognized ? total - recognized : undefined,
+    answer, selection: answer ? undefined : selection,
+    spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
+      ? round.spelling : undefined,
+    streak: answer?.correct === false ? 0 : consecutive + Number(answer?.correct === true)
+  };
+}
+
 export async function decodeAndroidBackup(archive) {
   const payload = await unpack(archive);
   const { library } = payload;
@@ -130,6 +204,15 @@ export async function decodeAndroidBackup(archive) {
   }
   for (const [, visits] of entries(library.visits)) {
     for (const visit of list(visits)) if (catalog.has(visit?.bookID)) origins.add(visit.bookID);
+  }
+  for (const [, journal] of journals) {
+    for (const source of draftSources(journal)) {
+      for (const field of roundFields) {
+        for (const [, book] of entries(source[field]?.reviewEditions)) {
+          if (catalog.has(book)) origins.add(book);
+        }
+      }
+    }
   }
   const personal = library.changes.custom;
   const removed = new Set(list(personal?.removed));
@@ -279,15 +362,28 @@ export async function decodeAndroidBackup(archive) {
     days[date] = [...words.values()].map(ensureRecord);
   }
   const notices = [];
-  const draftFields = ['round', 'receipt', 'savedRoundBeforeReview', 'savedReceiptBeforeReview', 'interruptedRound', 'interruptedReceipt', 'pausedReview'];
-  if (journals.some(([, journal]) => draftFields.some(key => journal[key]))) notices.push('未结束的练习');
+  const activeJournal = library.journals[edition] || {};
+  const importedRounds = new Set();
+  const convert = round => {
+    if (!isObject(round)) return null;
+    const draft = importRound(round, edition, byBook, byStation, historic);
+    if (draft) importedRounds.add(round);
+    return draft;
+  };
+  const resume = convert(activeJournal.round);
+  const pausedReview = !resume?.dailyReview ? convert(activeJournal.pausedReview?.round) : null;
+  const pausedStation = resume?.dailyReview
+    ? convert(activeJournal.savedRoundBeforeReview ?? activeJournal.interruptedRound) : null;
+  if (journals.some(([, journal]) => draftSources(journal).some(source =>
+    roundFields.some(field => source[field] && !importedRounds.has(source[field])) ||
+    receiptFields.some(field => source[field])))) notices.push('部分练习或结算');
   if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
   if (list(library.souvenirLetters).length) notices.push('赞助感谢信');
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days, reviewed,
-      checkInPictures: library.checkInPictures,
+      checkInPictures: library.checkInPictures, resume, pausedReview, pausedStation,
       settings: preferences(library, payload.preferences, pictures)
     },
     notices
