@@ -1,6 +1,6 @@
 import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
-import { portraitMap, stageKey, wordRows } from './travel.js';
+import { portraitMap, wordRows } from './travel.js';
 import { pocketTickets } from './tickets.js';
 
 export function journalHome(catalog, atlas) {
@@ -42,17 +42,6 @@ export function journalHome(catalog, atlas) {
         `<span>${art(ticket.art || 'guide-mail')}<strong>${esc(ticket.name)}</strong></span>`).join('') : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
       <div class="journal-pocket-tab">${icon('ticket')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div></a>
   </div>`;
-}
-
-export function journalAlbum(book, stations) {
-  return `<div class="journal-collection">${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}
-    ${title('旅行集章册', book.label)}
-    <div class="journal-stamps">${stations.map(row => {
-      const key = stageKey(book.id, row.id);
-      const stamped = Boolean(state.stations[key]);
-      return `<a href="#station/${book.id}/${row.id}"${stamped ? ' class="stamped"' : ''}>
-        ${icon(stamped ? 'award' : 'map-pin')}<strong>${esc(row.title)}</strong><small>${stamped ? '已盖章' : `第 ${esc(row.id)} 站`}</small></a>`;
-    }).join('') || '<p>这本词书还没有站点</p>'}</div></div>`;
 }
 
 export function journalView(tab, month, records) {

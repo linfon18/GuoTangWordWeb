@@ -236,6 +236,7 @@ export async function decodeAndroidBackup(archive) {
   const records = Object.create(null);
   const shared = Object.create(null);
   const stations = Object.create(null);
+  const albumPictures = Object.create(null);
   const stampActors = Object.create(null);
   const tickets = Object.create(null);
   const days = Object.create(null);
@@ -410,6 +411,10 @@ export async function decodeAndroidBackup(archive) {
     for (const [id, actor] of entries(journal.stampActors)) {
       if (/^[1-9]\d*$/.test(id) && ['G', 'P', 'S'].includes(actor)) stampActors[wordKey(book, id)] = actor;
     }
+    for (const [id, wordID] of entries(journal.albumPictures)) {
+      const picture = displayID(book, ids.get(wordID));
+      if (/^[1-9]\d*$/.test(id) && picture) albumPictures[wordKey(book, id)] = picture;
+    }
     const stickers = new Set(list(journal.stickers).map(String));
     const stamped = new Set([...stickers, ...entries(journal.ticketDates).map(([id]) => id)]);
     for (const id of stamped) {
@@ -492,7 +497,7 @@ export async function decodeAndroidBackup(archive) {
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
-      saved, custom, bookChanges, pictures, records, lights: shared, stations, stampActors, tickets, days,
+      saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
       festivalRemainder: library.festivalRemainder,

@@ -209,6 +209,13 @@ async function makeArchive(state, editions) {
     if (!ok(book) || !/^[1-9]\d*$/.test(station) || !date) continue;
     (journal(book).ticketDates ||= {})[station] = date;
   }
+  for (const [key, wordID] of Object.entries(state.albumPictures || {})) {
+    const [book, station] = key.split('/');
+    const picture = idFor(book, wordID);
+    if (ok(book) && /^[1-9]\d*$/.test(station) && picture) {
+      (journal(book).albumPictures ||= {})[station] = picture;
+    }
+  }
   for (const [key, actor] of Object.entries(state.stampActors || {})) {
     const [book, station] = key.split('/');
     if (ok(book) && /^[1-9]\d*$/.test(station) && ['G', 'P', 'S'].includes(actor)) {

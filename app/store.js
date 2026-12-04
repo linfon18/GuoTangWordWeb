@@ -13,6 +13,7 @@ const defaults = () => ({
   records: {},
   lights: {},
   stations: {},
+  albumPictures: {},
   stampActors: {},
   saved: {},
   custom: {},
@@ -101,11 +102,13 @@ export function decodeBackup(text) {
   for (const [key, src] of Object.entries(value.pictures || {})) {
     if (/^drawing-[\w-]+$/.test(key) && isPicture(src)) result.pictures[key] = src;
   }
-  if (validObject(value.stampActors)) {
-    for (const [key, actor] of Object.entries(value.stampActors)) {
+  for (const field of ['stampActors', 'albumPictures']) {
+    if (!validObject(value[field])) continue;
+    for (const [key, choice] of Object.entries(value[field])) {
       const [book, station, extra] = key.split('/');
-      if (extra === undefined && bookID.test(book) && /^[1-9]\d*$/.test(station) && ['G', 'P', 'S'].includes(actor)) {
-        result.stampActors[key] = actor;
+      if (extra !== undefined || !bookID.test(book) || !/^[1-9]\d*$/.test(station)) continue;
+      if (field === 'stampActors' ? ['G', 'P', 'S'].includes(choice) : typeof choice === 'string' && choice) {
+        result[field][key] = choice;
       }
     }
   }

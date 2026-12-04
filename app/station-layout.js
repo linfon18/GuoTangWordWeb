@@ -6,8 +6,10 @@ export async function upgradeStationLayout(save) {
   const layouts = await json('data/station-layout.json');
   const priorStations = save.stations;
   const priorActors = save.stampActors || {};
+  const priorPictures = save.albumPictures || {};
   const stations = {};
   const stampActors = {};
+  const albumPictures = {};
   const tickets = {};
 
   for (const [book, layout] of Object.entries(layouts)) {
@@ -16,6 +18,8 @@ export async function upgradeStationLayout(save) {
       if (dates.every(Boolean)) stations[`${book}/${station}`] = Math.max(...dates);
       const actor = chapters.map(chapter => priorActors[`${book}/${chapter}`]).find(Boolean);
       if (actor) stampActors[`${book}/${station}`] = actor;
+      const picture = chapters.map(chapter => priorPictures[`${book}/${chapter}`]).find(Boolean);
+      if (picture) albumPictures[`${book}/${station}`] = picture;
     }
   }
   for (const [key, value] of Object.entries(priorStations)) {
@@ -23,6 +27,9 @@ export async function upgradeStationLayout(save) {
   }
   for (const [key, actor] of Object.entries(priorActors)) {
     if (key.startsWith('custom/')) stampActors[key] = actor;
+  }
+  for (const [key, picture] of Object.entries(priorPictures)) {
+    if (key.startsWith('custom/')) albumPictures[key] = picture;
   }
   for (const [key, ticket] of Object.entries(save.tickets)) {
     const layout = layouts[ticket.book];
@@ -44,6 +51,7 @@ export async function upgradeStationLayout(save) {
   Object.assign(save, drafts);
   save.stations = stations;
   save.stampActors = stampActors;
+  save.albumPictures = albumPictures;
   save.tickets = tickets;
   save.stationLayout = currentStationLayout;
   return true;

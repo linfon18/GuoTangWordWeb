@@ -7,7 +7,8 @@ import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, 
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
+import { journalHome, journalView, settingsView } from './journal.js';
+import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
@@ -37,6 +38,7 @@ let updateStationProgress;
 let wordShelf;
 let wordCatalog;
 let openTicket;
+let stopAlbum;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
@@ -78,6 +80,8 @@ function syncArtworkDensity() {
 
 async function render(keepScroll = false, previousWord = null) {
   cancelWordTurn?.();
+  stopAlbum?.();
+  stopAlbum = undefined;
   wordCatalog?.stop();
   wordCatalog = null;
   cancelArtSchedule?.();
@@ -193,7 +197,10 @@ async function render(keepScroll = false, previousWord = null) {
     else if (page === 'journal' && !arg) markup = journalHome(catalog, await atlas());
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
-      markup = journalAlbum(book, await groups(book.id));
+      const [stations, design] = await Promise.all([groups(book.id), atlas()]);
+      const spec = design.books[book.id];
+      markup = albumView(book, spec, stations);
+      setup = () => { stopAlbum = setupAlbum(main, book, spec, stations); };
     } else if (page === 'journal' && arg === 'ticket') {
       const detail = await ticketView(extra, catalog);
       markup = detail.markup;
@@ -242,7 +249,7 @@ async function render(keepScroll = false, previousWord = null) {
     refreshWordEditor = null;
     setTheme();
     document.body.dataset.page = page;
-    document.body.dataset.view = page === 'journal' && arg === 'ticket' ? 'ticket-detail' : '';
+    document.body.dataset.view = page === 'journal' ? ({ ticket: 'ticket-detail', album: 'album' })[arg] || '' : '';
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
     sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
@@ -1310,7 +1317,7 @@ document.addEventListener('input', event => {
 });
 
 dialog.addEventListener('click', event => {
-  if (event.target === dialog && ['word-card', 'check-in-picker'].includes(dialog.dataset.view)) {
+  if (event.target === dialog && ['word-card', 'check-in-picker', 'album-picture', 'album-picker', 'album-pages'].includes(dialog.dataset.view)) {
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) {
@@ -1335,6 +1342,8 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopAlbum?.();
+  stopAlbum = undefined;
   stopCues();
   turningWord = null;
   cancelWordTurn?.();
@@ -1345,7 +1354,8 @@ window.addEventListener('pagehide', () => {
   stopLessonVoice();
 });
 window.addEventListener('pageshow', event => {
-  if (event.persisted && route()[0] === 'catalog') render();
+  const [page, view] = route();
+  if (event.persisted && (page === 'catalog' || (page === 'journal' && view === 'album'))) render();
 });
 window.addEventListener('resize', syncArtworkDensity);
 window.visualViewport?.addEventListener('resize', syncStudyKeyboard);
