@@ -1623,6 +1623,17 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .ticket-face :is(img, .ticket-art-copy), .ticket-face::before { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
 .ticket-face :is(img, .ticket-art-copy) { z-index: -2; object-fit: cover; }
 .ticket-face::before { content: ""; background: linear-gradient(#0002, #0001, #000c); }
+.ticket-detail-view > .ticket-face {
+  border-radius: 3.333% / 6.567%;
+  mask-image: radial-gradient(ellipse 2.222% 4.378% at left center, transparent 97%, #000),
+    radial-gradient(ellipse 2.222% 4.378% at right center, transparent 97%, #000);
+  mask-composite: intersect;
+}
+.ticket-detail-view > .ticket-face::before { background: linear-gradient(#00000016, #0000000a, #000000cb); }
+.ticket-detail-view > .ticket-face::after {
+  content: ""; position: absolute; inset: 2.736% 1.389%;
+  border: 1px solid #ffffff72; border-radius: 2.857% / 5.78%; pointer-events: none;
+}
 .ticket-face-label {
   position: absolute; top: 12px; left: 17px; background: #000a;
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px;

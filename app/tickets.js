@@ -99,8 +99,8 @@ function thanksSeal(motif, ink) {
   return `<span class="ticket-thanks-motif" style="--seal-ink:${ink}" aria-hidden="true"><canvas data-motif="${esc(motif)}"></canvas></span>`;
 }
 
-export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink }) {
-  return `<div class="ticket-face${locked ? ' ticket-face-locked' : ''}">${source ? art(source) : ''}
+export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink, full = false }) {
+  return `<div class="ticket-face${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
     ${locked ? '<span class="ticket-locked-label">未收藏</span>' : ''}
@@ -298,7 +298,7 @@ function thanksView(key, ticket, returnRoute) {
     ...face, key, ticket, illustrations: [],
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
-      ${ticketFace(face)}
+      ${ticketFace({ ...face, full: true })}
       <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
       <section class="thanks-letter" style="--seal-ink:${face.ink}">
         <header><span>${icon('mail')} 果糖的感谢信</span>
@@ -353,7 +353,7 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
     key, ticket, label, name, serial, mark, glyph, source, illustrations, byId, phonetics, selectedArt: word?.id,
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
-      ${ticketFace({ source, label, name, serial, mark, glyph })}
+      ${ticketFace({ source, label, name, serial, mark, glyph, full: true })}
       <div class="ticket-detail-actions">
         ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
         ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
@@ -404,30 +404,64 @@ export function showTicketPicker(detail) {
   decorateImages(dialog);
 }
 
+function roundedTicketRect(context, x, y, width, height, radius) {
+  const right = x + width;
+  const bottom = y + height;
+  context.moveTo(x + radius, y);
+  context.arcTo(right, y, right, bottom, radius);
+  context.arcTo(right, bottom, x, bottom, radius);
+  context.arcTo(x, bottom, x, y, radius);
+  context.arcTo(x, y, right, y, radius);
+  context.closePath();
+}
+
 export async function printTicket(ticket) {
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 548;
   const context = canvas.getContext('2d');
-  context.scale(3, 3);
+  context.scale(3, canvas.height / 183);
+  context.fillStyle = getComputedStyle(document.documentElement).colorScheme === 'dark' ? '#000' : '#fff';
+  context.fillRect(0, 0, 360, 183);
+  context.beginPath();
+  roundedTicketRect(context, 0, 0, 360, 183, 12);
+  for (const x of [0, 360]) {
+    context.moveTo(x + 8, 91.5);
+    context.arc(x, 91.5, 8, 0, 2 * Math.PI);
+  }
+  context.clip('evenodd');
   context.fillStyle = '#213a40';
   context.fillRect(0, 0, 360, 183);
-  drawArt(context, await loadArt(ticket.source).catch(() => null), 0, 0, 360, 183);
+  drawArt(context, await loadArt(ticket.source, true).catch(() => null), 0, 0, 360, 183);
   const shade = context.createLinearGradient(0, 0, 0, 183);
-  shade.addColorStop(0, '#0002');
-  shade.addColorStop(.45, '#0001');
-  shade.addColorStop(1, '#000c');
+  shade.addColorStop(0, '#00000016');
+  shade.addColorStop(.5, '#0000000a');
+  shade.addColorStop(1, '#000000cb');
   context.fillStyle = shade;
   context.fillRect(0, 0, 360, 183);
-  context.fillStyle = '#000a';
+  context.fillStyle = '#0009';
   context.font = '700 13px sans-serif';
-  context.fillRect(17, 12, Math.min(295, context.measureText(ticket.label).width + 22), 24);
+  context.beginPath();
+  roundedTicketRect(context, 17, 12, Math.min(295, context.measureText(ticket.label).width + 22), 24, 12);
+  context.fill();
   context.fillStyle = '#fff';
   context.fillText(ticket.label, 28, 29, 270);
   context.font = '700 24px sans-serif';
   context.fillText(ticket.name, 17, 151, 260);
   context.font = '700 10px monospace';
   context.fillText(ticket.serial, 17, 166, 260);
+  context.save();
+  printTicketStamp(context, ticket);
+  context.restore();
+  context.strokeStyle = '#ffffff72';
+  context.lineWidth = .75;
+  context.beginPath();
+  roundedTicketRect(context, 5, 5, 350, 173, 10);
+  context.stroke();
+  return new Promise(resolve => canvas.toBlob(resolve));
+}
+
+function printTicketStamp(context, ticket) {
   if (ticket.motif) {
     const motif = document.createElement('canvas');
     drawThanksMotif(motif, ticket.motif, 25);
@@ -442,7 +476,7 @@ export async function printTicket(ticket) {
     context.ellipse(0, 0, 17, 17.5, 0, 0, Math.PI * 2);
     context.stroke();
     context.drawImage(motif, -12.5, -12.5, 25, 25);
-    return new Promise(resolve => canvas.toBlob(resolve));
+    return;
   }
   context.translate(314, 144);
   context.rotate(-8 * Math.PI / 180);
@@ -470,5 +504,4 @@ export async function printTicket(ticket) {
     context.font = '700 8px monospace';
     context.fillText(ticket.mark, 0, 13, 45);
   }
-  return new Promise(resolve => canvas.toBlob(resolve));
 }
