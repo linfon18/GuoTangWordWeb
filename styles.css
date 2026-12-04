@@ -1043,9 +1043,16 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 .catalog-search { width: 100%; min-height: 44px; padding: 8px 14px; font-size: 17px; }
 .catalog-coverage { color: var(--muted); font-size: 13px; }
 .catalog-deck {
-  min-width: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
+  position: relative; min-width: 0; overflow: clip; touch-action: pan-y pinch-zoom;
+}
+.catalog-track { position: absolute; inset: 0; transform: translateX(var(--catalog-offset, 0px)); }
+.catalog-slide {
+  position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
+  transform: translateX(calc(var(--position) * (100% - var(--catalog-overlap, 0px))));
   scrollbar-width: none; padding: 2px 2px 8px;
 }
+.catalog-slide[inert] { pointer-events: none; }
+.catalog-slide img { -webkit-user-drag: none; }
 .catalog-deck:focus-visible { outline-offset: -2px; }
 .catalog-deck > p { text-align: center; color: var(--muted); padding: 24px 8px; }
 .catalog-card {
@@ -1099,6 +1106,8 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
     padding: calc(6px + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .catalog-head { padding-inline: 18px; }
+  .catalog-deck { --catalog-overlap: 14px; }
+  .catalog-slide { padding-inline: 20px; }
   .catalog-dock { display: none; }
 }
 @media (orientation: portrait) {
