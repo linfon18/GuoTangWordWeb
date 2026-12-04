@@ -347,6 +347,7 @@ async function makeArchive(state, editions) {
     edition, created: Date.now(), stationLayout: currentStationLayout, pictures,
     library: {
       format: 6, activeBook: edition, completedGuide: state.guideComplete, journals, changes, progress, days, visits,
+      earlierCounts: state.earlierCounts,
       reviewed: state.reviewed, checkInPictures, firstStudyWords, hasSettled: state.hasSettled,
       souvenirLetters,
       homeTicketIDs: pins.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([pin]) => pin),

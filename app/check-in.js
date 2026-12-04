@@ -1,10 +1,10 @@
 import { decorateImages, json, wordPhonetic } from './data.js';
-import { dateKey, playerAvatar, restore, state, streak } from './store.js';
+import { dateKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
 import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
 export function checkInView(day, settlement = false, origin = 'calendar') {
   const entries = state.days[day] || [];
-  const count = entries.length;
+  const count = studyDayCount(day);
   const consecutive = streak(new Date(`${day}T12:00:00`));
   const records = entries.map(key => state.records[key]).filter(Boolean);
   const choices = records.filter(word => word.art && word.id).sort((a, b) => {

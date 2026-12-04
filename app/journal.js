@@ -1,4 +1,4 @@
-import { dateKey, playerAvatar, readingRates, state, streak } from './store.js';
+import { dateKey, playerAvatar, readingRates, state, streak, studyDayCount } from './store.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
@@ -19,13 +19,13 @@ export function journalHome(catalog, atlas, pocket) {
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + index);
     const key = dateKey(date);
-    const count = state.days[key]?.length || 0;
+    const count = studyDayCount(key);
     const className = `${key === today ? 'today' : ''}${count ? ' studied' : ''}`;
     return `<button type="button" data-action="check-in/${key}/journal" class="${className}" style="--day-index:${index}" aria-label="${key}，${count} 个词">
       <span class="week-star" aria-hidden="true">${count ? '★' : '✦'}</span>
       <small>${'日一二三四五六'[date.getDay()]}</small><strong>${date.getDate()}</strong><small>${count ? `${count}词` : '·'}</small></button>`;
   }).join('');
-  const count = state.days[today]?.length || 0;
+  const count = studyDayCount(today);
   const checkIn = count ? journalCheckIn('生成今日签到卡', today, count, 'journal') : '今天背了 0 个词';
   const stampKeys = new Set([...Object.keys(state.stations),
     ...Object.entries(state.tickets).filter(([key, ticket]) => key === `${ticket.book}/${ticket.id}`).map(([key]) => key)]);
@@ -120,14 +120,18 @@ function calendarView(selection) {
     const dateInMonth = monthDay(month);
     dateInMonth.setDate(number);
     const cell = dateKey(dateInMonth);
-    const count = state.days[cell]?.length || 0;
+    const count = studyDayCount(cell);
     return `<a class="day${count ? ' studied' : ''}" href="#journal/days/${cell}"
       ${cell === key ? 'aria-current="date"' : ''} aria-label="${cell}，${count} 词">
       <span>${number}</span>${count ? `<small>${count}词</small>` : ''}</a>`;
   }).join('');
+  const count = studyDayCount(key);
   const records = state.days[key] || [];
   const words = records.map(id => state.records[id]).filter(Boolean);
   const missing = records.filter(id => !state.records[id]).map(term => `<p>${esc(term)}</p>`).join('');
+  const recordList = records.length
+    ? `${words.length ? wordRows(words) : ''}${missing}`
+    : '<p>这一天的旧手帐只记录了数量。</p>';
   return `<div class="journal-calendar">
     <header class="check-in-header">
       <a href="#journal" class="icon-btn" aria-label="旅行手帐" title="返回">${icon('arrow-left')}</a><h1>学习日历</h1>
@@ -144,8 +148,8 @@ function calendarView(selection) {
       </div>
       <div class="month-pages"><div class="month-grid">${weekdays}${cells}</div></div>
     </section>
-    <section class="calendar-records">${records.length ? `${journalCheckIn('查看签到卡', key, records.length, 'calendar')}
-      <h2>这天遇见的词</h2>${words.length ? wordRows(words) : ''}${missing}`
+    <section class="calendar-records">${count ? `${journalCheckIn('查看签到卡', key, count, 'calendar')}
+      <h2>这天遇见的词</h2>${recordList}`
       : '<p>这一天还没有学习记录</p>'}</section>
   </div>`;
 }

@@ -527,6 +527,7 @@ export async function decodeAndroidBackup(archive) {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
+      earlierCounts: library.earlierCounts,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
       festivalRemainder: library.festivalRemainder,

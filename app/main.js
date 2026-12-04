@@ -1,6 +1,6 @@
 import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
-  takeNextStationDraft, toggleSaved, wordKey } from './store.js';
+  studyDayCount, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
@@ -799,7 +799,7 @@ async function act(element) {
     else voiceSample(id, playing => element.setAttribute('aria-pressed', String(playing)));
   } else if (action === 'map-today') {
     const day = dateKey();
-    if (state.days[day]?.length) {
+    if (studyDayCount(day)) {
       go(`check-in/${day}/map`);
       return;
     }

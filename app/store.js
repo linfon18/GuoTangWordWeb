@@ -24,6 +24,7 @@ const defaults = () => ({
   hasSettled: false,
   festivalRemainder: 0,
   days: {},
+  earlierCounts: {},
   reviewed: {},
   tickets: {},
   ...emptyDrafts(),
@@ -118,8 +119,14 @@ export function decodeBackup(text) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof id === 'string') result[field][day] = id;
     }
   }
+  if (validObject(value.earlierCounts)) {
+    for (const [day, count] of Object.entries(value.earlierCounts)) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && dateKey(new Date(`${day}T12:00:00`)) === day &&
+          Number.isSafeInteger(count) && count > 0) result.earlierCounts[day] = count;
+    }
+  }
   result.hasSettled = typeof value.hasSettled === 'boolean' ? value.hasSettled
-    : Object.values(result.days).some(ids => Array.isArray(ids) && ids.length > 0);
+    : Object.keys(result.earlierCounts).length > 0 || Object.values(result.days).some(ids => Array.isArray(ids) && ids.length > 0);
   if (Number.isInteger(value.festivalRemainder) && value.festivalRemainder >= 0 && value.festivalRemainder < 25) {
     result.festivalRemainder = value.festivalRemainder;
   }
@@ -211,11 +218,15 @@ export function dateKey(date = new Date()) {
     String(part).padStart(index === 0 ? 4 : 2, '0')).join('-');
 }
 
+export function studyDayCount(day) {
+  return (state.days[day]?.length || 0) + (state.earlierCounts[day] || 0);
+}
+
 export function streak(end) {
   const date = end ? new Date(end) : new Date();
-  if (!end && !state.days[dateKey(date)]) date.setDate(date.getDate() - 1);
+  if (!end && !studyDayCount(dateKey(date))) date.setDate(date.getDate() - 1);
   let count = 0;
-  while (state.days[dateKey(date)]?.length) {
+  while (studyDayCount(dateKey(date))) {
     count++;
     date.setDate(date.getDate() - 1);
   }
