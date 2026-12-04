@@ -5,6 +5,12 @@ import { art, button, empty, enc, esc, icon, iconButton, link, main, onSearch, s
 
 export async function referenceView(mode, book) {
   const heading = { words: '随身词册', dictionary: '图解词典', custom: '我的采词簿', curriculum: '课标词表', tools: '旅行手册' }[mode];
+  if (mode === 'catalog') {
+    const books = await json('data/books.json');
+    return `${title('总词录', '', link('图解词典', 'dictionary', 'search'))}
+      <div class="manual-links">${books.map(book => link(book.label, book.id === 'custom' ? 'custom' : `words/${book.id}`, 'book-open')).join('')}</div>
+      <div class="section-head"><h2>课标</h2>${link('课标词表', 'curriculum', 'list')}</div>`;
+  }
   if (mode === 'tools') {
     return `${title(heading)}<div class="manual-links">
       ${link('图解词典', 'dictionary', 'search', 'btn secondary')}

@@ -1,4 +1,5 @@
 import { allWords, artPath, groups, groupPath, json, mediaIndex, packPath, url } from './data.js';
+import { terrain } from './travel.js';
 
 const library = 'fructose-library-v1';
 const common = [
@@ -38,6 +39,7 @@ export async function requiredFiles(book) {
     cet6: 'map-cet6', '01': 'cover', ielts: 'scene-ielts', toefl: 'scene-toefl', postgrad: 'scene-postgrad',
     tem8: 'cet6-22' };
   addArt(map[book]);
+  for (let sheet = 0; sheet < Math.ceil(locations.length / 5); sheet++) addArt(terrain(book, sheet));
   for (let index = 0; index < locations.length; index += 20) files.add(groupPath(book, index));
   locations.forEach(group => addArt(group.art));
   words.forEach(word => {

@@ -1,5 +1,5 @@
 import { state, dateKey, streak, dueWords, wordKey } from './store.js';
-import { groups, wordsAt, decorateImages } from './data.js';
+import { groups, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -7,44 +7,85 @@ const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior'
   postgrad: 'scene-postgrad', tem8: 'cet6-22', custom: 'guide-mail' };
 export const stageKey = (book, id) => `${book}/${id}`;
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' });
+const offsets = { '01': 36, primary: 90, junior: 0, senior: 6, cet4: 12, cet6: 48,
+  ielts: 18, toefl: 24, postgrad: 72, tem8: 30, custom: 42 };
+
+export function terrain(book, sheet) {
+  if (sheet === 0) return `route-${book}`;
+  const primary = [8, 47, 82, 79];
+  const plate = book === 'primary' && sheet <= primary.length ? primary[sheet - 1]
+    : ((offsets[book] || 0) + sheet - 1) % 102;
+  return `map-plate-${String(plate).padStart(2, '0')}`;
+}
 
 export function setupMap(book, stations) {
   onSearch(query => {
     const listing = main.querySelector('#trail');
-    if (listing) {
-      listing.innerHTML = stationRows(book, stations, query);
-      decorateImages(listing);
-    }
+    if (listing) listing.innerHTML = stationRows(book, stations, query);
   });
 }
 
-export function mapView(book, stations) {
+export function mapView(book, stations, page) {
   const today = state.days[dateKey()]?.length || 0;
   const due = dueWords().length;
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const next = stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
-  const summary = `<div class="stats">
-      <div><span class="stat-icon mint">${icon('book-open')}</span><span>今日学习<strong>${today}<small> / ${state.settings.goal} 词</small></strong></span></div>
-      <div><span class="stat-icon gold">${icon('flame')}</span><span>连续学习<strong>${streak()}<small> 天</small></strong></span></div>
-      <a href="#review"><span class="stat-icon blue">${icon('rotate-ccw')}</span><span>待复习<strong>${due}<small> 词</small></strong></span>${icon('chevron-right', 'stat-arrow')}</a>
-    </div>`;
-  return `<div class="date-line">${icon('calendar-days')} ${dateFormat.format(new Date())}</div>
-    ${title('旅行地图', '', link('切换词书', 'books', 'repeat-2', 'btn secondary'))}
-    <section class="map-hero" aria-label="${esc(book.title)}">
-      ${art(maps[book.id], 'hero-image')}
-      <div class="hero-content">
-        <span class="hero-label">${icon('compass')}${esc(book.label)}</span>
-        <h2>${esc(book.title)}</h2>
-        <p>${esc(book.subtitle)}</p>
-        ${next ? link(state.resume?.book === book.id ? '继续学习' : '出发', state.resume?.book === book.id
-          ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn hero-btn') : link('打开采词簿', 'custom', 'arrow-right', 'btn hero-btn')}
+  const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
+  const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
+  const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
+  const stops = stations.slice(sheet * 5, sheet * 5 + 5);
+  const xs = [.34, .61, .39, .64, .4];
+  const points = stops.map((_, i) => ({
+    x: (sheet % 2 ? 1 - xs[i] : xs[i]) * 100,
+    y: 100 - (i + .5) / stops.length * 100
+  }));
+  const path = points.slice(1).reduce((commands, point, index) => {
+    const previous = points[index];
+    const middle = (previous.y + point.y) / 2;
+    return `${commands} C ${previous.x},${middle} ${point.x},${middle} ${point.x},${point.y}`;
+  }, points.length ? `M ${points[0].x},${points[0].y}` : '');
+  return `<div class="atlas-layout">
+    <section class="atlas" aria-label="旅行地图">
+      ${art(terrain(book.id, sheet), 'atlas-art')}
+      <header class="atlas-header">
+        <a class="atlas-book" href="#book/${book.id}"><strong>${esc(book.label)}</strong><small>${esc(book.title)}</small></a>
+        <a class="atlas-day" href="#journal">${icon('sun')} ${today ? `今日学习 ${today} 词` : '今日还未学习'}</a>
+      </header>
+      <div class="atlas-route">
+        <svg class="atlas-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path class="atlas-path" d="${path}" vector-effect="non-scaling-stroke"/>
+          <path class="atlas-dashes" d="${path}" vector-effect="non-scaling-stroke"/>
+        </svg>
+        ${stops.map((row, index) => {
+          const { x, y } = points[index];
+          const stamped = Boolean(state.stations[stageKey(book.id, row.id)]);
+          const known = row.words.filter(id => state.records[wordKey(book.id, id)]?.light === 'blue').length;
+          return `<a class="atlas-stop ${next === row ? 'here' : ''} ${stamped ? 'stamped' : ''} ${x > 50 ? 'facing-left' : ''}"
+            href="#station/${book.id}/${row.id}" style="--x:${x}%;--y:${y}%" aria-label="第 ${esc(row.id)} 站，${esc(row.title)}，已掌握 ${known}/${row.count}">
+            <span class="stop-number">${esc(row.id)}</span><span class="stop-caption"><strong>${esc(row.title)}</strong>
+            <small>${known} / ${row.count}${stamped ? ' · 已盖章' : ''}</small></span></a>`;
+        }).join('')}
+        ${stops.length ? '' : `<div class="atlas-empty">${link('去书架选词书', 'books', 'library-big')}</div>`}
       </div>
+      <div class="atlas-pages">
+        <a href="#map/${Math.max(sheet - 1, 0)}" class="icon-btn" aria-label="上一张地图" ${sheet === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon('chevron-left')}</a>
+        <span>${sheet + 1} / ${sheetCount}</span>
+        <a href="#map/${Math.min(sheet + 1, sheetCount - 1)}" class="icon-btn" aria-label="下一张地图" ${sheet + 1 === sheetCount ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon('chevron-right')}</a>
+      </div>
+      <footer class="atlas-actions">
+        ${link('复习模式', 'review', 'rotate-ccw')}
+        ${next ? link('继续学习', state.resume?.book === book.id && state.resume.station ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
+          : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
+      </footer>
     </section>
-    ${summary}
-    <section class="route-section">
-      <div class="section-head"><div><h2>站点目录</h2><p>已完成 ${completed} / ${stations.length} 站</p></div>${search('搜索站名、站号或单词')}</div>
+    <section class="atlas-directory">
+      <div class="date-line">${icon('calendar-days')} ${dateFormat.format(new Date())}</div>
+      ${title('站点目录', `已盖章 ${completed} / ${stations.length} 站`, link('切换词书', 'books', 'repeat-2'))}
+      <div class="atlas-stats"><a href="#journal">${icon('flame')} 连续学习 ${streak()} 天</a><a href="#review">${icon('rotate-ccw')} 待复习 ${due} 词</a></div>
+      ${search('搜索站名、站号或单词')}
       <div class="trail" id="trail">${stationRows(book, stations, '')}</div>
-    </section>`;
+    </section>
+  </div>`;
 }
 
 function stationRows(book, stations, query) {
@@ -64,14 +105,14 @@ function stationRows(book, stations, query) {
   }).join('');
 }
 
-export function shelfView(books) {
-  return `${title('我的书架', `${books.length} 本词书`)}
+export function shelfView(books, atlas) {
+  return `${title('我的书架', '', link('总词录', 'catalog', 'list'))}
     <div class="shelf">${books.map(book => `<article class="book">
-      <a class="book-art" href="#book/${book.id}">${art(cover(book.id), '', book.title)}</a>
-      <div class="book-info"><small>${esc(book.label)}</small><h2>${esc(book.title)}</h2>
-        <p>${book.id === 'custom' ? `${Object.keys(state.saved).length + Object.keys(state.custom).length} 词`
-          : `${number(book.wordCount)} 词 · ${number(book.stationCount)} 站`}</p>
-        ${book.id === state.book ? '<span class="book-active">当前词书</span>' : link('打开词书', `book/${book.id}`, 'arrow-right', 'text-btn')}
+      <a class="book-art" href="#book/${book.id}">${art(cover(book.id))}
+        <span class="jacket-label"><small>${esc(atlas.books[book.id]?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
+        ${book.id === state.book ? `<span class="book-ribbon" title="当前词书">${icon('bookmark')}</span>` : ''}</a>
+      <div class="book-info"><p>${book.id === 'custom' ? `${Object.keys(state.saved).length + Object.keys(state.custom).length} 词`
+        : `${number(book.wordCount)} 词 · ${Object.keys(state.stations).filter(key => key.startsWith(`${book.id}/`)).length} / ${number(book.stationCount)} 站`}</p>
       </div></article>`).join('')}</div>`;
 }
 

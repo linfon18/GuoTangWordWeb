@@ -1,5 +1,5 @@
 import { state, dateKey, decodeBackup, dueWords, restore, save, toggleSaved, wordKey } from './store.js';
-import { allWords, books, decorateImages, groups, url } from './data.js';
+import { allWords, atlas, books, decorateImages, groups } from './data.js';
 import { art, button, dialog, download, empty, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, mapView, setupMap, shelfView, stationLookup, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
@@ -17,11 +17,9 @@ const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
 const nav = [
-  ['map', '旅行地图', 'map', ['map', 'station', 'study']],
-  ['books', '我的书架', 'library-big', ['books', 'book', 'words']],
-  ['review', '今日复习', 'rotate-ccw', ['review']],
-  ['journal', '旅行手帐', 'notebook-pen', ['journal', 'settings']],
-  ['tools', '旅行手册', 'compass', ['tools', 'custom', 'dictionary', 'curriculum', 'widgets']]
+  ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
+  ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
+  ['journal', '手帐', 'notebook-pen', ['journal', 'settings']]
 ];
 
 const route = () => (location.hash.slice(1) || 'map').split('/').map(value => {
@@ -50,9 +48,9 @@ async function render(keepScroll = false) {
     if (page === 'map' || page === 'book') {
       const book = page === 'map' ? active : selected;
       const stations = await groups(book.id);
-      markup = page === 'map' ? mapView(book, stations) : bookView(book, stations);
+      markup = page === 'map' ? mapView(book, stations, arg) : bookView(book, stations);
       setup = () => setupMap(book, stations);
-    } else if (page === 'books') markup = shelfView(catalog);
+    } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
       const data = await stationLookup(selected, extra);
       markup = stationView(selected, data);
@@ -66,20 +64,22 @@ async function render(keepScroll = false) {
       const widget = await widgetsView(arg, extra);
       markup = widget.markup;
       setup = () => { readings = widget.readings; };
-    } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools'].includes(page)) {
+    } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools', 'catalog'].includes(page)) {
       markup = await referenceView(page, selected);
-      setup = () => page !== 'tools' && setupReference(page, selected, rememberWords);
+      setup = () => !['tools', 'catalog'].includes(page) && setupReference(page, selected, rememberWords);
     } else markup = empty('compass', '没有找到这个页面', link('回到地图', 'map', 'map'));
     if (version !== renderVersion) return;
     setTheme();
+    document.body.dataset.page = page;
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
     sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
       ${art(`jacket-${active.id}`)}<span><small>当前词书</small><strong>${esc(active.label)}</strong></span>
       ${icon('chevron-right')}</a>`;
-    topbar.innerHTML = `<div><span class="top-icon">${icon('compass')}</span><span>旅行手册</span><span class="breadcrumb">/</span>
+    topbar.innerHTML = `<div><span class="top-icon">${icon('compass')}</span><span>果糖单词</span><span class="breadcrumb">/</span>
       <strong>${esc(nav.find(([, , , pages]) => pages.includes(page))?.[1] || '果糖单词')}</strong></div>
-      <div><a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
+      <div><a href="#tools" title="旅行手册" aria-label="旅行手册" class="icon-btn">${icon('compass')}</a>
+      <a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
       <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     main.innerHTML = markup;
