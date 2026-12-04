@@ -8,7 +8,8 @@ const common = [
   'assets/tts/wasi/strace.js', 'assets/tts/wasi/wasi.js', 'assets/tts/wasi/wasi_defs.js',
   'data/meanings.json', 'data/word-art.json', 'data/widget-phonetics.json', 'data/widget-lessons.json',
   'data/Curriculum/2025.json', 'data/Curriculum/appendices.json', 'data/Curriculum/exam-sources.json',
-  'data/Audio-packs.json', 'data/Art-packs.json', 'assets/Art/guide-mail.webp', 'assets/Art/journal-counter.webp'
+  'data/Audio-packs.json', 'data/Art-packs.json', 'data/ArtFull-packs.json',
+  'assets/Art/guide-mail.webp', 'assets/Art/journal-counter.webp'
 ];
 
 export function startOffline() {
@@ -23,14 +24,15 @@ export async function offlineBooks() {
 }
 
 export async function requiredFiles(book) {
-  const [locations, words, illustrations, recordings] = await Promise.all([
-    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('Audio')
+  const [locations, words, illustrations, originals, recordings] = await Promise.all([
+    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('ArtFull'), mediaIndex('Audio')
   ]);
   const files = new Set([...common, `data/books/${book}/index.json`, artPath(`jacket-${book}`)]);
   function addArt(key) {
     if (!key) return;
     if (key.includes('/')) {
       if (illustrations.index[key]) files.add(packPath('Art', illustrations.index[key][0]));
+      if (originals.index[key]) files.add(packPath('ArtFull', originals.index[key][0]));
     } else {
       files.add(artPath(key));
     }

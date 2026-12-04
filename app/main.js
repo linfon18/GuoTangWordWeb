@@ -48,6 +48,10 @@ function setTheme() {
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
 }
 
+function syncArtworkDensity() {
+  document.documentElement.style.setProperty('--art-pixel-ratio', window.devicePixelRatio || 1);
+}
+
 async function render(keepScroll = false, previousWord = null) {
   const version = ++renderVersion;
   const [page, arg, extra] = route();
@@ -234,7 +238,7 @@ function scheduleLessonVoice(lesson) {
   }
 }
 
-function animateWordTurn({ article, top }) {
+function animateWordTurn({ article, bounds }) {
   const body = main.querySelector('.portrait-lesson .lesson-body');
   const incoming = body?.firstElementChild;
   if (!incoming?.animate) return;
@@ -244,12 +248,17 @@ function animateWordTurn({ article, top }) {
   article.classList.add('turning-word');
   article.setAttribute('inert', '');
   article.setAttribute('aria-hidden', 'true');
-  article.style.top = `${top - body.getBoundingClientRect().top}px`;
+  const bodyBounds = body.getBoundingClientRect();
+  article.style.top = `${bounds.top - bodyBounds.top}px`;
+  article.style.left = `${bounds.left - bodyBounds.left}px`;
+  article.style.width = `${bounds.width}px`;
+  article.style.margin = '0';
   body.append(article);
   const timing = { duration: 365, easing: 'cubic-bezier(.28,.04,.17,1)' };
+  const distance = bodyBounds.width;
   const exiting = article.animate([{ transform: 'translateX(0)', opacity: 1 },
-    { transform: 'translateX(-100%)', opacity: .32 }], timing);
-  incoming.animate([{ transform: 'translateX(100%)', opacity: .32 },
+    { transform: `translateX(${-distance}px)`, opacity: .32 }], timing);
+  incoming.animate([{ transform: `translateX(${distance}px)`, opacity: .32 },
     { transform: 'translateX(0)', opacity: 1 }], timing);
   return exiting.finished.catch(() => {}).finally(() => {
     article.remove();
@@ -263,7 +272,7 @@ async function turnWord(advance) {
   turningWord = true;
   const article = main.querySelector('.portrait-lesson .lesson-body > article');
   const motion = article && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const previous = motion ? { article, top: article.getBoundingClientRect().top } : null;
+  const previous = motion ? { article, bounds: article.getBoundingClientRect() } : null;
   try {
     stopLessonVoice();
     playCue('paper-turn');
@@ -491,7 +500,7 @@ async function act(element) {
   } else if (action === 'check-answer') {
     if (!state.resume || state.resume.selection == null) return;
     submitLesson(state.resume.selection);
-  } else if (action === 'answer' && portraitMap.matches) {
+  } else if (action === 'answer') {
     if (!current || state.resume.answer) return;
     playCue('choice-tap');
     state.resume.selection = element.dataset.value;
@@ -530,8 +539,8 @@ async function act(element) {
       element.setAttribute('aria-expanded', String(!term.hidden));
       element.textContent = term.hidden ? '显示英文' : '隐藏英文';
     }
-  } else if (action === 'answer' || action === 'remember') {
-    submitLesson(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
+  } else if (action === 'remember') {
+    submitLesson('', id === 'yes');
   } else if (action === 'reveal') {
     state.resume.revealed = true;
     save();
@@ -853,6 +862,7 @@ dialog.addEventListener('close', () => {
   offlineTask = null;
   if (!dialog.open) restorePending = null;
 });
+window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
   if (dialog.open && dialog.dataset.view === 'word-card') dialog.close();
   voicedLesson = null;
@@ -862,5 +872,6 @@ window.addEventListener('hashchange', () => {
 portraitMap.addEventListener('change', () => { if (['map', 'station', 'study', 'review', 'settings', 'words'].includes(route()[0])) render(); });
 window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
 setTheme();
+syncArtworkDensity();
 startOffline();
 render();

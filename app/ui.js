@@ -7,8 +7,8 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
 export const enc = value => encodeURIComponent(value);
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
 export const number = value => Number(value || 0).toLocaleString('zh-CN');
-export const art = (key, cls = '', alt = '') => key?.includes('/')
-  ? `<img class="${cls}" data-art="${esc(key)}" alt="${esc(alt)}">`
+export const art = (key, cls = '', alt = '', full = false) => key?.includes('/')
+  ? `<img class="${cls}" data-art="${esc(key)}"${full ? ' data-full-art' : ''} alt="${esc(alt)}">`
   : `<img class="${cls}" src="${esc(artPath(key || 'cover'))}" alt="${esc(alt)}">`;
 export async function loadArt(key) {
   const packed = key.includes('/');

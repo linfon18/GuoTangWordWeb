@@ -208,7 +208,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
       <div><h2 id="word-card-title" lang="en">${esc(word.term)}</h2>${ipa ? `<span class="phonetic" lang="en">/${esc(ipa)}/</span>` : ''}</div>
       ${button('收好', 'close', '', 'btn word-card-listen')}</header>
       <div class="detail-card word-card-body" tabindex="0" role="region" aria-label="词条正文">
-        ${word.art ? art(word.art, 'detail-art') : ''}
+        ${word.art ? art(word.art, 'detail-art', '', true) : ''}
         <p class="word-card-meaning">${esc([word.pos, word.meaning].filter(Boolean).join('  '))}</p>
         ${word.example ? `<p class="word-card-example" lang="en">${esc(word.example)}</p>
           ${word.translation ? `<p class="word-card-translation">${esc(word.translation)}</p>` : ''}
@@ -230,7 +230,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
     ? Object.values(state.saved).concat(Object.values(state.custom)).some(item => familiarityKey(item) === familiarityKey(word))
     : state.saved[`${book}/${word.id}`];
   showDialog('单词详情', `<div class="detail-card">
-    ${word.art ? art(word.art, 'detail-art') : ''}
+    ${word.art ? art(word.art, 'detail-art', '', true) : ''}
     <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${lightPicker(word, book)}${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
     ${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}
     <p class="meaning">${esc(word.pos)} ${esc(word.meaning)}</p>

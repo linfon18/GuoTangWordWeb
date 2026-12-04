@@ -121,6 +121,14 @@ export async function media(folder, key) {
   return new Blob([new Uint8Array(buffer, start, length)], { type: folder === 'Audio' ? 'audio/mp4' : 'image/webp' });
 }
 
+async function displayArt(key, full) {
+  if (full) {
+    const original = await media('ArtFull', key).catch(() => null);
+    if (original) return { blob: original, original: true };
+  }
+  return { blob: await media('Art', key), original: false };
+}
+
 export async function decorateImages(root) {
   const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
     entries.forEach(entry => {
@@ -131,10 +139,16 @@ export async function decorateImages(root) {
   }, { rootMargin: '250px' });
   async function load(img) {
     try {
-      const blob = await media('Art', img.dataset.art);
+      const { blob, original } = await displayArt(img.dataset.art, img.hasAttribute('data-full-art'));
       if (!blob || !img.isConnected) return;
       const source = URL.createObjectURL(blob);
-      img.addEventListener('load', () => URL.revokeObjectURL(source), { once: true });
+      img.addEventListener('load', () => {
+        URL.revokeObjectURL(source);
+        if (original) {
+          img.dataset.originalArt = '';
+          img.style.setProperty('--original-art-width', `${img.naturalWidth}px`);
+        }
+      }, { once: true });
       img.addEventListener('error', () => URL.revokeObjectURL(source), { once: true });
       img.src = source;
     } catch {}
