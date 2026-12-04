@@ -1,0 +1,46 @@
+const shell = 'fructose-shell-v1';
+const library = 'fructose-library-v1';
+const scope = self.registration.scope;
+const files = [
+  './', 'index.html', 'styles.css', 'manifest.webmanifest',
+  'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/lesson.js',
+  'app/reference.js', 'app/journal.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js',
+  'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/Art/cover.webp', 'assets/Art/map-junior.webp', 'assets/Art/jacket-junior.webp',
+  'assets/Art/jacket-primary.webp', 'assets/Art/jacket-custom.webp', 'assets/Art/guide-mail.webp',
+  'assets/Art/journal-counter.webp', 'data/books.json', 'data/atlas.json', 'data/review.json',
+  'data/books/junior/index.json', 'data/books/junior/0.json'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(shell).then(cache => cache.addAll(files.map(file => new URL(file, scope))))
+    .then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys
+    .filter(key => key.startsWith('fructose-shell-') && key !== shell).map(key => caches.delete(key))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const path = new URL(request.url);
+  if (request.method !== 'GET' || !request.url.startsWith(scope) || request.headers.has('range')) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.open(shell).then(cache => cache.match(new URL('index.html', scope)))));
+    return;
+  }
+  const resource = path.href.slice(scope.length);
+  if (!/^(app\/|assets\/|data\/|licenses\/|styles\.css$|manifest\.webmanifest$)/.test(resource)) return;
+  event.respondWith((async () => {
+    if (files.includes(resource)) {
+      const cache = await caches.open(shell);
+      return await cache.match(request) || fetch(request);
+    }
+    const saved = await caches.open(library);
+    const cached = await saved.match(request);
+    if (cached) return cached;
+    return fetch(request);
+  })());
+});

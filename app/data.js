@@ -1,0 +1,130 @@
+import { state } from './store.js';
+
+const requests = new Map();
+const packRequests = new Map();
+const base = new URL('../', import.meta.url);
+export const url = path => new URL(path, base).href;
+
+export function json(path) {
+  if (!requests.has(path)) {
+    const task = fetch(url(path)).then(response => {
+      if (!response.ok) throw new Error(path);
+      return response.json();
+    }).catch(error => {
+      requests.delete(path);
+      throw error;
+    });
+    requests.set(path, task);
+  }
+  return requests.get(path);
+}
+
+export const books = () => json('data/books.json');
+export const atlas = () => json('data/atlas.json');
+
+export function groupPath(book, index) {
+  return `data/books/${book}/${Math.floor(index / 20)}.json`;
+}
+
+function customWords() {
+  const words = new Map();
+  for (const word of Object.values(state.saved).concat(Object.values(state.custom))) {
+    const term = word.term.trim().toLowerCase();
+    words.set(term, { ...word, id: `personal-${term}`, sourceId: word.sourceId || word.id,
+      sourceBook: word.sourceBook || word.book, book: 'custom' });
+  }
+  return [...words.values()];
+}
+
+export async function groups(book) {
+  if (book !== 'custom') return json(`data/books/${book}/index.json`);
+  const words = customWords();
+  const result = [];
+  for (let start = 0; start < words.length; start += 25) {
+    const id = result.length + 1;
+    const terms = words.slice(start, start + 25);
+    result.push({ id, title: `手写词签 ${id}`, ticket: `采词纪念签 ${id}`,
+      count: terms.length, words: terms.map(word => word.id), terms: terms.map(word => word.term).join(' '),
+      art: 'jacket-custom' });
+  }
+  return result;
+}
+
+export async function wordsAt(book, station, stations = null) {
+  const collection = stations || await groups(book);
+  const index = collection.findIndex(group => String(group.id) === String(station));
+  if (index === -1) throw new Error('没有找到这一站');
+  const group = collection[index];
+  const words = book === 'custom' ? customWords() : await json(groupPath(book, index));
+  const byId = new Map(words.map(word => [word.id, word]));
+  return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
+}
+
+export async function allWords(book) {
+  if (book === 'custom') return customWords();
+  const locations = await groups(book);
+  const requests = [];
+  for (let index = 0; index < locations.length; index += 20) requests.push(json(groupPath(book, index)));
+  const pages = await Promise.all(requests);
+  return [...new Map(pages.flat().map(word => [word.id, word])).values()];
+}
+
+export function artPath(key) {
+  return `assets/Art/${key}.webp`;
+}
+
+export function mediaIndex(folder) {
+  return json(`data/${folder}-packs.json`);
+}
+
+export function packPath(folder, part) {
+  return `assets/packs/${folder}/${part}.bin`;
+}
+
+async function openPack(path) {
+  if (!packRequests.has(path)) {
+    if (packRequests.size >= 10) packRequests.delete(packRequests.keys().next().value);
+    const request = fetch(url(path)).then(response => {
+      if (!response.ok) throw new Error(path);
+      return response.arrayBuffer();
+    }).catch(error => {
+      packRequests.delete(path);
+      throw error;
+    });
+    packRequests.set(path, request);
+  }
+  return packRequests.get(path);
+}
+
+export async function media(folder, key) {
+  const { index } = await mediaIndex(folder);
+  const entry = index[key];
+  if (!Array.isArray(entry)) return null;
+  const [part, start, length] = entry;
+  const buffer = await openPack(packPath(folder, part));
+  return new Blob([new Uint8Array(buffer, start, length)], { type: folder === 'Audio' ? 'audio/mp4' : 'image/webp' });
+}
+
+export async function decorateImages(root) {
+  const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      observer.unobserve(entry.target);
+      load(entry.target);
+    });
+  }, { rootMargin: '250px' });
+  async function load(img) {
+    try {
+      const blob = await media('Art', img.dataset.art);
+      if (!blob || !img.isConnected) return;
+      const source = URL.createObjectURL(blob);
+      img.addEventListener('load', () => URL.revokeObjectURL(source), { once: true });
+      img.addEventListener('error', () => URL.revokeObjectURL(source), { once: true });
+      img.src = source;
+    } catch {}
+  }
+  root.querySelectorAll('img[data-art]').forEach(img => {
+    if (observer) observer.observe(img);
+    else load(img);
+  });
+}

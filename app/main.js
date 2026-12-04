@@ -1,0 +1,335 @@
+import { state, dateKey, decodeBackup, dueWords, restore, save, toggleSaved, wordKey } from './store.js';
+import { allWords, books, decorateImages, groups, url } from './data.js';
+import { art, button, dialog, download, empty, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
+import { bookView, mapView, setupMap, shelfView, stationLookup, stationView, wordRows } from './travel.js';
+import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
+import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
+import { checkIn, journalView, settingsView } from './journal.js';
+import { clearOffline, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
+import { speak, stopAudio, voiceSample } from './sound.js';
+
+let lookup = new Map();
+let lookupBook;
+let readings = [];
+let renderVersion = 0;
+let offlineTask;
+const navigation = document.querySelector('#navigation');
+const topbar = document.querySelector('#topbar');
+const sidebar = document.querySelector('#sidebar-bottom');
+const nav = [
+  ['map', '旅行地图', 'map', ['map', 'station', 'study']],
+  ['books', '我的书架', 'library-big', ['books', 'book', 'words']],
+  ['review', '今日复习', 'rotate-ccw', ['review']],
+  ['journal', '旅行手帐', 'notebook-pen', ['journal', 'settings']],
+  ['tools', '旅行手册', 'compass', ['tools', 'custom', 'dictionary', 'curriculum', 'widgets']]
+];
+
+const route = () => (location.hash.slice(1) || 'map').split('/').map(value => {
+  try { return decodeURIComponent(value); } catch { return value; }
+});
+
+function setTheme() {
+  document.documentElement.dataset.theme = state.settings.theme;
+  document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
+}
+
+async function render(keepScroll = false) {
+  const version = ++renderVersion;
+  const [page, arg, extra] = route();
+  const apply = () => Promise.resolve().then(async () => {
+    if (keepScroll !== true) window.scrollTo(0, 0);
+    lookup = new Map();
+    readings = [];
+    const catalog = await books();
+    const active = catalog.find(book => book.id === state.book) || catalog[1];
+    const selected = catalog.find(book => book.id === arg) || active;
+    const saved = state.days[dateKey()] || [];
+    const due = dueWords();
+    let markup;
+    let setup;
+    if (page === 'map' || page === 'book') {
+      const book = page === 'map' ? active : selected;
+      const stations = await groups(book.id);
+      markup = page === 'map' ? mapView(book, stations) : bookView(book, stations);
+      setup = () => setupMap(book, stations);
+    } else if (page === 'books') markup = shelfView(catalog);
+    else if (page === 'station') {
+      const data = await stationLookup(selected, extra);
+      markup = stationView(selected, data);
+      setup = () => rememberWords(data.byId, selected.id);
+    } else if (page === 'study') {
+      markup = await lessonView();
+    } else if (page === 'review') markup = reviewView(due);
+    else if (page === 'journal') markup = journalView(arg || 'days', extra, saved.map(key => state.records[key]).filter(Boolean));
+    else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []));
+    else if (page === 'widgets') {
+      const widget = await widgetsView(arg, extra);
+      markup = widget.markup;
+      setup = () => { readings = widget.readings; };
+    } else if (['words', 'custom', 'dictionary', 'curriculum', 'tools'].includes(page)) {
+      markup = await referenceView(page, selected);
+      setup = () => page !== 'tools' && setupReference(page, selected, rememberWords);
+    } else markup = empty('compass', '没有找到这个页面', link('回到地图', 'map', 'map'));
+    if (version !== renderVersion) return;
+    setTheme();
+    navigation.innerHTML = nav.map(([path, label, name, pages]) => `
+      <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
+    sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
+      ${art(`jacket-${active.id}`)}<span><small>当前词书</small><strong>${esc(active.label)}</strong></span>
+      ${icon('chevron-right')}</a>`;
+    topbar.innerHTML = `<div><span class="top-icon">${icon('compass')}</span><span>旅行手册</span><span class="breadcrumb">/</span>
+      <strong>${esc(nav.find(([, , , pages]) => pages.includes(page))?.[1] || '果糖单词')}</strong></div>
+      <div><a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
+      <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
+      <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
+    main.innerHTML = markup;
+    decorateImages(main);
+    await setup?.();
+  });
+  try {
+    await apply();
+  } catch (error) {
+    if (version !== renderVersion) return;
+    main.innerHTML = empty('wifi-off', navigator.onLine ? '暂时打不开这个页面' : '此页尚未下载到设备',
+      `${button('重试', 'reload', 'rotate-ccw')}${link('回到地图', 'map', 'map')}`);
+    console.error(error);
+  }
+}
+
+function rememberWords(words, book) {
+  lookup = words;
+  lookupBook = book;
+}
+
+async function findWord(book, id) {
+  return (lookupBook === book && lookup.get(id)) || state.saved[wordKey(book, id)] || state.records[wordKey(book, id)]
+    || (['dictionary', 'curriculum'].includes(book) ? null : (await allWords(book)).find(word => word.id === id));
+}
+
+function go(page) {
+  if (location.hash === `#${page}`) render();
+  else location.hash = page;
+}
+
+function renderLesson(autoplay = false) {
+  render(true);
+  const lesson = state.resume;
+  const current = lesson?.queue[lesson.position];
+  if (autoplay && current && lesson.phase === 'card' && state.settings.autoplay) speak(current, 'term', true);
+}
+
+async function prepareOffline(book) {
+  if (offlineTask) return toast('已有词书正在下载');
+  const pending = new AbortController();
+  const job = { pending, files: null };
+  offlineTask = job;
+  const name = (await books()).find(item => item.id === book)?.title || '离线词书';
+  showDialog(name, '<p role="status" id="offline-status">正在列出离线资源…</p>');
+  try {
+    const files = await requiredFiles(book);
+    if (!dialog.open || pending.signal.aborted || offlineTask !== job) return;
+    showDialog(name, `<p role="status" id="offline-status">准备下载</p>
+      <progress id="offline-progress" max="${files.length}" value="0" aria-label="下载进度"></progress>
+      <div class="actions">${button('开始下载', `confirm-offline/${book}`, 'download', 'btn primary')}</div>`);
+    job.files = files;
+  } catch {
+    if (offlineTask === job && dialog.open) showDialog(name, '<p>词书资源暂时无法读取。</p>');
+    if (offlineTask === job) offlineTask = null;
+  }
+}
+
+async function runOffline(book) {
+  const job = offlineTask;
+  if (!job?.files) return;
+  dialog.querySelector('button[data-action^="confirm-offline"]').disabled = true;
+  const progress = dialog.querySelector('#offline-progress');
+  const status = dialog.querySelector('#offline-status');
+  try {
+    await downloadBook(book, (done, total) => {
+      progress.value = done;
+      status.textContent = `已下载 ${done} / ${total} 个资源`;
+    }, job.pending.signal, job.files);
+    dialog.close();
+    toast('词书已下载，可断网学习');
+  } catch (error) {
+    if (!job.pending.signal.aborted && dialog.open) {
+      showDialog('离线下载中断', `<p>${esc(error.message)}</p>${button('重试', `offline/${book}`, 'rotate-ccw')}`);
+    }
+  } finally {
+    if (offlineTask === job) offlineTask = null;
+  }
+}
+
+async function act(element) {
+  const [action, encoded, third, kind] = element.dataset.action.split('/');
+  const id = decodeURIComponent(encoded || '');
+  const sub = decodeURIComponent(third || '');
+  const current = state.resume?.queue[state.resume.position];
+  if (action === 'close') dialog.close();
+  else if (action === 'reload') await render();
+  else if (action === 'switch') {
+    state.book = id;
+    save();
+    go('map');
+  } else if (action === 'start' || action === 'quiz') {
+    const { group, words } = await stationLookup({ id }, sub);
+    if (state.resume?.book === id && String(state.resume.station) === sub && state.resume.queue[state.resume.position]) {
+      showDialog('继续本站练习', `<div class="actions">${button('接着上一题', 'resume', 'play', 'btn primary')}
+        ${button('重新开始', `restart/${id}/${sub}/${action}`, 'rotate-ccw')}</div>`);
+      return;
+    }
+    newLesson(id, group, words, action === 'quiz' ? 'quiz' : 'learn');
+    go('study');
+    if (state.settings.autoplay && action !== 'quiz' && words[0]) speak(words[0], 'term', true);
+  } else if (action === 'resume') {
+    dialog.close();
+    go('study');
+  } else if (action === 'restart') {
+    state.resume = null;
+    dialog.close();
+    await act({ dataset: { action: `${kind}/${id}/${sub}` } });
+  } else if (action === 'card-next') {
+    nextCard();
+    renderLesson(true);
+  } else if (action === 'card-quiz') {
+    enterQuiz();
+    renderLesson();
+  } else if (action === 'quiz-next') {
+    nextQuestion();
+    renderLesson();
+  } else if (action === 'answer' || action === 'remember') {
+    grade(element.dataset.value || '', action === 'remember' ? id === 'yes' : undefined);
+    renderLesson();
+  } else if (action === 'reveal') {
+    state.resume.revealed = true;
+    save();
+    renderLesson();
+  } else if (action === 'lesson-save' && current) {
+    toggleSaved(current, current.book);
+    element.setAttribute('aria-pressed', String(Boolean(state.saved[wordKey(current.book, current.id)])));
+    toast(state.saved[wordKey(current.book, current.id)] ? '已收进采词簿' : '已移除书签');
+  } else if (action === 'lesson-audio' && current) speak(current, id);
+  else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
+  else if (action === 'review-start') {
+    const words = dueWords().slice(0, state.settings.goal);
+    newLesson(state.book, null, words, 'review');
+    go('study');
+  } else if (action === 'finish') {
+    const page = state.resume.station ? 'map' : 'review';
+    state.resume = null;
+    save();
+    go(page);
+  } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
+    const word = await findWord(id, sub);
+    if (!word) throw new Error('找不到这个词条');
+    if (action === 'word') await wordDetail(word, id);
+    else if (action === 'speak') speak(word, kind || 'term');
+    else if (action === 'save') {
+      toggleSaved(word, id);
+      const saved = Boolean(state.saved[wordKey(id, word.id)]);
+      for (const control of document.querySelectorAll('button[aria-pressed]')) {
+        if (control.dataset.action === element.dataset.action) control.setAttribute('aria-pressed', String(saved));
+      }
+      if (dialog.open) await wordDetail(word, id);
+      toast(saved ? '已收进采词簿' : '已移除书签');
+    } else if (action === 'review-word') {
+      newLesson(state.book, null, [{ ...word, book: id }], 'review');
+      dialog.close();
+      go('study');
+    } else {
+      for (const [key, saved] of Object.entries(state.saved)) {
+        if (saved.term.toLowerCase() === word.term.toLowerCase()) delete state.saved[key];
+      }
+      delete state.custom[word.term.toLowerCase()];
+      save();
+      render(true);
+    }
+  } else if (action === 'add-word') addWord();
+  else if (action === 'day') {
+    const words = (state.days[id] || []).map(key => state.records[key]).filter(Boolean);
+    showDialog(id, words.length ? wordRows(words) : '<p>这一天还没有学习记录。</p>');
+  } else if (action === 'check-in') {
+    const canvas = checkIn();
+    showDialog('学习签到卡', `<div id="check-in-preview"></div>${button('保存图片', 'save-check-in', 'download')}`);
+    dialog.querySelector('#check-in-preview').append(canvas);
+  } else if (action === 'save-check-in') {
+    dialog.querySelector('canvas').toBlob(blob => { if (blob) download(`果糖签到卡-${dateKey()}.png`, blob); });
+  } else if (action === 'backup') {
+    download(`果糖旅行存档-${dateKey()}.json`, new Blob([JSON.stringify(state)], { type: 'application/json' }));
+  } else if (action === 'restore') document.querySelector('#restore-file')?.click();
+  else if (action === 'confirm-restore' && restorePending) {
+    restore(restorePending);
+    restorePending = null;
+    dialog.close();
+    render(true);
+    toast('已恢复旅行存档');
+  } else if (action === 'preview-voice') {
+    const voice = document.querySelector('#settings [name="voice"]').value;
+    voiceSample({ us: 'A-Heart', male: 'B-Michael', uk: 'C-Emma' }[voice]);
+  } else if (action === 'offline') await prepareOffline(id);
+  else if (action === 'confirm-offline') await runOffline(id);
+  else if (action === 'clear-offline') {
+    await clearOffline();
+    render(true);
+    toast('已清除离线下载');
+  }
+}
+
+let restorePending;
+document.addEventListener('change', async event => {
+  if (event.target.id !== 'restore-file') return;
+  const [file] = event.target.files;
+  event.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 25000000) throw new Error('存档超过 25 MB');
+    restorePending = decodeBackup(await file.text());
+    showDialog('恢复这份旅行存档？', `<p>${Object.keys(restorePending.records).length} 个已记录词 ·
+      ${Object.keys(restorePending.tickets).length} 张票根</p>${button('确认恢复', 'confirm-restore', 'upload', 'btn primary')}`);
+  } catch (error) {
+    restorePending = null;
+    toast(error.message);
+  }
+});
+
+document.addEventListener('click', event => {
+  const element = event.target.closest('[data-action]');
+  if (element) act(element).catch(error => toast(error.message || '操作没有完成'));
+});
+
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if (!['settings', 'new-word', 'spell-form'].includes(form.id)) return;
+  event.preventDefault();
+  const fields = new FormData(form);
+  try {
+    if (form.id === 'settings') {
+      const { name, theme, rate, autoplay, reduceMotion, goal, voice } = form.elements;
+      state.settings = { name: name.value.trim() || '小旅人', theme: theme.value,
+        rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
+        goal: Number(goal.value), voice: voice.value };
+      save();
+      render(true);
+      toast('已保存设置');
+    } else if (form.id === 'new-word') {
+      saveNewWord(form);
+      dialog.close();
+      render(true);
+      toast('已收进采词簿');
+    } else {
+      grade(fields.get('answer'));
+      renderLesson();
+    }
+  } catch (error) { toast(error.message); }
+});
+
+dialog.addEventListener('close', () => {
+  offlineTask?.pending?.abort();
+  offlineTask = null;
+  restorePending = null;
+});
+window.addEventListener('hashchange', () => { stopAudio(); render(); });
+window.addEventListener('storage-full', () => toast('浏览器储存空间不足，进度未保存'));
+setTheme();
+startOffline();
+render();

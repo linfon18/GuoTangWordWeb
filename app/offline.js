@@ -1,0 +1,89 @@
+import { allWords, artPath, groups, groupPath, mediaIndex, packPath, url } from './data.js';
+
+const library = 'fructose-library-v1';
+const common = [
+  'app/tts-worker.js', 'assets/tts/flite.wasm', 'assets/tts/wasi/debug.js', 'assets/tts/wasi/fd.js',
+  'assets/tts/wasi/fs_mem.js', 'assets/tts/wasi/fs_opfs.js', 'assets/tts/wasi/index.js',
+  'assets/tts/wasi/strace.js', 'assets/tts/wasi/wasi.js', 'assets/tts/wasi/wasi_defs.js',
+  'data/meanings.json', 'data/word-art.json', 'data/widget-phonetics.json', 'data/widget-lessons.json',
+  'data/Curriculum/2025.json', 'data/Curriculum/appendices.json', 'data/Curriculum/exam-sources.json',
+  'data/Audio-packs.json', 'data/Art-packs.json', 'assets/Art/guide-mail.webp', 'assets/Art/journal-counter.webp'
+];
+
+export function startOffline() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(url('sw.js')).catch(console.error);
+}
+
+export async function offlineBooks() {
+  if (!('caches' in window)) return [];
+  const cache = await caches.open(library);
+  const marker = await cache.match(url('data/offline-books'));
+  return marker ? marker.json() : [];
+}
+
+export async function requiredFiles(book) {
+  const [locations, words, illustrations, recordings] = await Promise.all([
+    groups(book), allWords(book), mediaIndex('Art'), mediaIndex('Audio')
+  ]);
+  const files = new Set([...common, `data/books/${book}/index.json`, artPath(`jacket-${book}`)]);
+  function addArt(key) {
+    if (!key) return;
+    if (key.includes('/')) {
+      if (illustrations.index[key]) files.add(packPath('Art', illustrations.index[key][0]));
+    } else {
+      files.add(artPath(key));
+    }
+  }
+  const map = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
+    cet6: 'map-cet6', '01': 'cover', ielts: 'scene-ielts', toefl: 'scene-toefl', postgrad: 'scene-postgrad',
+    tem8: 'cet6-22' };
+  addArt(map[book]);
+  for (let index = 0; index < locations.length; index += 20) files.add(groupPath(book, index));
+  locations.forEach(group => addArt(group.art));
+  words.forEach(word => {
+    addArt(word.art);
+    for (const type of ['term', 'example', 'review']) {
+      const recorded = recordings.index[`${word.id}-${type}`];
+      if (recorded) files.add(packPath('Audio', recorded[0]));
+    }
+  });
+  if (book === '01') {
+    for (let index = 1; index <= 25; index += 5) addArt(`01-${String(index).padStart(2, '0')}`);
+  }
+  return [...files];
+}
+
+export async function downloadBook(book, onProgress, signal, files = null) {
+  if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error('此地址不支持离线下载，请使用 HTTPS');
+  if (!await navigator.serviceWorker.getRegistration(url('./'))) throw new Error('离线服务正在启动，请重试');
+  const paths = files || await requiredFiles(book);
+  const cache = await caches.open(library);
+  let completed = 0;
+  let cursor = 0;
+  let failure;
+  const run = async () => {
+    while (cursor < paths.length && !failure && !signal.aborted) {
+      const path = paths[cursor++];
+      try {
+        const file = url(path);
+        if (!await cache.match(file)) {
+          const response = await fetch(file, { signal });
+          if (!response.ok) throw new Error(`下载失败：${path}`);
+          await cache.put(file, response);
+        }
+        onProgress(++completed, paths.length);
+      } catch (error) {
+        failure ||= error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, run));
+  if (failure || signal.aborted) throw failure || new Error('下载已取消');
+  const books = [...new Set([...(await offlineBooks()), book])];
+  await cache.put(url('data/offline-books'), new Response(JSON.stringify(books),
+    { headers: { 'Content-Type': 'application/json' } }));
+}
+
+export async function clearOffline() {
+  await caches.delete(library);
+}

@@ -1,0 +1,96 @@
+import { dateKey, state, streak } from './store.js';
+import { art, button, empty, esc, icon, link, title } from './ui.js';
+import { wordRows } from './travel.js';
+
+export function journalView(tab, month, records) {
+  const links = `<nav class="tabs" aria-label="学习手帐">${[['days', '学习日历'], ['tickets', '旅行集章册'], ['saved', '最近收藏']]
+    .map(([key, label]) => `<a href="#journal/${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`).join('')}</nav>`;
+  let content;
+  if (tab === 'saved') {
+    const words = Object.values(state.saved).reverse();
+    content = words.length ? wordRows(words) : empty('bookmark', '还没有收藏的单词', link('去学单词', 'map', 'arrow-right'));
+  } else if (tab === 'tickets') {
+    const tickets = Object.values(state.tickets).reverse();
+    content = tickets.length ? `<div class="ticket-grid">${tickets.map(ticket => `<article>
+      ${art(ticket.art || 'guide-mail')}<div><span class="eyebrow">第 ${esc(ticket.id)} 站</span>
+      <h2>${esc(ticket.name || ticket.title)}</h2><p>${esc(ticket.title)}</p>
+      ${link('票背词记', `station/${ticket.book}/${ticket.id}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
+      : empty('ticket', '还没有收集到票根', link('回到地图', 'map', 'map'));
+  } else {
+    const now = new Date();
+    const selected = /^\d{4}-\d{2}$/.test(month || '') ? new Date(`${month}-01T12:00:00`) : now;
+    const date = isNaN(selected.getTime()) ? now : selected;
+    const year = date.getFullYear();
+    const monthIndex = date.getMonth();
+    const week = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+    const count = new Date(year, monthIndex + 1, 0).getDate();
+    const offset = delta => dateKey(new Date(year, monthIndex + delta, 1)).slice(0, 7);
+    const cells = [...'一二三四五六日'].map(day => `<span class="weekday">${day}</span>`);
+    for (let i = 0; i < week; i++) cells.push('<span></span>');
+    for (let day = 1; day <= count; day++) {
+      const key = dateKey(new Date(year, monthIndex, day));
+      const total = state.days[key]?.length || 0;
+      cells.push(`<button class="day ${total ? 'studied' : ''} ${key === dateKey() ? 'today' : ''}" data-action="day/${key}" aria-label="${key}，${total} 词">
+        <span>${day}</span>${total ? `<small>${total} 词</small>` : ''}</button>`);
+    }
+    content = `<section class="calendar"><div class="section-head"><h2>${year} 年 ${monthIndex + 1} 月</h2>
+       <div class="actions">${link('上个月', `journal/days/${offset(-1)}`, 'chevron-left', 'text-btn')}
+       ${link('下个月', `journal/days/${offset(1)}`, 'chevron-right', 'text-btn')}</div></div>
+       <div class="month-grid">${cells.join('')}</div></section>
+       ${records.length ? `<div class="section-head"><h2>今天遇见的词</h2>
+       ${button('保存签到卡', 'check-in', 'image')}</div>${wordRows(records)}` : ''}`;
+  }
+  return `${title('旅行手帐', `连续学习 ${streak()} 天`, link('设置', 'settings', 'settings'))}${links}${content}`;
+}
+
+export function settingsView(offline) {
+  const { name, theme, rate, autoplay, reduceMotion, goal, voice } = state.settings;
+  const options = (list, selected) => list.map(([key, label]) => `
+    <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
+  return `${title('设置', '')}
+    <form id="settings" class="settings-form">
+      <section><h2>旅人证</h2><label>旅人名称<input name="name" maxlength="24" value="${esc(name)}"></label></section>
+      <section><h2>声音与外观</h2>
+        <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
+        <label>单词发音<select name="voice">${options([['us', '美音女声 · 课程用声'], ['male', '美音男声'], ['uk', '英音朗读']], voice || 'us')}</select></label>
+        ${button('试听当前声线', 'preview-voice', 'headphones', 'text-btn')}
+        <label>朗读速度<select name="rate">${options([[0.65, '0.65×'], [0.8, '0.8×'], [1, '1×'], [1.2, '1.2×'], [1.4, '1.4×']], rate)}</select></label>
+        <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
+        <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
+        <label>每日复习目标<input type="number" name="goal" min="1" max="100" value="${esc(goal)}" required></label>
+      </section><button class="btn primary">${icon('check')}保存设置</button>
+    </form>
+    <section class="settings-section"><h2>存档备份与转移</h2><div class="actions">
+      ${button('导出旅行存档', 'backup', 'download')}${button('从文件恢复', 'restore', 'upload')}
+      <input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div></section>
+    <section class="settings-section"><h2>离线词书</h2>
+      <p>${offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
+      <div class="actions">${link('前往书架', 'books', 'library-big')}
+      ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>`;
+}
+
+export function checkIn() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 550;
+  const context = canvas.getContext('2d');
+  const image = new Image();
+  image.onload = paint;
+  image.onerror = paint;
+  image.src = 'assets/Art/journal-counter.webp';
+  function paint() {
+    context.fillStyle = '#1c4133';
+    context.fillRect(0, 0, 900, 550);
+    if (image.naturalWidth) context.drawImage(image, 0, 0, 900, 550);
+    context.fillStyle = 'rgba(20, 42, 32, 0.81)';
+    context.fillRect(0, 325, 900, 225);
+    context.fillStyle = '#fffdf2';
+    context.font = 'bold 42px sans-serif';
+    context.fillText('果糖单词 · 旅行签到', 48, 386, 804);
+    context.font = '27px sans-serif';
+    context.fillText(`${state.settings.name}   ${dateKey()}   今日 ${state.days[dateKey()]?.length || 0} 词`, 48, 445, 804);
+    context.fillText(`连续学习 ${streak()} 天`, 48, 499, 804);
+  }
+  return canvas;
+}

@@ -1,0 +1,58 @@
+import { artPath } from './data.js';
+
+export const main = document.querySelector('main');
+export const dialog = document.querySelector('#dialog');
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+export const enc = value => encodeURIComponent(value);
+export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="assets/icons.svg#${name}"></use></svg>`;
+export const number = value => Number(value || 0).toLocaleString('zh-CN');
+export const art = (key, cls = '', alt = '') => key?.includes('/')
+  ? `<img class="${cls}" data-art="${esc(key)}" alt="${esc(alt)}">`
+  : `<img class="${cls}" src="${esc(artPath(key || 'cover'))}" alt="${esc(alt)}">`;
+export const cover = id => `jacket-${id}`;
+export const button = (label, action, name, cls = 'btn secondary') =>
+  `<button type="button" class="${cls}" data-action="${esc(action)}">${name ? icon(name) : ''}<span>${esc(label)}</span></button>`;
+export const iconButton = (label, action, name, extra = '') =>
+  `<button type="button" class="icon-btn" data-action="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${icon(name)}</button>`;
+export const link = (label, href, name, cls = 'btn secondary') =>
+  `<a class="${cls}" href="#${href}">${name ? icon(name) : ''}<span>${esc(label)}</span></a>`;
+export const title = (heading, sub, action = '') =>
+  `<div class="page-title"><div><h1>${esc(heading)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${action}</div>`;
+export const empty = (name, heading, action = '') =>
+  `<div class="empty">${icon(name)}<h2>${esc(heading)}</h2>${action}</div>`;
+export const search = (placeholder, value = '') => `<label class="search">${icon('search')}<input type="search" id="search" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" value="${esc(value)}"></label>`;
+
+let timer;
+export function toast(message) {
+  const notice = document.querySelector('#toast');
+  notice.textContent = message;
+  notice.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => { notice.hidden = true; }, 3600);
+}
+
+export function showDialog(heading, content) {
+  dialog.innerHTML = `<header><h2>${esc(heading)}</h2>${iconButton('关闭', 'close', 'x')}</header>${content}`;
+  if (!dialog.open) dialog.showModal();
+}
+
+export function onSearch(listener) {
+  const field = main.querySelector('#search');
+  let timer;
+  field?.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (field.isConnected) listener(field.value.trim());
+    }, 120);
+  });
+}
+
+export function download(name, blob) {
+  const href = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(href), 3000);
+}
