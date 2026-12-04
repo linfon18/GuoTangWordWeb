@@ -1277,7 +1277,7 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
   background: transparent; color: #fff; box-shadow: none;
 }
 .chapter-arrival[open] { display: grid; place-items: center; }
-.chapter-arrival::backdrop { background: #0007; }
+.chapter-arrival::backdrop { background: #00000073; }
 .chapter-arrival.with-motion::backdrop { animation: arrival-shade 230ms ease-out both; }
 .chapter-arrival .study-confetti { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; pointer-events: none; }
 .arrival-ticket, .arrival-album { width: min(100%, 430px); text-align: center; }
@@ -1290,20 +1290,27 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
   position: absolute; inset: 0; width: 100%; border: 0; border-radius: 8px; background: transparent;
 }
 .arrival-album {
-  display: grid; justify-items: center; gap: 8px; padding: 22px;
+  display: grid; justify-items: center; padding: 22px;
   border: 1px solid #cfbfa4; border-radius: 8px; background: #fff8e3; color: #19191b;
 }
 .arrival-album > span:first-child {
-  width: 100%; padding-bottom: 13px; border-bottom: 1px solid #887a6452;
+  width: 100%; padding-bottom: 13px; border-bottom: 1px solid #23536433;
   color: #235364; font-size: 16px; font-weight: 700;
 }
-.arrival-album > span:last-child { color: #544e4a; font-size: 15px; }
-.arrival-album > strong { margin-top: 6px; font-size: 20px; }
+.arrival-album > span:last-child { margin-top: 7px; color: #54504a; font-size: 15px; }
+.arrival-album > strong { margin-top: 14px; font-size: 20px; }
 .arrival-print {
-  display: grid; place-items: center; align-content: center; gap: 8px; min-height: 126px;
-  color: #205750; font-size: 72px; line-height: 1; transform: rotate(-5deg);
+  display: grid; place-items: center; align-content: center; margin-top: 10px;
+  color: #205770; line-height: 1; transform: rotate(-5deg);
 }
-.arrival-print > .icon { width: 74px; height: 74px; }
+.arrival-mark { position: relative; display: grid; place-items: center; width: 168px; height: 110px; }
+.arrival-mark canvas { display: block; width: 104px; height: 104px; }
+.arrival-rays { position: absolute; inset: 0; opacity: 0; }
+.arrival-rays i {
+  position: absolute; top: calc(50% - 1px); left: 50%; width: 18.3px; height: 2px;
+  border-radius: 1px; background: #c57635;
+  transform: rotate(var(--angle)) translateX(44.6px); transform-origin: 0 50%;
+}
 .arrival-print small { font: bold 17px monospace; }
 .chapter-arrival[data-phase="stamp"] .arrival-print { visibility: hidden; }
 .arrival-pocket {
@@ -1325,9 +1332,18 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 .chapter-arrival.with-motion[data-phase="dropping"] .arrival-pocket {
   display: grid; animation: arrival-pocket 1030ms ease both;
 }
-.chapter-arrival.with-motion[data-phase="stamp"] .arrival-album { animation: arrival-page 225ms ease-out both; }
+.chapter-arrival.with-motion[data-phase="stamp"] .arrival-album {
+  animation: arrival-page 225ms cubic-bezier(.25,.02,.24,1) both;
+}
+.chapter-arrival.with-motion[data-phase="printed"] .arrival-album { animation: arrival-recoil 450ms both; }
 .chapter-arrival.with-motion[data-phase="printed"] .arrival-print {
   animation: arrival-print 440ms cubic-bezier(.22,.75,.35,1.13) both;
+}
+.chapter-arrival.with-motion[data-phase="printed"] .arrival-rays {
+  animation: arrival-rays 340ms cubic-bezier(.33,.67,.67,1) both;
+}
+.chapter-arrival.with-motion[data-phase="printed"] .arrival-rays i {
+  animation: arrival-ray 340ms cubic-bezier(.33,.67,.67,1) both;
 }
 .chapter-arrival.with-motion[data-phase="binding"] .arrival-album {
   animation: arrival-bind 1420ms cubic-bezier(.29,.12,.66,.98) both;
@@ -1349,6 +1365,15 @@ dialog[data-view="check-in-picker"]::backdrop { background: #0006; }
 }
 @keyframes arrival-page { from { opacity: 0; transform: scale(.91); } to { opacity: 1; transform: none; } }
 @keyframes arrival-print { from { opacity: 0; transform: scale(1.6) rotate(-16deg); } to { opacity: 1; transform: rotate(-5deg); } }
+@keyframes arrival-recoil {
+  0% { transform: none; animation-timing-function: ease-in; }
+  15.56% { transform: scale(.973); animation-timing-function: cubic-bezier(.22,.75,.35,1.18); }
+  100% { transform: none; }
+}
+@keyframes arrival-rays { from { opacity: 1; } to { opacity: 0; } }
+@keyframes arrival-ray {
+  to { width: 0; transform: rotate(var(--angle)) translateX(57.2px); }
+}
 @keyframes arrival-bind {
   0% { transform: none; }
   49%, 83% { transform: translateY(min(15dvh, 103px)) scale(.3); opacity: 1; }

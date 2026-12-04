@@ -1,11 +1,46 @@
 import { decorateImages, releaseImages, wordsAt } from './data.js';
+import { marksByArt, marksByTitle } from './album-mark-data.js';
 import { confetti } from './milestone.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
-import { esc, icon } from './ui.js';
+import { esc } from './ui.js';
 import { ticketFace } from './tickets.js';
 
 let stopArrival;
+
+function stampGlyph(row, firstWord) {
+  const title = row.title?.split(' · ', 1)[0];
+  const lookup = (table, key) => Object.hasOwn(table, key) ? table[key] : '';
+  return row.stamp || lookup(marksByTitle, title) || lookup(marksByArt, row.art) ||
+    lookup(marksByArt, firstWord?.art ?? firstWord?.id);
+}
+
+function drawStamp(canvas, glyph) {
+  const size = Math.round(104 * Math.min(devicePixelRatio || 1, 3));
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.fillStyle = '#fff';
+  context.font = `${0.88 * size}px "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  context.textAlign = 'center';
+  const { fontBoundingBoxAscent, fontBoundingBoxDescent } = context.measureText(glyph);
+  const baseline = Number.isFinite(fontBoundingBoxAscent + fontBoundingBoxDescent)
+    ? (size + fontBoundingBoxAscent - fontBoundingBoxDescent) / 2 : size * .8;
+  context.fillText(glyph, size / 2, baseline);
+  const image = context.getImageData(0, 0, size, size);
+  const pixels = image.data;
+  // AlbumMark keeps the glyph's luminance as varying opacity in one ink color.
+  for (let i = 0; i < pixels.length; i += 4) {
+    const luminance = (pixels[i] * .24 + pixels[i + 1] * .59 + pixels[i + 2] * .17) / 255;
+    pixels[i] = 32;
+    pixels[i + 1] = 87;
+    pixels[i + 2] = 112;
+    pixels[i + 3] *= 1 - luminance * .67;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+const stampRays = Array.from({ length: 8 }, (_, i) => `<i style="--angle:${45 * i}deg"></i>`).join('');
 
 export function clearArrival() {
   stopArrival?.();
@@ -54,8 +89,21 @@ export function showArrivals(awards, catalog) {
     const stampScene = () => {
       replace(`<button type="button" class="arrival-album" aria-label="已盖章，返回地图">
         <span>${esc(label)} · 旅行集章册</span>
-        <span class="arrival-print" aria-hidden="true">${row.stamp ? esc(row.stamp) : icon('award')}<small>${esc(mark)}</small></span>
+        <span class="arrival-print" aria-hidden="true">
+          <span class="arrival-mark"><canvas></canvas>${motion ? `<span class="arrival-rays">${stampRays}</span>` : ''}</span>
+          <small>${esc(mark)}</small>
+        </span>
         <strong>${esc(row.title)}</strong><span>已盖章 · 返回地图</span></button>`);
+      const canvas = overlay.querySelector('.arrival-mark canvas');
+      const firstWord = state.records[wordKey(book, row.words[0])];
+      const glyph = stampGlyph(row, firstWord);
+      drawStamp(canvas, glyph || '\u270f\ufe0f');
+      if (!glyph) {
+        wordsAt(book, row.id).then(({ byId }) => {
+          const fallback = stampGlyph(row, byId.get(row.words[0]));
+          if (fallback && canvas.isConnected) drawStamp(canvas, fallback);
+        }).catch(() => {});
+      }
       overlay.dataset.phase = 'stamp';
       let printed = false;
       let closeRequested = false;
@@ -83,7 +131,7 @@ export function showArrivals(awards, catalog) {
     };
     const item = state.tickets[wordKey(book, row.id)];
     if (!ticket || !item) {
-      if (stamp) stampScene();
+      if (stamp) wait(85, stampScene);
       else next();
       return;
     }
