@@ -9,7 +9,7 @@ import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordD
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFiles, startOffline } from './offline.js';
-import { playCue, speak, stopAudio, tapFeedback, voiceSample } from './sound.js';
+import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
@@ -514,6 +514,7 @@ function editSpelling(field, insert) {
   }
   field.setRangeText(insert, start, end, 'end');
   if (field.value !== value) field.dispatchEvent(new Event('input', { bubbles: true }));
+  else playCue('choice-tap');
 }
 
 function closeWordCard() {
@@ -1212,7 +1213,8 @@ document.addEventListener('change', async event => {
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
-  if (route()[0] === 'study') stopLessonVoice();
+  stopCues();
+  stopLessonVoice();
   backupNow(false).catch(() => {});
 });
 
@@ -1285,7 +1287,8 @@ document.addEventListener('input', event => {
     event.target.form.querySelector('[type="submit"]').disabled = !event.target.value.trim();
     return;
   }
-  if (event.target.form?.id !== 'spell-form' || !state.resume) return;
+  if (event.target.form?.id !== 'spell-form' || !state.resume || state.resume.answer ||
+    (state.resume.spelling ?? '') === event.target.value) return;
   playCue('letter-key');
   state.resume.spelling = event.target.value;
   const remove = main.querySelector('[data-action="letter-delete"]');
@@ -1321,6 +1324,7 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopCues();
   turningWord = null;
   cancelWordTurn?.();
   wordCatalog?.stop();
