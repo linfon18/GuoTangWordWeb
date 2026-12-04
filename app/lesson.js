@@ -312,7 +312,7 @@ export async function lessonView(lesson, sentence) {
   return `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
       <div class="practice-bar"><a class="practice-back" href="#${esc(back)}" aria-label="${lesson.returnTo ? '返回随身词册' : back === 'map' ? '返回地图' : '返回复习'}">
-        ${icon('chevron-left')}</a><strong>${esc(lesson.title)}</strong></div>
+        ${icon('chevron-left')}</a><strong>${esc(lesson.title || '今日重逢')}</strong></div>
       <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
     </header>
     <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article></div>

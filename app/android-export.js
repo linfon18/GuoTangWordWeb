@@ -1,5 +1,5 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
-import { allWords, groups, personalWordID, wordsAt } from './data.js';
+import { allWords, groups, personalWordID, reviewStation, wordsAt } from './data.js';
 import { prepareLessonOptions, recallQueue } from './lesson.js';
 import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey } from './store.js';
 
@@ -8,7 +8,7 @@ function timestamp(value) {
   return date.getTime() || undefined;
 }
 
-function portableReceipt(draft, state, idFor, supported) {
+async function portableReceipt(draft, state, idFor, supported, readGroups) {
   if (!draft?.finishedOn || draft.legacyStation || draft.returnTo) return null;
   const { book, station, dailyReview, attempts } = draft;
   if (!supported.has(book) || (!dailyReview && (!Number.isSafeInteger(station) || station < 1))) return null;
@@ -27,8 +27,10 @@ function portableReceipt(draft, state, idFor, supported) {
   }
   const count = draft.wordCount ?? wordIDs.size;
   if (!wordIDs.size || !Number.isSafeInteger(count) || count < 1) return null;
+  const chapter = dailyReview ? reviewStation(await readGroups(book), draft)?.id : station;
+  if (!chapter) return null;
   return {
-    issued, chapter: station || 1, reviewing: Boolean(dailyReview), count,
+    issued, chapter, reviewing: Boolean(dailyReview), count,
     wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions,
     earnedStamp: draft.earnedStamp === true, impressed: Boolean(station && state.stations[wordKey(book, station)]),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
@@ -113,7 +115,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary)
     if (!queue.length && exportDraft.selection) selectedID = byLabel.get(exportDraft.selection);
     queue.push({ id, kind, options });
   }
-  const chapter = station || ownerRows.find(row => row.words.includes(steps[0].id))?.id || ownerRows[0].id;
+  const chapter = reviewing ? reviewStation(ownerRows, draft).id : station;
   return {
     chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: draft.stationPractice ?? isStation,
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
@@ -275,7 +277,7 @@ async function makeArchive(state, editions) {
       if (!draft) return null;
       if (ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)) {
         const key = draft.finishedOn ? 'receipt' : 'round';
-        const portable = draft.finishedOn ? portableReceipt(draft, state, idFor, supported)
+        const portable = draft.finishedOn ? await portableReceipt(draft, state, idFor, supported, readGroups)
           : await portableRound(draft, state, idFor, readGroups, readVocabulary);
         if (portable) return { key, portable };
       }

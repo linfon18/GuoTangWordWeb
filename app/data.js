@@ -96,6 +96,14 @@ export async function groups(book) {
   return editedGroups(original, state.bookChanges[book]);
 }
 
+export function reviewStation(stations, draft) {
+  if (draft.reviewChapter) {
+    return stations.find(row => row.id === draft.reviewChapter) || stations[0];
+  }
+  const first = draft.receiptWords?.[0] || draft.queue[0];
+  return stations.find(row => row.words.includes(first?.id)) || stations[0];
+}
+
 export async function wordsAt(book, station, stations = null) {
   const collection = stations || await groups(book);
   const index = collection.findIndex(group => String(group.id) === String(station));

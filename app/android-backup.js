@@ -172,8 +172,9 @@ function importRound(round, book, byBook, byStation, historic) {
   const receiptWords = original.length >= total ? original.map(({ book, id, recovered }) => ({ book, id, recovered })) : undefined;
   return {
     book, station, type: review ? 'review' : recognized ? 'learn' : 'quiz', dailyReview: review,
+    reviewChapter: review ? group?.id : undefined,
     stationPractice: round.stationPractice === true,
-    title: review ? '今日重逢' : group.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
+    title: group?.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
     phase: recognized ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
     priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
     auditKeys: auditKeys.size ? [...auditKeys] : undefined,
@@ -205,6 +206,7 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
   const missed = [...wordIDs].filter(id => recovered.has(id)).length;
   return {
     book, station: review ? null : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
+    reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
     wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords,
     earnedStamp: receipt.earnedStamp === true,

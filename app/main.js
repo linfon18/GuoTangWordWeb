@@ -1,6 +1,6 @@
 import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
   markFamiliarity, playerAvatar, restore, reviewWords, save, selectBook, stationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages } from './data.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
@@ -162,8 +162,18 @@ async function render(keepScroll = false, previousWord = null) {
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
       } else {
-        const sentence = await lessonSentence(lesson);
+        const [sentence, chapter] = await Promise.all([
+          lessonSentence(lesson),
+          lesson?.dailyReview && (!lesson.reviewChapter || !lesson.title)
+            ? groups(lesson.book).then(rows => reviewStation(rows, lesson)).catch(() => null)
+            : null
+        ]);
         if (version !== renderVersion) return;
+        if (chapter && state.resume === lesson) {
+          lesson.reviewChapter = chapter.id;
+          lesson.title = chapter.title;
+          save();
+        }
         if (lesson?.phase === 'card' && sentence?.art?.includes('/')) {
           preloadArt(sentence.art, 'high').catch(() => {});
         }
