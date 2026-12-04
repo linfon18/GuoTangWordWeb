@@ -41,7 +41,8 @@ let voicedStep;
 let lessonVoiceTimer;
 let pendingArtPreload;
 let cancelArtSchedule;
-let turningWord = false;
+let turningWord;
+let cancelWordTurn;
 let closingWordCard;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
@@ -76,6 +77,7 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null) {
+  cancelWordTurn?.();
   wordCatalog?.stop();
   wordCatalog = null;
   cancelArtSchedule?.();
@@ -375,7 +377,7 @@ function scheduleLessonVoice(lesson, sentence) {
   voicedLesson = lesson;
   voicedStep = step;
   stopLessonVoice();
-  const isCurrent = () => route()[0] === 'study' && state.resume === lesson &&
+  const isCurrent = () => !document.hidden && route()[0] === 'study' && state.resume === lesson &&
     lesson.position === position && lesson.phase === phase && lesson.answer === answer;
   const example = () => {
     if (isCurrent() && state.settings.sentences && sentence) speak(word, sentence.type, true);
@@ -413,18 +415,27 @@ function animateWordTurn({ article, bounds }) {
   const distance = bodyBounds.width;
   const exiting = article.animate([{ transform: 'translateX(0)', opacity: 1 },
     { transform: `translateX(${-distance}px)`, opacity: .32 }], timing);
-  incoming.animate([{ transform: `translateX(${distance}px)`, opacity: .32 },
+  const entering = incoming.animate([{ transform: `translateX(${distance}px)`, opacity: .32 },
     { transform: 'translateX(0)', opacity: 1 }], timing);
-  return exiting.finished.catch(() => {}).finally(() => {
+  const finish = () => {
+    if (cancelWordTurn !== finish) return;
+    cancelWordTurn = null;
+    exiting.cancel();
+    entering.cancel();
     article.remove();
     incoming.inert = false;
     if (dock) dock.inert = false;
-  });
+  };
+  cancelWordTurn = finish;
+  return Promise.allSettled([exiting.finished, entering.finished]).then(finish);
 }
 
 async function turnWord(advance) {
   if (turningWord) return;
-  turningWord = true;
+  const origin = location.hash;
+  const version = renderVersion;
+  const turn = {};
+  turningWord = turn;
   const article = main.querySelector('.portrait-lesson .lesson-body > article');
   const motion = article && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const previous = motion ? { article, bounds: article.getBoundingClientRect() } : null;
@@ -432,9 +443,10 @@ async function turnWord(advance) {
     stopLessonVoice();
     playCue('paper-turn');
     await advance();
+    if (turningWord !== turn || location.hash !== origin || renderVersion !== version) return;
     await render(false, previous);
   } finally {
-    turningWord = false;
+    if (turningWord === turn) turningWord = null;
   }
 }
 
@@ -746,7 +758,8 @@ async function act(element) {
     const field = main.querySelector('#spell-form input');
     if (field) {
       field.inputMode = 'text';
-      field.focus();
+      field.focus({ preventScroll: true });
+      field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   } else if (action === 'show-listen-term') {
     const term = main.querySelector('#listen-term');
@@ -1131,7 +1144,9 @@ document.addEventListener('change', async event => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) backupNow(false).catch(() => {});
+  if (!document.hidden) return;
+  if (route()[0] === 'study') stopLessonVoice();
+  backupNow(false).catch(() => {});
 });
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
@@ -1239,6 +1254,8 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  turningWord = null;
+  cancelWordTurn?.();
   wordCatalog?.stop();
   wordCatalog = null;
   cancelArtSchedule?.();
@@ -1251,6 +1268,7 @@ window.addEventListener('pageshow', event => {
 window.addEventListener('resize', syncArtworkDensity);
 window.addEventListener('hashchange', () => {
   restoreRead++;
+  turningWord = null;
   if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();

@@ -716,7 +716,7 @@ button.guide-lamp { margin-inline: 9px; }
 .portrait-lesson .quiz-example small { font-size: 17px; }
 .portrait-lesson details { margin-top: 10px; }
 .portrait-lesson summary { cursor: pointer; padding: 10px 0; color: var(--study-blue); font-weight: 700; }
-.portrait-lesson #spell-form input { width: 100%; min-height: 54px; padding: 10px 15px; border-radius: 18px; font-size: 22px; }
+.portrait-lesson #spell-form input { width: 100%; min-height: 54px; padding: 10px 15px; border-radius: 18px; font-size: 22px; scroll-margin: 6px 0; }
 .letter-header { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .letter-header strong { flex: 1; font-size: 17px; }
 .letter-header .icon-btn { width: 50px; height: 46px; flex-basis: 50px; }
