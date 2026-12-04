@@ -940,6 +940,8 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 .album-pagination button:disabled { opacity: .32; cursor: default; }
 .album-pagination button:nth-child(2):disabled { opacity: 1; }
 .album-pager { position: relative; overflow: hidden; touch-action: pan-y; }
+.album-curl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.album-leaf-curling { visibility: hidden; }
 .album-leaf {
   position: absolute; inset: 0; overflow: hidden;
   background: repeating-linear-gradient(transparent 0 23px, color-mix(in srgb, var(--album) 13%, transparent) 23px 24px) #faf4e7;

@@ -1,3 +1,4 @@
+import { createAlbumCurl } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { tapFeedback } from './sound.js';
@@ -52,7 +53,7 @@ export function setupAlbum(root, book, design, stations) {
   let page = 0;
   let pages;
   let earnedOnly = false;
-  let transition;
+  let activeTurn;
   let gesture;
   let suppressClick = false;
   let dialogType;
@@ -71,26 +72,23 @@ export function setupAlbum(root, book, design, stations) {
     return loads.get(row.id);
   }
 
-  function turn(target, animate = true) {
-    if (target < 0 || target >= pages.length || signal.aborted) return;
-    const previous = page;
-    const current = pager.querySelector('.album-leaf');
-    transition?.cancel();
-    transition = undefined;
-    page = target;
+  function syncPageNumber() {
     prev.disabled = page === 0;
     next.disabled = page === pages.length - 1;
     pageButton.disabled = pages.length < 2;
     pageButton.textContent = `${page + 1} / ${pages.length}`;
-    const rows = pages[page];
-    const mirrored = Array.from(book.id).reduce((value, char) => (value * 31 + char.charCodeAt(0)) % 1000003, page * 131) % 2 === 0;
+  }
+
+  function createSheet(index) {
+    const rows = pages[index];
+    const mirrored = Array.from(book.id).reduce((value, char) => (value * 31 + char.charCodeAt(0)) % 1000003, index * 131) % 2 === 0;
     const sheet = document.createElement('section');
     sheet.className = 'album-leaf';
     sheet.dataset.count = rows.length;
     sheet.classList.toggle('mirrored', mirrored);
     sheet.classList.toggle('primary', book.id === 'primary');
-    sheet.classList.toggle('three-offset', page % 3 === 0);
-    sheet.innerHTML = `<small class="album-sheet-index">${esc(code)} &nbsp; / &nbsp; ${number(page + 1)}</small>
+    sheet.classList.toggle('three-offset', index % 3 === 0);
+    sheet.innerHTML = `<small class="album-sheet-index">${esc(code)} &nbsp; / &nbsp; ${number(index + 1)}</small>
       ${rows.map((row, index) => {
         const stamp = stamped(row);
         const date = new Date(state.stations[wordKey(book.id, row.id)]);
@@ -102,22 +100,8 @@ export function setupAlbum(root, book, design, stations) {
             <h2>${esc(row.title)}</h2><small>${stamp ? (Number.isFinite(date.valueOf()) ? dateKey(date).replaceAll('-', '.') : '') : '待盖章'}</small></div>
         </article>`;
       }).join('') || '<p class="album-empty">还没有收集到印章</p>'}`;
-    if (current) releaseImages(current);
-    pager.replaceChildren(sheet);
-    if (current && previous !== target && animate && !reducedMotion()) {
-      const outgoing = previous < target ? current : sheet;
-      const incoming = previous < target ? sheet : current;
-      pager.replaceChildren(incoming, outgoing);
-      (outgoing === current ? outgoing : incoming).inert = true;
-      const fold = [{ clipPath: 'inset(0 0 0 0)', boxShadow: 'inset 0 0 transparent' },
-        { clipPath: 'inset(0 62% 0 0)', boxShadow: 'inset -36px 0 35px #65472d55', offset: .62 },
-        { clipPath: 'inset(0 100% 0 0)', boxShadow: 'inset 0 0 transparent' }];
-      transition = outgoing.animate(previous < target ? fold :
-        [fold[2], { ...fold[1], offset: .38 }, fold[0]], { duration: 490, easing: 'cubic-bezier(.23,.68,.21,1)' });
-      transition.finished.then(() => { current.remove(); transition = undefined; }).catch(() => {});
-    }
     Promise.all(rows.map(station)).then(contents => {
-      if (signal.aborted || !sheet.isConnected || sheet.inert) return;
+      if (signal.aborted || !sheet.isConnected) return;
       const clippings = sheet.querySelectorAll('.album-clipping');
       for (const [index, row] of rows.entries()) {
         const info = contents[index];
@@ -133,7 +117,73 @@ export function setupAlbum(root, book, design, stations) {
         }
       }
       decorateImages(sheet);
+      sheet.dispatchEvent(new Event('album-content'));
     });
+    return sheet;
+  }
+
+  function showPage(index) {
+    endTurn(false);
+    for (const sheet of pager.children) releaseImages(sheet);
+    page = index;
+    pager.replaceChildren(createSheet(page));
+    syncPageNumber();
+  }
+
+  function beginTurn(target) {
+    if (activeTurn || target === page || target < 0 || target >= pages.length) return false;
+    const current = pager.firstElementChild;
+    const other = createSheet(target);
+    const forwards = target > page;
+    current.inert = other.inert = true;
+    pager.prepend(other);
+    const curl = reducedMotion() ? null : createAlbumCurl(pager, forwards ? current : other, forwards);
+    activeTurn = { current, other, target, curl, progress: 0, direction: forwards ? -1 : 1 };
+    curl?.render(0);
+    return true;
+  }
+
+  function endTurn(commit) {
+    if (!activeTurn) return;
+    const { current, other, target, curl, timing, frame } = activeTurn;
+    activeTurn = undefined;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    timing?.cancel();
+    curl?.stop();
+    const keep = commit ? other : current;
+    const discard = commit ? current : other;
+    releaseImages(discard);
+    discard.remove();
+    keep.inert = false;
+    if (commit) page = target;
+    syncPageNumber();
+  }
+
+  function finishTurn(commit) {
+    const turn = activeTurn;
+    if (!turn || turn.timing) return;
+    if (!turn.curl || reducedMotion()) {
+      endTurn(commit);
+      return;
+    }
+    const start = turn.progress;
+    const distance = Number(commit) - start;
+    const duration = Math.max(100, Math.round(Math.abs(distance) * 490));
+    const timing = new Animation(new KeyframeEffect(null, [], {
+      duration, easing: 'cubic-bezier(.23,.68,.21,1)', fill: 'both'
+    }), document.timeline);
+    turn.timing = timing;
+    timing.play();
+    function update() {
+      const progress = timing.effect.getComputedTiming().progress;
+      if (timing.playState === 'finished') {
+        endTurn(commit);
+        return;
+      }
+      turn.curl.render(start + distance * (progress ?? 0));
+      turn.frame = requestAnimationFrame(update);
+    }
+    turn.frame = requestAnimationFrame(update);
   }
 
   function buildPages() {
@@ -184,18 +234,21 @@ export function setupAlbum(root, book, design, stations) {
           return;
         }
         dialog.close();
-        turn(page, false);
+        showPage(page);
       };
     };
   }
 
   function go(target) {
-    if (transition || target === page || target < 0 || target >= pages.length) return;
-    turn(target);
+    if (beginTurn(target)) {
+      gesture = undefined;
+      finishTurn(true);
+    }
   }
 
   view.addEventListener('click', event => {
     const action = event.target.closest('[data-album]')?.dataset.album;
+    if (activeTurn) return;
     if (action === 'prev' || action === 'next') {
       tapFeedback();
       go(page + (action === 'prev' ? -1 : 1));
@@ -204,7 +257,7 @@ export function setupAlbum(root, book, design, stations) {
       filters[0].textContent = earnedOnly ? '显示全部' : '只看已收集';
       for (const control of filters) control.setAttribute('aria-pressed', earnedOnly);
       buildPages();
-      turn(0, false);
+      showPage(0);
     } else if (action === 'pages') {
       open('pages', '选择页码', `<div class="album-page-choices">${pages.map((_, index) =>
         `<button type="button" data-page-number="${index}" ${index === page ? 'aria-current="page"' : ''}>第 ${index + 1} 页</button>`).join('')}</div>`);
@@ -217,32 +270,53 @@ export function setupAlbum(root, book, design, stations) {
     }
   }, { signal });
   pager.addEventListener('pointerdown', event => {
-    if (event.isPrimary && event.button === 0) {
+    if (!activeTurn && event.isPrimary && event.button === 0) {
       suppressClick = false;
       gesture = { id: event.pointerId, x: event.clientX, y: event.clientY };
     }
   }, { signal });
-  pager.addEventListener('pointerup', event => {
-    if (event.pointerId !== gesture?.id) return;
+  function drag(event) {
+    if (event.pointerId !== gesture?.id) return false;
     const dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
-    gesture = undefined;
-    if (Math.abs(dx) > .19 * .83 * pager.clientWidth && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (!activeTurn && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (!beginTurn(page + (dx < 0 ? 1 : -1))) return false;
       suppressClick = true;
-      go(page + (dx < 0 ? 1 : -1));
+      pager.setPointerCapture(event.pointerId);
     }
+    if (!activeTurn) return false;
+    const turn = activeTurn;
+    turn.progress = Math.max(0, Math.min(1, dx * turn.direction / Math.max(1, pager.clientWidth * .83)));
+    turn.curl?.render(turn.progress);
+    return true;
+  }
+  pager.addEventListener('pointermove', drag, { signal });
+  pager.addEventListener('pointerup', event => {
+    if (event.pointerId !== gesture?.id) return;
+    const turning = drag(event);
+    gesture = undefined;
+    if (turning) finishTurn(activeTurn.progress > .19);
   }, { signal });
-  pager.addEventListener('pointercancel', () => { gesture = undefined; }, { signal });
+  const cancelDrag = event => {
+    if (event.pointerId !== gesture?.id) return;
+    gesture = undefined;
+    finishTurn(false);
+  };
+  pager.addEventListener('pointercancel', cancelDrag, { signal });
+  pager.addEventListener('lostpointercapture', event => {
+    if (event.target === pager) cancelDrag(event);
+  }, { signal });
+  pager.addEventListener('dragstart', event => event.preventDefault(), { signal });
   pager.addEventListener('click', event => {
     if (!suppressClick || event.detail === 0) return;
     suppressClick = false;
     event.stopPropagation();
   }, { capture: true, signal });
   buildPages();
-  turn(0, false);
+  showPage(0);
   return () => {
     controller.abort();
-    transition?.cancel();
+    endTurn(false);
     for (const sheet of pager.children) releaseImages(sheet);
     if (dialog.open && dialog.dataset.view === dialogType) dialog.close();
   };

@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v83';
+const shell = 'fructose-shell-v84';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -6,7 +6,7 @@ const files = [
   'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/lesson.js', 'app/kitten-voice.js',
   'app/reference.js', 'app/journal.js', 'app/check-in.js', 'app/tickets.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/station-layout.js',
   'app/android-backup.js', 'app/android-export.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
-  'app/album.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js',
+  'app/album.js', 'app/album-curl.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js',
   'data/ArtFull-packs.json', 'data/meanings.json', 'data/review-art.json',
   'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/Art/cover.webp', 'assets/Art/route-junior.webp', 'assets/Art/route-primary.webp', 'assets/Art/map-junior.webp', 'assets/Art/jacket-junior.webp',
