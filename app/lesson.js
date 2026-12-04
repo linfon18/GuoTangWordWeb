@@ -1,4 +1,4 @@
-import { state, dateKey, encounter, familiarity, familiarityForKey, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
+import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap, stageKey } from './travel.js';
@@ -76,9 +76,8 @@ function questionPool(lesson, book) {
   return pools.get(book).words;
 }
 
-async function resolveQuestion(lesson, word) {
+async function resolveQuestion(lesson, word, progress, readVocabulary) {
   const { book, questionKind, questionOptions, questionOptionRefs } = word;
-  if (!choiceKinds.has(questionKind) || lesson.answer) return;
   const saved = Array.isArray(questionOptions) ? questionOptions : undefined;
   const refs = Array.isArray(questionOptionRefs) ? questionOptionRefs : undefined;
   const context = questionKind === 'context';
@@ -86,8 +85,8 @@ async function resolveQuestion(lesson, word) {
   const correct = value(word);
   const ref = candidate => ({ id: candidate.id, key: familiarityKey(candidate) });
   const correctRef = ref(word);
-  const available = option => option && !state.bookChanges[book]?.removed.includes(option.id) &&
-    familiarityForKey(option.key)?.light !== 'blue';
+  const available = option => option && !progress.bookChanges[book]?.removed.includes(option.id) &&
+    (!Object.hasOwn(progress.lights, option.key) || progress.records[progress.lights[option.key]]?.light !== 'blue');
   const valid = options => saved?.length === 4 && options?.length === 4 &&
     saved.every(label => typeof label === 'string' && label.trim()) &&
     new Set(saved.map(label => label.trim().toLowerCase())).size === 4 &&
@@ -98,7 +97,7 @@ async function resolveQuestion(lesson, word) {
     new Set(options.map(option => option.key)).size === 4;
   if (book !== 'custom' && valid(refs)) return;
 
-  let candidates = await questionPool(lesson, book);
+  let candidates = await (readVocabulary ? readVocabulary(book, word.id) : questionPool(lesson, book));
   if (!candidates.length && lesson.station && book === lesson.book && book !== 'custom') {
     const { byId } = await wordsAt(book, lesson.station).catch(() => ({ byId: new Map() }));
     candidates = [...byId.values()];
@@ -108,19 +107,13 @@ async function resolveQuestion(lesson, word) {
     candidates = [...candidates, ...lesson.queue.filter(candidate => candidate.book === 'custom')];
   }
 
-  if (state.resume !== lesson || lesson.queue[lesson.position] !== word ||
-    word.questionKind !== questionKind || word.questionOptions !== questionOptions || lesson.answer) return;
-
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
   byId.set(word.id, word);
   const previous = refs ? refs.map(option => byId.get(option?.id)) : saved?.map(label =>
     label === correct ? word : candidates.find(candidate => value(candidate) === label && available(ref(candidate))));
   const previousRefs = previous?.map(candidate => candidate && ref(candidate));
   if (valid(previousRefs) && previous.every((candidate, index) => value(candidate) === saved[index])) {
-    if (!refs) {
-      word.questionOptionRefs = previousRefs;
-      save();
-    }
+    if (!refs) return { ...word, questionOptionRefs: previousRefs };
     return;
   }
 
@@ -147,15 +140,34 @@ async function resolveQuestion(lesson, word) {
       const swap = Math.floor(Math.random() * (index + 1));
       [options[index], options[swap]] = [options[swap], options[index]];
     }
-    word.questionOptions = options.map(option => option.label);
-    word.questionOptionRefs = options.map(option => option.ref);
-  } else {
-    word.questionKind = saved || word.questionRetry ? 'spell' : 'dictation';
-    delete word.questionOptions;
-    delete word.questionOptionRefs;
+    return { ...word, questionOptions: options.map(option => option.label), questionOptionRefs: options.map(option => option.ref) };
   }
-  delete lesson.selection;
-  save();
+  const { questionOptions: oldOptions, questionOptionRefs: oldRefs, ...written } = word;
+  return { ...written, questionKind: saved || word.questionRetry ? 'spell' : 'dictation' };
+}
+
+export async function prepareLessonOptions(lesson, {
+  start = lesson?.position, end, materialize = false, progress = state, readVocabulary, isCurrent = () => true
+} = {}) {
+  if (!lesson || lesson.finishedOn || lesson.wordCount == null) return false;
+  const { queue, position, answer } = lesson;
+  const updates = await Promise.all(queue.slice(start, end).map(async (word, offset) => {
+    const index = start + offset;
+    if (!choiceKinds.has(word.questionKind) || (index === position && answer) ||
+      (!materialize && !Array.isArray(word.questionOptions))) return null;
+    const updated = await resolveQuestion(lesson, word, progress, readVocabulary);
+    return updated && { index, word, updated };
+  }));
+  if (!isCurrent() || lesson.queue !== queue || lesson.position !== position || lesson.answer !== answer) return false;
+  let changed = false;
+  for (const entry of updates) {
+    if (!entry || queue[entry.index] !== entry.word) continue;
+    const { index, word, updated } = entry;
+    queue[index] = updated;
+    if (index === position && word.questionOptions !== updated.questionOptions) delete lesson.selection;
+    changed = true;
+  }
+  return changed;
 }
 
 function lessonArt(key) {
@@ -179,7 +191,7 @@ export async function lessonSentence(lesson) {
 
 export async function lessonView(lesson, sentence) {
   if (!lesson) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
-  const word = lesson.queue[lesson.position];
+  let word = lesson.queue[lesson.position];
   const total = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
   if (!word) {
     const correct = (lesson.priorCorrect || 0) + Object.values(lesson.results).filter(Boolean).length;
@@ -194,7 +206,16 @@ export async function lessonView(lesson, sentence) {
       ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
   }
   const quiz = lesson.phase === 'quiz';
-  if (quiz && lesson.wordCount != null) await resolveQuestion(lesson, word);
+  if (quiz && lesson.wordCount != null) {
+    const position = lesson.position;
+    const changed = await prepareLessonOptions(lesson, {
+      end: position + 1, materialize: true, isCurrent: () => state.resume === lesson
+    });
+    if (changed) {
+      word = lesson.queue[position];
+      save();
+    }
+  }
   const chosen = lesson.answer;
   const mode = answerMode(lesson, word);
   const heading = { meaning: '看单词，选词义', listen: '听一听，选词义', context: '读语境，选单词',

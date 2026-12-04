@@ -4,7 +4,7 @@ import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readL
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView, wordRows } from './travel.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, reconcileLesson, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { journalAlbum, journalHome, journalView, settingsView } from './journal.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -247,6 +247,13 @@ async function render(keepScroll = false, previousWord = null) {
     else clearMilestone();
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
+    if (['map', 'station', 'review', 'study'].includes(page) && version === renderVersion && state.resume) {
+      const lesson = state.resume;
+      prepareLessonOptions(lesson, {
+        start: page === 'study' ? lesson.position + 1 : lesson.position,
+        isCurrent: () => version === renderVersion && state.resume === lesson
+      }).then(changed => { if (changed) save(); }).catch(console.error);
+    }
     if (motion) await motion;
   });
   try {

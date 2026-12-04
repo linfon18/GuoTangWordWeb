@@ -1,6 +1,6 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
 import { allWords, groups, personalWordID, wordsAt } from './data.js';
-import { recallQueue } from './lesson.js';
+import { prepareLessonOptions, recallQueue } from './lesson.js';
 import { currentStationLayout, dateKey, familiarityKey, isPicture, wordKey } from './store.js';
 
 function timestamp(value) {
@@ -37,7 +37,7 @@ function portableReceipt(draft, state, idFor, supported) {
 
 const choiceKinds = new Set(['context', 'meaning', 'listen']);
 
-async function portableRound(draft, idFor, readGroups, readVocabulary) {
+async function portableRound(draft, progress, idFor, readGroups, readVocabulary) {
   if (!Number.isSafeInteger(draft?.wordCount) || draft.wordCount < 1 || draft.finishedOn ||
     draft.legacyStation || draft.returnTo) return null;
   const { book, station, dailyReview, position, phase } = draft;
@@ -56,6 +56,8 @@ async function portableRound(draft, idFor, readGroups, readVocabulary) {
     steps = [...cards, ...exercises];
   }
   if (!steps.length) return null;
+  const exportDraft = { ...draft, queue: steps, position: 0 };
+  await prepareLessonOptions(exportDraft, { materialize: true, progress, readVocabulary });
   const reviewing = Boolean(dailyReview);
   const reviewEditions = Object.create(null);
   const wordIDs = new Set();
@@ -87,14 +89,14 @@ async function portableRound(draft, idFor, readGroups, readVocabulary) {
     if (word.questionOptions?.length === 4 && word.questionOptionRefs?.length === 4) {
       const options = word.questionOptionRefs.map(ref => ref?.id && idFor(word.book, ref.id));
       if (options.every(Boolean) && options.includes(id) && new Set(options).size === 4) {
-        if (!queue.length && draft.selection) selectedID = options[word.questionOptions.indexOf(draft.selection)];
+        if (!queue.length && exportDraft.selection) selectedID = options[word.questionOptions.indexOf(exportDraft.selection)];
         queue.push({ id, kind, options });
         continue;
       }
     }
     const field = kind === 'context' ? 'term' : 'meaning';
     const labelOf = candidate => candidate[field]?.trim();
-    const vocabulary = await readVocabulary(word.book, row.id);
+    const vocabulary = await readVocabulary(word.book, word.id);
     const byLabel = new Map();
     for (const candidate of vocabulary) {
       const label = labelOf(candidate);
@@ -102,16 +104,10 @@ async function portableRound(draft, idFor, readGroups, readVocabulary) {
     }
     const correct = labelOf(word);
     if (correct) byLabel.set(correct, id);
-    const labels = word.questionOptions ||
-      (correct ? [...byLabel.keys()].filter(label => label !== correct).slice(0, 3) : []);
-    if (!word.questionOptions && correct) labels.splice(Math.floor(Math.random() * (labels.length + 1)), 0, correct);
+    const labels = word.questionOptions || [];
     const options = labels.map(label => byLabel.get(label));
-    if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) {
-      if (word.questionOptions || (!queue.length && (draft.answer || draft.selection))) return null;
-      queue.push({ id, kind: word.questionRetry ? 'spell' : 'dictation' });
-      continue;
-    }
-    if (!queue.length && draft.selection) selectedID = byLabel.get(draft.selection);
+    if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) return null;
+    if (!queue.length && exportDraft.selection) selectedID = byLabel.get(exportDraft.selection);
     queue.push({ id, kind, options });
   }
   const chapter = station || ownerRows.find(row => row.words.includes(steps[0].id))?.id || ownerRows[0].id;
@@ -262,11 +258,12 @@ async function makeArchive(state, editions) {
     if (!rowCache.has(book)) rowCache.set(book, groups(book).catch(() => []));
     return rowCache.get(book);
   };
-  const readVocabulary = async (book, chapter) => {
+  const readVocabulary = async (book, id) => {
     if (!vocabularyCache.has(book)) vocabularyCache.set(book, allWords(book).catch(() => null));
     const vocabulary = await vocabularyCache.get(book);
     if (vocabulary) return vocabulary;
-    return wordsAt(book, chapter).then(({ byId }) => [...byId.values()]).catch(() => []);
+    const chapter = (await readGroups(book)).find(row => row.words.includes(id))?.id;
+    return chapter == null ? [] : wordsAt(book, chapter).then(({ byId }) => [...byId.values()]).catch(() => []);
   };
   let omittedDrafts = 0;
   for (const [book, drafts] of [[edition, state], ...Object.entries(state.bookDrafts)]) {
@@ -275,7 +272,7 @@ async function makeArchive(state, editions) {
       if (ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)) {
         const key = draft.finishedOn ? 'receipt' : 'round';
         const portable = draft.finishedOn ? portableReceipt(draft, state, idFor, supported)
-          : await portableRound(draft, idFor, readGroups, readVocabulary);
+          : await portableRound(draft, state, idFor, readGroups, readVocabulary);
         if (portable) return { key, portable };
       }
       omittedDrafts++;
