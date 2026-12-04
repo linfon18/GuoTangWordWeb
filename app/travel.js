@@ -84,6 +84,10 @@ export function collectTickets(book, stations, terms, receipt) {
     if (!ticket && !stamp) continue;
     const issued = receipt?.finishedOn || dateKey(date);
     state.stations[key] ||= new Date(`${issued}T00:00:00`).getTime();
+    if (receipt?.book === book && receipt.station === row.id && !receipt.dailyReview &&
+      ['G', 'P', 'S'].includes(receipt.stampActor)) {
+      state.stampActors[key] = receipt.stampActor;
+    }
     if (ticket) {
       state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
       if (pictureWord && row.words.includes(pictureWord)) state.tickets[key].pictureWord = pictureWord;

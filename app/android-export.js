@@ -32,6 +32,7 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
   return {
     issued, chapter, reviewing: Boolean(dailyReview), count,
     wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions, pictureWordID: draft.receiptPicture?.id,
+    stampActor: !dailyReview && ['G', 'P', 'S'].includes(draft.stampActor) ? draft.stampActor : undefined,
     earnedStamp: draft.earnedStamp === true, impressed: Boolean(station && state.stations[wordKey(book, station)]),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
   };
@@ -207,6 +208,12 @@ async function makeArchive(state, editions) {
     const date = timestamp(value);
     if (!ok(book) || !/^[1-9]\d*$/.test(station) || !date) continue;
     (journal(book).ticketDates ||= {})[station] = date;
+  }
+  for (const [key, actor] of Object.entries(state.stampActors || {})) {
+    const [book, station] = key.split('/');
+    if (ok(book) && /^[1-9]\d*$/.test(station) && ['G', 'P', 'S'].includes(actor)) {
+      (journal(book).stampActors ||= {})[station] = actor;
+    }
   }
   for (const [key, ticket] of Object.entries(state.tickets)) {
     const { book, id } = ticket;

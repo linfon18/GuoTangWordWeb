@@ -217,6 +217,7 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
     wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords, receiptPicture,
     earnedStamp: receipt.earnedStamp === true,
+    stampActor: !review && ['G', 'P', 'S'].includes(receipt.stampActor) ? receipt.stampActor : undefined,
     festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
   };
 }
@@ -235,6 +236,7 @@ export async function decodeAndroidBackup(archive) {
   const records = Object.create(null);
   const shared = Object.create(null);
   const stations = Object.create(null);
+  const stampActors = Object.create(null);
   const tickets = Object.create(null);
   const days = Object.create(null);
   const byBook = new Map();
@@ -405,6 +407,9 @@ export async function decodeAndroidBackup(archive) {
       const word = ids.get(id);
       if (word) study(journal.studyDay, familiarityKey(word), word);
     }
+    for (const [id, actor] of entries(journal.stampActors)) {
+      if (/^[1-9]\d*$/.test(id) && ['G', 'P', 'S'].includes(actor)) stampActors[wordKey(book, id)] = actor;
+    }
     const stickers = new Set(list(journal.stickers).map(String));
     const stamped = new Set([...stickers, ...entries(journal.ticketDates).map(([id]) => id)]);
     for (const id of stamped) {
@@ -487,7 +492,7 @@ export async function decodeAndroidBackup(archive) {
   return {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
-      saved, custom, bookChanges, pictures, records, lights: shared, stations, tickets, days,
+      saved, custom, bookChanges, pictures, records, lights: shared, stations, stampActors, tickets, days,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
       festivalRemainder: library.festivalRemainder,

@@ -5,17 +5,24 @@ export async function upgradeStationLayout(save) {
   if (save.stationLayout === currentStationLayout) return false;
   const layouts = await json('data/station-layout.json');
   const priorStations = save.stations;
+  const priorActors = save.stampActors || {};
   const stations = {};
+  const stampActors = {};
   const tickets = {};
 
   for (const [book, layout] of Object.entries(layouts)) {
     for (const [station, chapters] of Object.entries(layout.sources)) {
       const dates = chapters.map(chapter => priorStations[`${book}/${chapter}`]);
       if (dates.every(Boolean)) stations[`${book}/${station}`] = Math.max(...dates);
+      const actor = chapters.map(chapter => priorActors[`${book}/${chapter}`]).find(Boolean);
+      if (actor) stampActors[`${book}/${station}`] = actor;
     }
   }
   for (const [key, value] of Object.entries(priorStations)) {
     if (key.startsWith('custom/')) stations[key] = value;
+  }
+  for (const [key, actor] of Object.entries(priorActors)) {
+    if (key.startsWith('custom/')) stampActors[key] = actor;
   }
   for (const [key, ticket] of Object.entries(save.tickets)) {
     const layout = layouts[ticket.book];
@@ -36,6 +43,7 @@ export async function upgradeStationLayout(save) {
   });
   Object.assign(save, drafts);
   save.stations = stations;
+  save.stampActors = stampActors;
   save.tickets = tickets;
   save.stationLayout = currentStationLayout;
   return true;
