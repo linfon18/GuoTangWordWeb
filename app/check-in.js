@@ -1,6 +1,5 @@
-import { artPath, media } from './data.js';
 import { dateKey, state, streak } from './store.js';
-import { button, esc, icon, main } from './ui.js';
+import { button, drawArt, esc, icon, loadArt, main } from './ui.js';
 
 export function checkInView(day, settlement = false) {
   const records = (state.days[day] || []).map(key => state.records[key]).filter(Boolean);
@@ -28,29 +27,6 @@ export function checkInView(day, settlement = false) {
   };
 }
 
-async function picture(key) {
-  const blob = key.includes('/') ? await media('Art', key) : null;
-  if (!blob && key.includes('/')) return null;
-  const image = new Image();
-  image.src = blob ? URL.createObjectURL(blob) : artPath(key);
-  try {
-    await image.decode();
-    return image;
-  } catch {
-    return null;
-  } finally {
-    if (blob) URL.revokeObjectURL(image.src);
-  }
-}
-
-function crop(context, image, x, y, width, height) {
-  if (!image) return;
-  const scale = Math.max(width / image.width, height / image.height);
-  const sw = width / scale;
-  const sh = height / scale;
-  context.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, x, y, width, height);
-}
-
 function print(canvas, { day, count }, illustration, avatar) {
   const context = canvas.getContext('2d');
   context.setTransform(3, 0, 0, 3, 0, 0);
@@ -58,7 +34,7 @@ function print(canvas, { day, count }, illustration, avatar) {
   context.fillRect(0, 0, 360, 450);
   context.fillStyle = '#224537';
   context.fillRect(0, 0, 360, 268);
-  crop(context, illustration, 0, 0, 360, 268);
+  drawArt(context, illustration, 0, 0, 360, 268);
   const shade = context.createLinearGradient(0, 0, 0, 268);
   shade.addColorStop(0, '#00000085');
   shade.addColorStop(.34, '#0000');
@@ -94,7 +70,7 @@ function print(canvas, { day, count }, illustration, avatar) {
   context.beginPath();
   context.arc(308, 338, 24, 0, Math.PI * 2);
   context.clip();
-  crop(context, avatar, 284, 314, 48, 48);
+  drawArt(context, avatar, 284, 314, 48, 48);
   context.restore();
   context.strokeStyle = '#ba4e17';
   context.lineWidth = 2;
@@ -108,15 +84,15 @@ export function setupCheckIn(data) {
   if (!canvas) return;
   const select = main.querySelector('.check-in-art select');
   const controls = [...main.querySelectorAll('.check-in-share, .check-in-save')];
-  const counter = picture('journal-counter');
-  const avatar = picture('portrait-G');
+  const counter = loadArt('journal-counter');
+  const avatar = loadArt('portrait-G');
   let version = 0;
   async function render() {
     const current = ++version;
     const value = select?.value;
     const key = value ? data.sources[Number(value)] : null;
     controls.forEach(control => { control.disabled = true; });
-    const illustration = key ? await picture(key).catch(() => null) : null;
+    const illustration = key ? await loadArt(key).catch(() => null) : null;
     const [background, portrait] = await Promise.all([illustration || counter, avatar]);
     if (current !== version || !canvas.isConnected) return;
     print(canvas, data, background, portrait);

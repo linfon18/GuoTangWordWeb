@@ -1,4 +1,4 @@
-import { artPath } from './data.js';
+import { artPath, media } from './data.js';
 
 export const main = document.querySelector('main');
 export const dialog = document.querySelector('#dialog');
@@ -10,6 +10,29 @@ export const number = value => Number(value || 0).toLocaleString('zh-CN');
 export const art = (key, cls = '', alt = '') => key?.includes('/')
   ? `<img class="${cls}" data-art="${esc(key)}" alt="${esc(alt)}">`
   : `<img class="${cls}" src="${esc(artPath(key || 'cover'))}" alt="${esc(alt)}">`;
+export async function loadArt(key) {
+  const packed = key.includes('/');
+  const blob = packed ? await media('Art', key) : null;
+  if (!blob && packed) return null;
+  const image = new Image();
+  image.src = blob ? URL.createObjectURL(blob) : artPath(key);
+  try {
+    await image.decode();
+    return image;
+  } catch {
+    return null;
+  } finally {
+    if (blob) URL.revokeObjectURL(image.src);
+  }
+}
+
+export function drawArt(context, image, x, y, width, height) {
+  if (!image) return;
+  const scale = Math.max(width / image.width, height / image.height);
+  const sw = width / scale;
+  const sh = height / scale;
+  context.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh, x, y, width, height);
+}
 export const cover = id => `jacket-${id}`;
 export const button = (label, action, name, cls = 'btn secondary') =>
   `<button type="button" class="${cls}" data-action="${esc(action)}">${name ? icon(name) : ''}<span>${esc(label)}</span></button>`;

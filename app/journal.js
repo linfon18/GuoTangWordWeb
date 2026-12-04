@@ -1,6 +1,7 @@
 import { dateKey, state, streak } from './store.js';
-import { art, button, empty, esc, icon, link, title } from './ui.js';
+import { art, button, empty, enc, esc, icon, link, title } from './ui.js';
 import { stageKey, wordRows } from './travel.js';
+import { pocketTickets } from './tickets.js';
 
 export function journalHome(catalog, atlas) {
   const now = new Date();
@@ -37,7 +38,7 @@ export function journalHome(catalog, atlas) {
     </section>
     <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
     <a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
-      <div class="journal-pocket-fan">${tickets.length ? tickets.slice(0, 3).map(ticket =>
+      <div class="journal-pocket-fan">${tickets.length ? pocketTickets().map(ticket =>
         `<span>${art(ticket.art || 'guide-mail')}<strong>${esc(ticket.name)}</strong></span>`).join('') : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
       <div class="journal-pocket-tab">${icon('ticket')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div></a>
   </div>`;
@@ -62,11 +63,11 @@ export function journalView(tab, month, records) {
     const words = Object.values(state.saved).reverse();
     content = words.length ? wordRows(words) : empty('bookmark', '还没有收藏的单词', link('去学单词', 'map', 'arrow-right'));
   } else if (tab === 'tickets') {
-    const tickets = Object.values(state.tickets).reverse();
-    content = tickets.length ? `<div class="ticket-grid">${tickets.map(ticket => `<article>
+    const tickets = Object.entries(state.tickets).reverse();
+    content = tickets.length ? `<div class="ticket-grid">${tickets.map(([key, ticket]) => `<article>
       ${art(ticket.art || 'guide-mail')}<div><span class="eyebrow">第 ${esc(ticket.id)} 站</span>
       <h2>${esc(ticket.name || ticket.title)}</h2><p>${esc(ticket.title)}</p>
-      ${link('票背词记', `station/${ticket.book}/${ticket.destination || ticket.id}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
+      ${link('票背词记', `journal/ticket/${enc(key)}`, 'ticket', 'text-btn')}</div></article>`).join('')}</div>`
       : empty('ticket', '还没有收集到票根', link('回到地图', 'map', 'map'));
   } else {
     const now = new Date();

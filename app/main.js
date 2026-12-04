@@ -1,6 +1,6 @@
 import { state, dateKey, decodeBackup, dueWords, mark, restore, save, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json } from './data.js';
-import { art, button, dialog, download, empty, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
+import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stationLookup, stationProgress, stationTerms, stationView, wordRows } from './travel.js';
 import { enterQuiz, grade, lessonView, newLesson, nextCard, nextQuestion, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
@@ -10,6 +10,7 @@ import { clearOffline, completeLibrary, downloadBook, offlineBooks, requiredFile
 import { speak, stopAudio, voiceSample } from './sound.js';
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
+import { printTicket, ticketView } from './tickets.js';
 
 let lookup = new Map();
 let lookupBook;
@@ -19,6 +20,7 @@ let offlineTask;
 let guideBook;
 let guideReplay = false;
 let updateStationProgress;
+let openTicket;
 const navigation = document.querySelector('#navigation');
 const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
@@ -104,6 +106,14 @@ async function render(keepScroll = false) {
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
       markup = journalAlbum(book, await groups(book.id));
+    } else if (page === 'journal' && arg === 'ticket') {
+      const detail = await ticketView(extra, catalog);
+      markup = detail.markup;
+      setup = () => {
+        if (!detail.ticket) return;
+        openTicket = detail;
+        if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
+      };
     } else if (page === 'journal') markup = journalView(arg, extra, saved.map(key => state.records[key]).filter(Boolean));
     else if (page === 'settings') markup = settingsView(await offlineBooks().catch(() => []));
     else if (page === 'widgets') {
@@ -116,8 +126,10 @@ async function render(keepScroll = false) {
     } else markup = empty('compass', '没有找到这个页面', link('回到地图', 'map', 'map'));
     if (version !== renderVersion) return;
     updateStationProgress = null;
+    openTicket = null;
     setTheme();
     document.body.dataset.page = page;
+    document.body.dataset.view = page === 'journal' && arg === 'ticket' ? 'ticket-detail' : '';
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
     sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
@@ -374,6 +386,40 @@ async function act(element) {
     const thanks = [['橘子汽水', 'soda'], ['海岸邮戳', 'coast'], ['星灯小站', 'lamp'], ['潮汐灯塔', 'lighthouse'], ['月亮邮航', 'voyage']];
     showDialog('赞助果糖单词', `<div class="journal-thanks-grid">${thanks.map(([label, key]) =>
       `<figure>${art(`thank-${key}`)}<figcaption>${label}</figcaption></figure>`).join('')}</div><p>离线版仅展示感谢票。</p>`);
+  } else if (action === 'ticket-picker' && openTicket) {
+    showDialog('挑选票面插画', `<div class="ticket-picker">${openTicket.illustrations.map(word =>
+      `<button type="button" data-action="ticket-art/${esc(enc(word.id))}">${art(word.art)}<strong>${esc(word.term)}</strong></button>`).join('')}</div>`);
+    decorateImages(dialog);
+  } else if (action === 'ticket-art' && openTicket) {
+    const word = openTicket.illustrations.find(word => word.id === id);
+    if (!word) return;
+    openTicket.ticket.pictureWord = word.id;
+    openTicket.ticket.art = word.art;
+    save();
+    dialog.close();
+    await render(true);
+  } else if (action === 'save-ticket' && openTicket) {
+    const detail = openTicket;
+    const blob = await printTicket(detail);
+    if (blob) download(`${detail.name.replace(/[<>:"/\\|?*]/g, '_')}.png`, blob);
+  } else if (action === 'pin-ticket' && openTicket) {
+    const pinned = Object.entries(state.tickets).filter(([, ticket]) => ticket.pinned);
+    if (!openTicket.ticket.pinned && pinned.length >= 3) {
+      showDialog('替换哪张首页票根？', `<div class="actions">${pinned.map(([key, ticket]) =>
+        button(ticket.name || ticket.title || '旅行票根', `replace-ticket-pin/${enc(key)}`, 'ticket')).join('')}</div>`);
+      return;
+    }
+    if (openTicket.ticket.pinned) delete openTicket.ticket.pinned;
+    else openTicket.ticket.pinned = Date.now();
+    save();
+    await render(true);
+  } else if (action === 'replace-ticket-pin' && openTicket) {
+    if (!Object.hasOwn(state.tickets, id) || !state.tickets[id].pinned) return;
+    openTicket.ticket.pinned = state.tickets[id].pinned;
+    delete state.tickets[id].pinned;
+    save();
+    dialog.close();
+    await render(true);
   } else if (action === 'day') {
     const words = (state.days[id] || []).map(key => state.records[key]).filter(Boolean);
     showDialog(id, words.length ? `${wordRows(words)}${button('查看签到卡', `check-in/${id}`, 'image')}` : '<p>这一天还没有学习记录。</p>');
