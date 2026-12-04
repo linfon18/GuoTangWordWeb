@@ -20,6 +20,7 @@ let renderVersion = 0;
 let offlineTask;
 let guideBook;
 let guideReplay = false;
+let visibleGuideStep;
 let updateStationProgress;
 let wordShelf;
 let openTicket;
@@ -76,8 +77,17 @@ async function render(keepScroll = false, previousWord = null) {
     if (page === 'guide') {
       const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
       const choice = guideBook || state.book;
-      markup = guideView(catalog, step, choice, guideReplay);
-      setup = () => setupGuide(main, catalog, step, choice);
+      const [design, ticket, stations] = await Promise.all([
+        atlas(),
+        [3, 4].includes(step) ? json('data/books/junior/14.json').then(words => words.find(word => word.id === 'school-14069429150a')).catch(() => null) : null,
+        step === 7 && guideReplay && choice === state.book ? groups(choice) : null
+      ]);
+      const station = stations?.find(item => !state.stations[`${choice}/${item.id}`]) || stations?.[0];
+      markup = guideView(catalog, design.books, step, choice, guideReplay, ticket, station?.title);
+      setup = () => {
+        setupGuide(main, catalog, step, choice, ticket, visibleGuideStep);
+        visibleGuideStep = step;
+      };
     } else if (page === 'map' || page === 'book') {
       const book = page === 'map' ? active : selected;
       const stations = await groups(book.id);
@@ -165,6 +175,7 @@ async function render(keepScroll = false, previousWord = null) {
       <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     main.innerHTML = markup;
+    if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
@@ -396,7 +407,11 @@ async function act(element) {
   else if (action === 'guide-step') go(`guide/${id}`);
   else if (action === 'guide-book') {
     guideBook = id;
-    render(true);
+    for (const cover of main.querySelectorAll('.guide-covers button')) {
+      const selected = cover === element;
+      cover.setAttribute('aria-pressed', String(selected));
+      cover.querySelector('.book-ribbon').hidden = !selected;
+    }
   } else if (action === 'guide-open') {
     guideReplay = true;
     guideBook = state.book;
