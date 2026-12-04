@@ -188,9 +188,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       };
     } else if (page === 'study') {
       const lesson = state.resume;
-      if (portraitMap.matches && lesson && !lesson.queue[lesson.position]) {
-        const origin = lesson.returnTo ? 'words' : 'map';
-        const checkIn = checkInView(checkInDay(lesson.finishedOn), true, origin);
+      if (lesson?.finishedOn) {
+        const checkIn = checkInView(checkInDay(lesson.finishedOn), true);
         markup = checkIn.markup;
         setup = () => setupCheckIn(checkIn);
       } else {
@@ -947,13 +946,12 @@ async function act(element) {
     if (!lesson?.finishedOn) return;
     const editions = await receiptStations(lesson);
     if (state.resume !== lesson || route()[0] !== 'study') return;
-    const page = lesson.returnTo || (lesson.station || lesson.dailyReview || portraitMap.matches ? 'map' : 'review');
     const awards = editions.flatMap(({ book, stations, terms }) => collectTickets(book, stations, terms, lesson));
     state.resume = (lesson.dailyReview && state.pausedStation) || takeNextStationDraft();
     if (lesson.dailyReview) state.pausedStation = null;
     if (awards.length) queueAwards(state.book, awards);
     else save();
-    go(page);
+    go('map');
   } else if (action === 'light') {
     if (!['red', 'yellow', 'blue'].includes(kind)) return;
     const [page, section] = route();
@@ -1324,7 +1322,11 @@ document.addEventListener('click', event => {
     if (!dedicatedFeedback.has(action) && !(action === 'word' && portraitMap.matches) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
-      playCue(target && target !== location.hash && !calendarStay ? 'paper-open' : 'choice-tap');
+      if (action === 'finish') {
+        playCue(control.classList.contains('check-in-return') ? 'paper-turn' : 'paper-open');
+      } else {
+        playCue(target && target !== location.hash && !calendarStay ? 'paper-open' : 'choice-tap');
+      }
     }
   }
   if (element) act(element).catch(error => toast(error.message || '操作没有完成'));
@@ -1460,10 +1462,7 @@ window.addEventListener('pagehide', clearArrival);
 window.addEventListener('pagehide', () => stopCalendarTurn?.());
 portraitMap.addEventListener('change', () => {
   const [page] = route();
-  if (page === 'study') {
-    const lesson = state.resume;
-    if (lesson && !lesson.queue[lesson.position]) render();
-  } else if (['map', 'station', 'review', 'settings', 'words'].includes(page)) {
+  if (['map', 'station', 'review', 'settings', 'words'].includes(page)) {
     render();
   }
 });

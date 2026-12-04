@@ -155,11 +155,11 @@ main { width: min(100%, 1176px); margin-inline: auto; padding: 30px 32px 84px; }
 .book-info h2 { font-size: 18px; }
 .book-info p, .book-info small { color: var(--muted); }
 .book-info .text-btn, .book-active { display: inline-block; margin-top: 5px; font-size: 13px; color: var(--leaf); }
-.book-detail, .station-banner, .lesson-card, .lesson-finish { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); align-items: center; gap: 23px; padding-bottom: 17px; border-bottom: 1px solid var(--stroke); }
+.book-detail, .station-banner, .lesson-card { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr); align-items: center; gap: 23px; padding-bottom: 17px; border-bottom: 1px solid var(--stroke); }
 .book-detail { grid-template-columns: minmax(130px, 210px) minmax(0, 1fr); }
-.book-detail img, .station-banner img, .lesson-card img, .lesson-finish img { width: 100%; border-radius: 8px; background: var(--mint); aspect-ratio: 3 / 2; }
+.book-detail img, .station-banner img, .lesson-card img { width: 100%; border-radius: 8px; background: var(--mint); aspect-ratio: 3 / 2; }
 .book-detail img { aspect-ratio: 3 / 4; }
-.book-detail p, .station-banner p, .lesson-finish p { margin: 4px 0 12px; color: var(--muted); }
+.book-detail p, .station-banner p { margin: 4px 0 12px; color: var(--muted); }
 .eyebrow { display: block; color: var(--leaf); font-size: 13px; font-weight: 730; margin-bottom: 4px; }
 .word-list { border-block: 1px solid var(--stroke); }
 .word-row { display: flex; align-items: center; background: var(--panel); gap: 3px; min-height: 65px; padding: 7px 12px; }
@@ -192,7 +192,6 @@ blockquote .icon-btn { position: absolute; top: 7px; right: 5px; }
 .option span { margin-right: 10px; font-size: 12px; font-weight: 730; }
 .feedback { display: flex; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 6px; }
 .feedback span, .feedback strong { margin-left: 6px; }
-.lesson-finish .tag { margin: 5px 0 12px; }
 .tabs, .widget-tabs { display: flex; gap: 14px; border-bottom: 1px solid var(--stroke); margin-bottom: 15px; flex-wrap: wrap; }
 .tabs a, .widget-tabs a { padding: 9px 5px; color: var(--muted); }
 .tabs a[aria-current], .widget-tabs .active { color: var(--leaf); border-bottom: 2px solid var(--leaf); font-weight: 700; }
@@ -290,9 +289,9 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .shelf, .widget-grid { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .book-info { padding: 8px; }
   .book-info h2 { font-size: 15px; }
-  .book-detail, .station-banner, .lesson-card, .lesson-finish { gap: 12px; }
-  .station-banner, .lesson-card, .lesson-finish { grid-template-columns: 1fr; }
-  .station-banner img, .lesson-finish img { max-height: 238px; }
+  .book-detail, .station-banner, .lesson-card { gap: 12px; }
+  .station-banner, .lesson-card { grid-template-columns: 1fr; }
+  .station-banner img { max-height: 238px; }
   .lesson-card img { max-height: 300px; object-fit: contain; }
   .lesson-body { grid-template-columns: 1fr; }
   .lesson-guide { justify-self: end; margin-top: 6px; }
@@ -401,8 +400,8 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .atlas-directory h1 { font-size: 22px; }
   .atlas-directory .trail { max-height: max(125px, calc(100svh - 197px)); }
   .trail-row { min-height: 49px; padding-block: 5px; }
-  .station-banner, .lesson-card, .lesson-finish { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
-  .station-banner img, .lesson-card img, .lesson-finish img { max-height: min(39vh, 240px); object-fit: contain; }
+  .station-banner, .lesson-card { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
+  .station-banner img, .lesson-card img { max-height: min(39vh, 240px); object-fit: contain; }
   .lesson-body { grid-template-columns: minmax(0, 1fr) auto; }
   .lesson-guide img { width: 45px; height: 45px; }
   .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1554,6 +1553,20 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   min-height: 256px; text-align: center; color: var(--muted);
 }
 .check-in-empty h2 { color: var(--ink); font-size: 21px; }
+@media (orientation: landscape) and (min-width: 520px) {
+  .check-in-view:has(.check-in-print) {
+    width: fit-content; max-width: 100%;
+    display: grid; align-items: start;
+    grid-template-columns: minmax(0, max(148px, min(448px, calc((100dvh - 120px) * .8)))) minmax(190px, 280px);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 22px;
+  }
+  .check-in-view .check-in-header { grid-column: 1 / -1; }
+  .check-in-print { grid-row: 2 / span 2; }
+  .check-in-actions, .check-in-view:has(.check-in-print) .station-paper-dock { grid-column: 2; }
+  .check-in-share { margin-top: 0; }
+  .check-in-view .station-paper-dock { margin-top: 14px; }
+}
 .ticket-detail-view { width: min(100%, 604px); margin-inline: auto; }
 .ticket-cabinet { width: min(100%, 1024px); margin-inline: auto; }
 .ticket-cabinet > header { margin: 12px 0 14px; }

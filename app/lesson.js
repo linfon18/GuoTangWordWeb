@@ -1,7 +1,7 @@
 import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordPhonetic, wordsAt } from './data.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
-import { lightPicker, portraitMap, stageKey } from './travel.js';
+import { lightPicker, portraitMap } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false) {
   const terms = new Set();
@@ -191,21 +191,9 @@ export async function lessonSentence(lesson) {
 }
 
 export async function lessonView(lesson, sentence) {
-  if (!lesson) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
-  let word = lesson.queue[lesson.position];
+  let word = lesson?.queue[lesson.position];
+  if (!word) return empty('compass', '当前没有进行中的学习', link('回到地图', 'map', 'map'));
   const total = (lesson.priorResolved || 0) + Object.keys(lesson.results).length;
-  if (!word) {
-    const correct = (lesson.priorCorrect || 0) + Object.values(lesson.results).filter(Boolean).length;
-    const key = lesson.station && stageKey(lesson.book, lesson.station);
-    const ticket = key && state.tickets[key];
-    const stamped = key && state.stations[key] && !lesson.legacyStation;
-    return `<section class="lesson-finish">${art(lesson.art || 'guide-mail')}
-      <div>${icon('award')}<h1>${lesson.station ? '本站练习结束' : '本轮复习结束'}</h1>
-      <p>${correct} / ${total} 词已记住</p>
-      ${ticket ? `<span class="tag">${esc(lesson.ticket)} · 已收进集章册</span>` : stamped ? '<span class="tag">已盖章</span>' : ''}
-      <div class="actions">${button(lesson.returnTo ? '返回随身词册' : lesson.station || lesson.dailyReview ? '返回地图' : '返回复习', 'finish', 'arrow-right', 'btn primary')}
-      ${ticket ? link('打开集章册', 'journal/tickets', 'ticket') : ''}</div></div></section>`;
-  }
   const quiz = lesson.phase === 'quiz';
   if (quiz && lesson.wordCount != null) {
     const position = lesson.position;

@@ -12,10 +12,9 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
     const second = b.term.toLowerCase();
     return first < second ? -1 : first > second ? 1 : 0;
   });
-  const finishLabel = { words: '返回随身词册', review: '返回复习模式' }[origin] || '返回地图';
   const returnRoute = { map: 'map', journal: 'journal' }[origin] || `journal/days/${day}`;
   const back = settlement
-    ? `<button class="icon-btn" type="button" data-action="finish" title="${finishLabel}" aria-label="${finishLabel}">${icon('arrow-left')}</button>`
+    ? `<button class="icon-btn" type="button" data-action="finish" title="返回" aria-label="返回">${icon('arrow-left')}</button>`
     : `<a class="icon-btn" href="#${esc(returnRoute)}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
   return {
     day, choices, count, consecutive,
@@ -25,11 +24,13 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
         <canvas width="1080" height="1350" aria-label="旅行签到，${esc(day)}，${count} 词，连续学习第 ${consecutive} 天"></canvas>
         ${choices.length ? '<button type="button" class="check-in-art" aria-haspopup="dialog">换插画</button>' : ''}
       </div>
-      <button class="check-in-share" type="button" data-action="share-check-in" disabled>分享签到卡 ${icon('upload')}</button>
-      <button class="check-in-save" type="button" data-action="save-check-in" disabled>保存图片</button>
-      <p class="check-in-note">也可以保存图片，在朋友圈或 QQ 空间发布。</p>`
+      <div class="check-in-actions">
+        <button class="check-in-share" type="button" data-action="share-check-in" disabled>分享签到卡 ${icon('upload')}</button>
+        <button class="check-in-save" type="button" data-action="save-check-in" disabled>保存图片</button>
+        <p class="check-in-note">也可以保存图片，在朋友圈或 QQ 空间发布。</p>
+      </div>`
       : '<div class="check-in-empty"><h2>这天还没有签到卡</h2><p>完成一个词的练习后即可生成。</p></div>'}
-      ${settlement ? `<footer class="station-paper-dock">${button(finishLabel, 'finish', '', 'check-in-return')}</footer>` : ''}
+      ${settlement ? `<footer class="station-paper-dock">${button('返回地图', 'finish', '', 'check-in-return')}</footer>` : ''}
     </section>`
   };
 }
