@@ -289,9 +289,10 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 .atlas-art { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-position: center; }
 .atlas::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#151e2970, #2624421f 31%, #13262a8c); }
 .atlas-header { padding: 12px 9px 4px; display: flex; justify-content: center; align-items: center; gap: 6px; }
-.atlas-book { background: #fffdf3e8; color: #242d2c; border-radius: 8px; padding: 5px 8px; text-align: center; }
-.atlas-book h1, .atlas-book small { display: block; margin: 0; line-height: 1.3; }
-.atlas-book h1 { font-size: 16px; }
+.atlas-book { display: block; background: #fffdf3e8; color: #242d2c; border-radius: 8px; padding: 5px 8px; text-align: center; }
+.atlas-title { font-size: inherit; }
+.atlas-book strong, .atlas-book small { display: block; margin: 0; line-height: 1.3; }
+.atlas-book strong { font-size: 16px; }
 .atlas-book small { color: #484d48; }
 .atlas-book .icon { width: 13px; height: 13px; color: #b9680d; }
 .atlas-route { position: relative; flex: 1 1 auto; min-height: 400px; width: min(100%, 510px); margin-inline: auto; }
@@ -421,8 +422,8 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .atlas-art { filter: saturate(.77); }
   .atlas::after { background: linear-gradient(#00000024, #00000013, #00000049); }
   .atlas-header { position: relative; z-index: 1; padding: calc(6px + env(safe-area-inset-top)) 16px 0; pointer-events: none; }
-  .atlas-book { padding: 9px 22px; border-radius: 30px; background: #fffdf5d9; backdrop-filter: blur(12px); pointer-events: auto; }
-  .atlas-book h1 { font-size: 20px; }
+  .atlas-book { padding: 9px 22px; border: 0; border-radius: 30px; background: #fffdf5d9; backdrop-filter: blur(12px); pointer-events: auto; }
+  .atlas-book strong { font-size: 20px; }
   .atlas-book small { margin-top: 4px; }
   .atlas-scroll {
     position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain;
@@ -455,6 +456,15 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .atlas-actions .btn { max-width: none; min-height: 50px; border-radius: 30px; font-size: 17px; }
   .atlas-actions .secondary { color: #19191b; background: #fffdf3e8; }
   .atlas-actions .atlas-continue { flex-grow: 1.76; background: #19191b; }
+}
+.map-today-sheet { display: grid; gap: 14px; text-align: center; }
+.map-today-sheet img { width: 64px; height: 64px; border-radius: 50%; margin-inline: auto; }
+.map-today-sheet .btn { width: 100%; min-height: 54px; border-radius: 27px; }
+@media (orientation: portrait) {
+  dialog[data-view="map-today"] {
+    position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%, 452px);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0;
+  }
 }
 @media (prefers-color-scheme: dark) and (orientation: portrait) and (max-width: 740px) {
   :root[data-theme="system"] {

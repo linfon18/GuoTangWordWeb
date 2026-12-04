@@ -98,7 +98,7 @@ async function render(keepScroll = false) {
         setup = () => setupCheckIn(checkIn);
       } else markup = await lessonView();
     } else if (page === 'check-in') {
-      const checkIn = checkInView(checkInDay(arg));
+      const checkIn = checkInView(checkInDay(arg), false, extra);
       markup = checkIn.markup;
       setup = () => setupCheckIn(checkIn);
     } else if (page === 'review') markup = reviewView(due);
@@ -286,8 +286,31 @@ async function act(element) {
   } else if (action === 'settings-transfer') {
     showDialog('存档备份与转移', `<div class="actions">${button('导出旅行存档', 'backup', 'download')}
       ${button('从文件恢复', 'restore', 'upload')}</div>`);
+  } else if (action === 'map-today') {
+    const day = dateKey();
+    if (state.days[day]?.length) {
+      go(`check-in/${day}/map`);
+      return;
+    }
+    const [catalog, stations] = await Promise.all([books(), groups(id)]);
+    const book = catalog.find(book => book.id === id);
+    const station = stations.find(row => String(row.id) === sub);
+    const active = state.resume?.book === id && state.resume.station;
+    const label = active && !state.resume.queue[state.resume.position] ? '查看结算' : '继续学习';
+    const start = station
+      ? (active ? button(label, 'today-resume', 'arrow-right', 'btn primary')
+        : button(label, `start/${id}/${station.id}`, 'arrow-right', 'btn primary'))
+      : button(stations.length ? '去复习' : '去书架找单词', `today-open/${stations.length ? 'review' : 'books'}`,
+        stations.length ? 'rotate-ccw' : 'library-big', 'btn primary');
+    showDialog('今日还未学习', `<div class="map-today-sheet">${art('portrait-G')}
+      <p>${station ? `第 ${station.id} 站 · ${esc(station.title)}` : esc(book?.label)}</p>${start}</div>`);
+    dialog.dataset.view = 'map-today';
+  } else if (action === 'today-resume' || action === 'today-open') {
+    dialog.close();
+    go(action === 'today-resume' ? 'study' : id);
   } else if (action === 'start' || action === 'quiz') {
     const { group, words } = await stationLookup({ id }, sub);
+    if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
     if (state.resume?.book === id && String(state.resume.station) === sub && state.resume.queue[state.resume.position]) {
       if (portraitMap.matches) {
         go('study');

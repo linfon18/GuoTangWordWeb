@@ -1,12 +1,12 @@
 import { dateKey, state, streak } from './store.js';
 import { button, drawArt, esc, icon, loadArt, main } from './ui.js';
 
-export function checkInView(day, settlement = false) {
+export function checkInView(day, settlement = false, origin = 'journal') {
   const records = (state.days[day] || []).map(key => state.records[key]).filter(Boolean);
   const sources = [...new Set(records.map(word => word.art).filter(Boolean))];
   const back = settlement
     ? `<button class="icon-btn" type="button" data-action="finish" title="返回地图" aria-label="返回地图">${icon('arrow-left')}</button>`
-    : `<a class="icon-btn" href="#journal/days/${esc(day.slice(0, 7))}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
+    : `<a class="icon-btn" href="#${origin === 'map' ? 'map' : `journal/days/${esc(day.slice(0, 7))}`}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
   return {
     day, sources, count: records.length,
     markup: `<section class="check-in-view">

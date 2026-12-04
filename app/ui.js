@@ -56,6 +56,7 @@ export function toast(message) {
 }
 
 export function showDialog(heading, content) {
+  delete dialog.dataset.view;
   dialog.innerHTML = `<header><h2>${esc(heading)}</h2>${iconButton('关闭', 'close', 'x')}</header>${content}`;
   if (!dialog.open) dialog.showModal();
 }
