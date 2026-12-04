@@ -12,6 +12,7 @@ import { playCue, speak, stopAudio, tapFeedback, voiceSample } from './sound.js'
 import { guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
+import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
 import { printTicket, ticketView } from './tickets.js';
@@ -940,6 +941,26 @@ async function act(element) {
     }
     download(file.name, file);
     toast('已导出旅行存档');
+  } else if (action === 'backup-android' || action === 'confirm-backup-android') {
+    let hasDraft = false;
+    mapStudyDrafts(state, draft => {
+      hasDraft ||= Boolean(draft);
+      return draft;
+    });
+    if (hasDraft && action === 'backup-android') {
+      showDialog('导出安卓旅行存档？', `<p>安卓格式暂不包含未结束的练习和待查看的结算。完整进度可以另存为网页旅行存档。</p>
+        <div class="actions">${button('取消', 'close', '')}${button('导出安卓存档', 'confirm-backup-android', 'download', 'btn primary')}</div>`);
+      return;
+    }
+    element.disabled = true;
+    try {
+      const file = await androidArchiveFile(state, (await books()).map(book => book.id));
+      download(file.name, file);
+      if (action === 'confirm-backup-android' && element.isConnected && dialog.open) dialog.close();
+      toast('已导出安卓旅行存档');
+    } finally {
+      element.disabled = false;
+    }
   } else if (action === 'restore') {
     if (dialog.open) dialog.close();
     document.querySelector('#restore-file')?.click();

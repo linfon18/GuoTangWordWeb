@@ -21,15 +21,19 @@ function timestamp(value) {
   return date ? new Date(`${date}T00:00:00`).valueOf() : 0;
 }
 
+export async function androidArchiveChecksum(payload) {
+  const bytes = new TextEncoder().encode(payload);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 async function unpack(archive) {
   if (archive.version !== 1 || typeof archive.payload !== 'string' ||
       typeof archive.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(archive.sha256)) {
     throw new Error('安卓旅行存档版本不兼容');
   }
   if (!globalThis.crypto?.subtle) throw new Error('请通过 HTTPS 或本机预览验证安卓旅行存档');
-  const bytes = new TextEncoder().encode(archive.payload);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  const actual = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+  const actual = await androidArchiveChecksum(archive.payload);
   if (actual !== archive.sha256) throw new Error('安卓旅行存档校验失败');
   const payload = JSON.parse(archive.payload);
   const library = payload?.library;

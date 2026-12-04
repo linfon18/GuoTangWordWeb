@@ -63,6 +63,7 @@ export function transferView(book, hasCopy, backup) {
       </section>
       <section><h2>备份</h2>
         ${row('导出旅行存档', '将进度、书签、票根和个人配图存为一份文件。', 'backup')}
+        ${row('导出安卓旅行存档', '转到安卓版继续学习，含记录和收藏。', 'backup-android')}
         ${backup?.canChooseFolder ? row(backup.enabled ? '更换备份文件夹' : '选择备份文件夹',
           backup.enabled ? esc(backup.name) : '选择保存位置。导入旧存档请点「从文件恢复」。', 'backup-folder') :
           backup && !backup.enabled ? row('启用浏览器备份', '将最近一份备份保存到此浏览器。', 'backup-folder') : ''}
