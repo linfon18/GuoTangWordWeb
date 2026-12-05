@@ -7,7 +7,7 @@ import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, 
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { drawJournalCovers, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
+import { drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -212,7 +212,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
       const [data, terms, phonetics] = await Promise.all([stationLookup(selected, extra),
-        stationTerms(selected.id), portraitMap.matches && state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}]);
+        stationTerms(selected.id), state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}]);
       markup = stationView(selected, data, terms, phonetics);
       setup = () => {
         rememberWords(data.byId, selected.id);
@@ -1100,6 +1100,23 @@ async function act(element) {
     });
   } else if (action === 'settings-name') {
     openPassportNameSheet();
+  } else if (action === 'settings-feedback') {
+    showDialog('发送问题反馈', `<p>请用常用的邮件应用联系 <span data-feedback-email>${feedbackEmail}</span></p>
+      <div class="actions">${button('复制邮箱', 'settings-copy-email', 'copy')}${button('完成', 'close', '', 'btn primary')}</div>`);
+  } else if (action === 'settings-copy-email') {
+    try {
+      await navigator.clipboard.writeText(feedbackEmail);
+      if (element.isConnected && dialog.open) dialog.close();
+      toast('已复制反馈邮箱');
+    } catch {
+      if (!element.isConnected || !dialog.open) return;
+      const range = document.createRange();
+      range.selectNodeContents(dialog.querySelector('[data-feedback-email]'));
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      toast('邮箱已选中，可手动复制');
+    }
   } else if (action === 'settings-rate') {
     showDialog('朗读速度', `<div class="settings-rate-options">${readingRates.map(rate =>
       `<button type="button" data-action="settings-set-rate/${rate}">${rate}</button>`).join('')}</div>`);
@@ -1677,20 +1694,12 @@ main.addEventListener('mousedown', event => {
 
 document.addEventListener('submit', async event => {
   const form = event.target;
-  if (!['settings', 'new-word', 'editor-add', 'spell-form', 'calendar-date'].includes(form.id)) return;
+  if (!['new-word', 'editor-add', 'spell-form', 'calendar-date'].includes(form.id)) return;
   event.preventDefault();
   try {
     if (form.id === 'calendar-date') {
       dialog.close();
       go(`journal/days/${checkInDay(form.elements.day.value)}`);
-    } else if (form.id === 'settings') {
-      const { autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
-      state.settings = { ...state.settings,
-        autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
-        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked };
-      save();
-      render(true);
-      toast('已保存设置');
     } else if (form.id === 'editor-add') {
       const submit = form.querySelector('button[type="submit"], button:not([type])');
       if (submit.disabled) return;

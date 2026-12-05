@@ -1,6 +1,6 @@
 import { dateKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
-import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
+import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
@@ -214,37 +214,6 @@ export function journalView(tab, selection) {
     ${title('最近收藏', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
-export function settingsView(offline, book, needsVoice) {
-  if (portraitMap.matches) return portraitSettings(offline, book, needsVoice);
-  const { rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
-  return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
-    <form id="settings" class="settings-form">
-      ${settingsPassport()}
-      <div class="settings-desktop-columns">
-      <section><h2>外观</h2>${settingsAppearance()}</section>
-      <section><h2>声音与动效</h2>
-        <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
-        <label>自动播放例句<input type="checkbox" name="sentences" ${sentences !== false ? 'checked' : ''}></label>
-        <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
-        <label>轻触反馈<input type="checkbox" name="haptics" ${haptics !== false ? 'checked' : ''}></label>
-        ${readingRateRow(rate)}
-        ${settingsAction('声线试听', 'voice-samples')}
-        <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
-        ${reviewGoalRow(goal)}
-      </section></div><button class="btn primary">${icon('check')}保存设置</button>
-    </form>
-    <section class="settings-section"><h2>学习</h2>${settingsAction('当前词书', 'settings-books', book.label)}
-      ${link('编辑当前词书', 'word-editor', 'book-open')}</section>
-    <section class="settings-section"><h2>存档</h2>${link('存档备份与转移', 'transfer', 'download')}</section>
-    <section class="settings-section"><h2>离线词书</h2>
-      <p>${offline.includes('all') ? '完整词库已下载' : offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>
-      <div class="actions">${link('前往书架', 'books', 'library-big')}
-      ${offline.includes('all') ? '' : button('下载完整词库', 'offline/all', 'download')}
-      ${needsVoice ? button('更新离线朗读', 'offline/voice', 'download') : ''}
-      ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
-    <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
-}
-
 function reviewGoalRow(goal) {
   return `<button class="settings-row" type="button" data-action="review-goal">
     <span>每日复习目标</span><span><span data-review-goal-value>${esc(goal)} 个词</span> ${icon('chevron-right')}</span></button>`;
@@ -281,24 +250,27 @@ function settingsAppearance() {
     </button>`).join('')}</div>`;
 }
 
-function portraitSettings(offline, book, needsVoice) {
+export const feedbackEmail = 'fructose@shouzhixing.cn';
+const feedbackMailto = `mailto:${feedbackEmail}?subject=${enc('果糖单词 · 问题反馈')}`;
+
+export function settingsView(offline, book, needsVoice) {
   const { rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
-  const section = (label, glyph, markup) =>
-    `<section><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
+  const section = (group, label, glyph, markup) =>
+    `<section class="settings-${group}"><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
   return `<div class="settings-paper">
     <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
     ${settingsPassport()}
     <div class="settings-sheet">
-      ${section('外观', 'sun', settingsAppearance())}
-      ${section('学习', 'book-open', `
+      ${section('appearance', '外观', 'sun', settingsAppearance())}
+      ${section('learning', '学习', 'book-open', `
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${settingsAction('当前词书', 'settings-books', book.label)}
-        <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>
         ${reviewGoalRow(goal)}
-        ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
-      ${section('声音与动效', 'volume-2', `
+        ${toggle('显示音标', 'phonetics', phonetics !== false)}
+        <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>`)}
+      ${section('sound', '声音与动效', 'volume-2', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}
         ${toggle('自动播放例句', 'sentences', sentences !== false)}
         ${toggle('交互与答题音效', 'effects', effects !== false)}
@@ -306,15 +278,16 @@ function portraitSettings(offline, book, needsVoice) {
         ${readingRateRow(rate)}
         ${settingsAction('声线试听', 'voice-samples')}
         ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
-      ${section('旅行手册', 'compass', `
+      ${section('manual', '旅行手册', 'compass', `
         ${settingsAction('使用帮助', 'guide-open')}
         <a class="settings-row" href="#transfer"><span>存档备份与转移</span>${icon('chevron-right')}</a>`)}
-      ${section('离线词书', 'download', `
+      ${section('feedback', '问题反馈', 'mail', `
+        <a class="settings-row" href="${feedbackMailto}" data-action="settings-feedback"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
+      ${section('offline', '离线词书', 'download', `
         <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
         ${offline.includes('all') ? '<p>完整词库已下载</p>' : settingsAction('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
         ${needsVoice ? settingsAction('更新离线朗读', 'offline/voice') : ''}
         ${offline.length ? settingsAction('清除下载', 'clear-offline') : ''}`)}
-      ${section('问题反馈', 'circle-help', `<a class="settings-row" href="mailto:fructose@shouzhixing.cn"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
     </div>
   </div>`;
 }

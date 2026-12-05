@@ -196,12 +196,6 @@ blockquote .icon-btn { position: absolute; top: 7px; right: 5px; }
 .tabs a, .widget-tabs a { padding: 9px 5px; color: var(--muted); }
 .tabs a[aria-current], .widget-tabs .active { color: var(--leaf); border-bottom: 2px solid var(--leaf); font-weight: 700; }
 .widget-grid img { width: 100%; aspect-ratio: 3 / 2; background: var(--mint); }
-.settings-form, .settings-section { max-width: 650px; }
-.settings-form section, .settings-section { padding: 15px 0; border-top: 1px solid var(--stroke); }
-.settings-section { margin-top: 18px; }
-.settings-form h2, .settings-section h2 { margin-bottom: 10px; }
-.settings-form label { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 47px; }
-.settings-form input:not([type=checkbox]), .settings-form select { width: min(55%, 265px); }
 input:not([type=checkbox]):not([type=search]):not([type=file]), select { min-height: 39px; min-width: 0; border: 1px solid var(--stroke); border-radius: 5px; padding: 5px 8px; background: var(--panel); color: var(--ink); }
 input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--leaf); }
 .field-inline { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -2104,7 +2098,6 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   font-size: 22px; font-weight: 750; overflow-wrap: anywhere;
 }
 .settings-passport .icon-btn { color: inherit; }
-.settings-form .settings-passport { margin-bottom: 15px; }
 .travel-sheet[data-view="passport-name"][open] {
   top: var(--passport-viewport-top, 0px); bottom: auto; height: var(--passport-viewport-height, 100%);
 }
@@ -2126,21 +2119,50 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .passport-name-actions button[type="submit"] { background: var(--goal-ink); color: var(--passport-paper); }
 .passport-name-actions button:disabled { opacity: .4; }
 .settings-sheet {
+  --settings-orange: #fd893f;
+  --settings-red: #b22c3a;
+  --settings-track: #c9c9cd;
   margin-top: 17px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--panel);
 }
+:root[data-theme="dark"] .settings-sheet {
+  --settings-orange: #ff9d63; --settings-red: #ff9aa4; --settings-track: #606064;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .settings-sheet {
+    --settings-orange: #ff9d63; --settings-red: #ff9aa4; --settings-track: #606064;
+  }
+}
 .settings-sheet section {
+  min-width: 0;
   padding: 14px 15px 10px 28px;
   background: linear-gradient(to right, transparent 17px, var(--stroke) 17px, var(--stroke) 18px, transparent 18px);
 }
 .settings-sheet section + section { border-top: 1px solid var(--stroke); }
 .settings-sheet h2 {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--ink);
-  padding: 4px 9px; margin-bottom: 8px; background: var(--blue); border-radius: 6px;
+  display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--settings-heading, var(--goal-blue));
+  padding: 4px 9px; margin-bottom: 8px; border-radius: 6px;
+  background: var(--goal-tint);
+  background: color-mix(in srgb, currentColor 13.33%, transparent);
 }
 .settings-sheet h2 .icon { width: 15px; height: 15px; }
-.settings-desktop-columns { display: grid; gap: 16px; align-items: start; }
+.settings-appearance { --settings-heading: var(--settings-orange); }
+.settings-sound { --settings-heading: var(--settings-red); }
 @media (orientation: landscape) and (min-width: 560px) {
-  .settings-desktop-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-sheet {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "appearance sound" "learning sound" "manual feedback" "offline offline";
+  }
+  .settings-sheet section {
+    padding-inline: 20px 11px;
+    background: linear-gradient(to right, transparent 10px, var(--stroke) 10px, var(--stroke) 11px, transparent 11px);
+  }
+  .settings-sheet .settings-modes { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
+  .settings-sheet .settings-appearance { grid-area: appearance; }
+  .settings-sheet .settings-learning { grid-area: learning; }
+  .settings-sheet .settings-sound { grid-area: sound; border-top: 0; border-left: 1px solid var(--stroke); }
+  .settings-sheet .settings-manual { grid-area: manual; }
+  .settings-sheet .settings-feedback { grid-area: feedback; border-left: 1px solid var(--stroke); }
+  .settings-sheet .settings-offline { grid-area: offline; }
 }
 .settings-harbor {
   height: 150px; position: relative; overflow: hidden; background: var(--goal-fill); border-radius: 12px;
@@ -2179,20 +2201,25 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   background: transparent; font-size: 17px; color: var(--ink);
 }
 .settings-row > * { min-width: 0; overflow-wrap: anywhere; }
-.settings-row > span:nth-child(2) { text-align: right; color: var(--muted); font-size: 15px; }
+.settings-row > :nth-child(2) { color: var(--goal-blue); }
+.settings-row > span:nth-child(2) { text-align: right; }
 .settings-row .icon { width: 15px; height: 15px; }
-.settings-row select { max-width: 50%; }
-.settings-row input[type=number] { width: 74px; text-align: right; }
+label.settings-row { cursor: pointer; }
 .settings-row [role=switch] {
   appearance: none; flex: 0 0 39px; width: 39px; height: 23px; margin: 0;
-  border: 0; border-radius: 14px; background: #8d969e; position: relative; cursor: pointer;
+  border: 0; border-radius: 14px; background: var(--settings-track); position: relative; cursor: pointer;
 }
-.settings-row [role=switch]:checked { background: #195da0; }
+.settings-row [role=switch]:checked { background: var(--goal-blue); }
 .settings-row [role=switch]::after {
   content: ""; position: absolute; left: 2px; top: 2px; width: 19px; height: 19px;
   background: #fff; border-radius: 50%;
 }
 .settings-row [role=switch]:checked::after { left: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .settings-row [role=switch] { transition: background-color .15s ease-out; }
+  :root:not([data-motion="reduce"]) .settings-row [role=switch]::after { transition: left .15s ease-out; }
+}
+.word-open small { display: block; color: var(--muted); }
 .travel-sheet[data-view="settings-books"] .travel-sheet-panel {
   height: min(700px, 81vh); height: min(700px, 81dvh);
 }
