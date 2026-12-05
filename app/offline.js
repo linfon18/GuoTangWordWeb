@@ -1,4 +1,4 @@
-import { artPath, baseGroups, baseWords, json, mediaIndex, packPath, reviewArtKey, url, wordFiles } from './data.js';
+import { artPath, baseGroups, baseWords, json, mediaIndex, packPath, reviewArtKey, url, wordCardArt, wordFiles } from './data.js';
 import { terrain } from './travel.js';
 import { kittenVoiceFiles } from './kitten-voice.js';
 
@@ -53,7 +53,7 @@ export async function requiredFiles(book) {
   wordFiles(book, locations).forEach(file => files.add(file));
   locations.forEach(group => addArt(group.art));
   words.forEach(word => {
-    addArt(word.art);
+    addArt(wordCardArt(word));
     addArt(reviewArtKey(word, reviewPictures));
     for (const type of ['term', 'example', 'review']) {
       const recorded = recordings.index[`${word.sourceId || word.id}-${type}`];

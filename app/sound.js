@@ -159,8 +159,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
     onPlaybackChange = null;
     onEnd?.();
   };
-  const text = word[type] || word.term;
-  if (!text) return;
+  const text = word[type]?.trim();
   const sourceID = word.sourceId || word.id;
   const recordingType = type === 'review' && word.review === word.example ? 'example' : type;
   let blob;
@@ -168,6 +167,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
     blob = await media('Audio', `${sourceID}-${recordingType}`).catch(() => null);
   }
   if (id !== generation) return;
+  if (!blob && !text) return complete();
   if (!blob) blob = await synthesis(text, id, sourceID, type === 'term').catch(() => null);
   if (id !== generation) return;
   if (blob) {
@@ -184,6 +184,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
       releasePlayer();
     }
   }
+  if (!text) return complete();
   const synth = window.speechSynthesis;
   const voices = synth?.getVoices().filter(voice => voice.localService && /^en\b/i.test(voice.lang)) || [];
   if (voices.length) {
