@@ -197,7 +197,13 @@ export function selectBook(book) {
 export function stationDraft(book, station) {
   const drafts = book === state.book ? state : state.bookDrafts[book];
   return [drafts?.resume, drafts?.pausedStation, ...(drafts?.parkedStations || [])]
-    .find(draft => draft?.book === book && draft.station === station);
+    .find(draft => draft?.book === book && !draft.dailyReview && draft.station === station);
+}
+
+export function mapStationDraft(book) {
+  if (book !== state.book) return null;
+  const draft = state.resume?.dailyReview ? state.pausedStation : state.resume;
+  return draft?.book === book && (draft.station || draft.finishedOn) ? draft : null;
 }
 
 export function activateStationDraft(draft) {

@@ -1,4 +1,4 @@
-import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStudyDrafts,
+import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStationDraft, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
@@ -127,10 +127,6 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     if (version !== renderVersion) return;
     if (['map', 'station', 'review', 'study'].includes(page)) {
       reconcileActiveDraft();
-      if (page === 'map' || page === 'station') {
-        pauseDailyReview();
-        reconcileActiveDraft();
-      }
     }
     if (keepScroll !== true && !openingPocket && !closingPocket) window.scrollTo(0, 0);
     lookup = new Map();
@@ -654,8 +650,8 @@ function reconcileActiveDraft() {
   }
 }
 
-function pauseDailyReview(chooseStation = false) {
-  if (!state.resume?.dailyReview || (state.resume.finishedOn && !chooseStation)) return;
+function pauseDailyReview() {
+  if (!state.resume?.dailyReview) return;
   state.pausedReview = state.resume;
   state.resume = state.pausedStation;
   state.pausedStation = null;
@@ -821,8 +817,9 @@ async function act(element) {
     const [catalog, stations] = await Promise.all([books(), groups(id)]);
     const book = catalog.find(book => book.id === id);
     const station = stations.find(row => String(row.id) === sub);
-    const active = state.resume?.book === id && state.resume.station;
-    const label = active && !state.resume.queue[state.resume.position] ? '查看结算' : '继续学习';
+    const draft = mapStationDraft(id);
+    const active = station && draft?.station === station.id && !state.resume?.dailyReview;
+    const label = active && draft.finishedOn ? '查看结算' : '继续学习';
     const start = station
       ? (active ? button(label, 'today-resume', 'arrow-right', 'btn primary')
         : button(label, `start/${id}/${station.id}`, 'arrow-right', 'btn primary'))
@@ -842,11 +839,11 @@ async function act(element) {
     const words = data && stationStudyWords(data.words, id);
     if (words && !words.length) return toast('本站已通关');
     selectBook(id);
-    pauseDailyReview(true);
+    pauseDailyReview();
     if (pending) {
       const wasCurrent = pending === state.resume;
       activateStationDraft(pending);
-      if (portraitMap.matches || pending.finishedOn || !wasCurrent) {
+      if (route()[0] === 'map' || portraitMap.matches || pending.finishedOn || !wasCurrent) {
         go('study');
         return;
       }
@@ -1063,7 +1060,7 @@ async function act(element) {
         await closeWordCard();
         return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
       }
-      pauseDailyReview(true);
+      pauseDailyReview();
       newLesson(state.book, null, [{ ...word, book: id }], 'review');
       dialog.close();
       go('study');

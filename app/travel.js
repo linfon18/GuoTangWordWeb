@@ -1,4 +1,4 @@
-import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, stationDraft, studyDayCount } from './store.js';
+import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, stationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -129,14 +129,20 @@ export function mapView(book, stations, page, terms, catalog) {
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const portrait = portraitMap.matches;
   const due = portrait ? 0 : reviewWords(catalog).length;
+  const draft = mapStationDraft(book.id);
+  const reviewing = state.resume?.dailyReview;
+  const draftStation = stations.find(row => row.id === draft?.station);
   const next = portrait
-    ? stations.find(row => state.resume?.book === book.id && state.resume.station === row.id)
-      || nextUnstudied(book.id, stations, terms)
+    ? draftStation || nextUnstudied(book.id, stations, terms)
       || stations.find(row => masteredCount(book.id, row, terms) < row.count)
     : stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
-  const hasReceipt = state.resume?.book === book.id && state.resume.finishedOn;
-  const canResume = state.resume?.book === book.id && (state.resume.station || hasReceipt);
-  const nextLabel = hasReceipt ? '查看结算' : '继续学习';
+  const nextLabel = !reviewing && draft?.finishedOn ? '查看结算' : '继续学习';
+  const destination = (reviewing && draft?.station) || next?.id;
+  const continueAction = reviewing || (portrait && !draft)
+    ? destination && button(nextLabel, `start/${book.id}/${destination}`, 'arrow-right', 'btn primary atlas-continue')
+    : draft || next
+      ? link(nextLabel, draft ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
+      : '';
   const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
@@ -193,10 +199,7 @@ export function mapView(book, stations, page, terms, catalog) {
       </div>`}
       <footer class="atlas-actions">
         ${link('复习模式', 'review', 'rotate-ccw')}
-        ${next || canResume ? (portrait && !canResume
-          ? button(nextLabel, `start/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
-          : link(nextLabel, canResume ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue'))
-          : stations.length || portrait ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue')}
+        ${continueAction || (stations.length || portrait ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue'))}
       </footer>
     </section>
     ${portrait ? '' : `<section class="atlas-directory">
