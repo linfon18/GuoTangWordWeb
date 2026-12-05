@@ -1,7 +1,7 @@
-import { state, save, familiarity, familiarityKey, wordKey } from './store.js';
+import { bookmarkedTerms, state, save, familiarity, familiarityKey, wordKey } from './store.js';
 import { allWords, completeWordNotes, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
-import { art, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
+import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
 const shelfTiers = {
@@ -88,13 +88,13 @@ async function setupWordShelf(book, showWords) {
         <button type="button" class="word-shelf-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
           <strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}<span>${esc(word.meaning)}</span>
         </button>
-        ${iconButton(bookmarked ? '移除书签' : '添加书签', `shelf-save/${id}`, 'bookmark', `aria-pressed="${bookmarked}"`)}
+        ${iconButton(bookmarkLabel(bookmarked), `save/${id}`, 'bookmark', `aria-pressed="${bookmarked}"`)}
       </article>`;
     }).join(''));
   }
   function update(reset = true) {
     const query = shelfQuery.trim().toLowerCase();
-    bookmarks = new Set(Object.values(state.saved).concat(Object.values(state.custom)).map(familiarityKey));
+    bookmarks = bookmarkedTerms();
     matches = rows.filter(word => {
       if (shelfFilter === 'saved' && !bookmarks.has(familiarityKey(word))) return false;
       if (shelfFilter === 'difficult' && familiarity(word)?.light !== 'red') return false;
@@ -197,7 +197,7 @@ export async function setupReference(mode, book, showWords) {
 
 let wordDetailRequest = 0;
 
-export async function wordDetail(word, book, fromShelf = false, canReview = false) {
+export async function wordDetail(word, book, canReview = false) {
   const request = ++wordDetailRequest;
   const address = location.hash;
   const wasOpen = dialog.open;
@@ -240,9 +240,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
     if (!dialog.open) dialog.showModal();
     return;
   }
-  const bookmarked = fromShelf
-    ? Object.values(state.saved).concat(Object.values(state.custom)).some(item => familiarityKey(item) === familiarityKey(word))
-    : state.saved[`${book}/${word.id}`];
+  const bookmarked = bookmarkedTerms().has(familiarityKey(word));
   showDialog('单词详情', `<div class="detail-card">
     ${picture ? art(picture, 'detail-art', '', true) : ''}
     <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${lightPicker(word, book)}${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
@@ -252,7 +250,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
     ${iconButton('听例句', `speak/${id}/example`, 'volume-2')}</blockquote>` : ''}
     ${word.review ? `<blockquote><p lang="en">${esc(word.review)}</p><small>${esc(word.reviewTranslation)}</small>
     ${iconButton('听复习句', `speak/${id}/review`, 'volume-2')}</blockquote>` : ''}
-    ${notes}<div class="actions">${button(bookmarked ? '移除书签' : '收藏单词', `${fromShelf ? 'shelf-save' : 'save'}/${id}`, 'bookmark')}
+    ${notes}<div class="actions">${button(bookmarkLabel(bookmarked), `save/${id}`, 'bookmark')}
     ${button('复习这个词', `review-word/${id}`, 'rotate-ccw')}</div></div>`);
   decorateImages(dialog);
 }

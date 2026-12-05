@@ -1,6 +1,6 @@
-import { state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
+import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
-import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
+import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
   cet6: 'map-cet6', '01': 'cover', ielts: 'scene-ielts', toefl: 'scene-toefl',
@@ -255,15 +255,17 @@ export function bookView(book, stations) {
 
 export function wordRows(words, book, { remove = false, initialLight } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
+  const bookmarks = remove ? null : bookmarkedTerms();
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
     const light = familiarity(word, book || word.book)?.light || initialLight;
+    const saved = bookmarks?.has(familiarityKey(word));
     return `<article class="word-row">
       <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
       ${lightPicker(word, book || word.book, light)}
       ${iconButton('听单词', `speak/${id}/term`, 'volume-2')}
-      ${remove ? iconButton('从个人词书移除', `remove/${id}`, 'trash-2') : iconButton('收藏单词', `save/${id}`, 'bookmark',
-        `aria-pressed="${Boolean(state.saved[wordKey(book || word.book, word.id)])}"`)}
+      ${remove ? iconButton('从个人词书移除', `remove/${id}`, 'trash-2') : iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark',
+        `aria-pressed="${saved}"`)}
     </article>`;
   }).join('')}</div>`;
 }
@@ -299,6 +301,7 @@ export function stationProgress(book, { group, words, collection }, terms) {
 
 function portraitStation(book, details, terms, phonetics, fallback) {
   const { group, words } = details;
+  const bookmarks = bookmarkedTerms();
   const { known, label, open, disabled, collected } = stationProgress(book.id, details, terms);
   const back = book.id === state.book ? 'map' : `book/${book.id}`;
   return `<div class="station-paper" data-locked="${!open}">
@@ -314,13 +317,14 @@ function portraitStation(book, details, terms, phonetics, fallback) {
     <div class="station-paper-words">${words.map(word => {
       const id = `${book.id}/${enc(word.id)}`;
       const ipa = wordPhonetic(phonetics, word);
+      const saved = bookmarks.has(familiarityKey(word));
       return `<article class="station-paper-word">
           ${lightPicker(word, book.id, undefined, true)}
         <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
           <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
           <span>${esc(word.meaning)}</span>
         </button>
-        ${iconButton('收藏单词', `save/${id}`, 'bookmark', `aria-pressed="${Boolean(state.saved[wordKey(book.id, word.id)])}"`)}
+        ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
       </article>`;
     }).join('')}</div>
     <p id="station-ticket" class="station-paper-ticket">${collected ? '已收藏' : '通关票根'} · ${esc(group.ticket)}</p>

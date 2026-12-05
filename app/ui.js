@@ -5,6 +5,7 @@ export const dialog = document.querySelector('#dialog');
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, char =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export const enc = value => encodeURIComponent(value);
+export const bookmarkLabel = saved => saved ? '移除书签' : '添加书签';
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 
 // External SVG references can bypass the service worker on an offline reload.

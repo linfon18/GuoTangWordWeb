@@ -1,6 +1,6 @@
-import { state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
+import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordCardArt, wordPhonetic, wordsAt } from './data.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
+import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
@@ -563,6 +563,7 @@ export function dailyReviewWords(words, book, { includeReviewed = false } = {}) 
 
 export async function reviewView(words, book) {
   if (portraitMap.matches) {
+    const bookmarks = bookmarkedTerms();
     const done = reviewedToday().size;
     const resume = state.resume?.dailyReview ? state.resume : state.pausedReview;
     const available = resume || dailyReviewWords(words).length > 0;
@@ -579,13 +580,14 @@ export async function reviewView(words, book) {
       ${words.length ? `<div class="review-paper-words">${words.map(word => {
         const id = `${word.book}/${enc(word.id)}`;
         const ipa = wordPhonetic(phonetics, word);
+        const saved = bookmarks.has(familiarityKey(word));
         return `<article class="station-paper-word">
           ${lightPicker(word, word.book, word.light, true)}
           <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
             <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
             <span>${esc(word.meaning)}</span>
           </button>
-          ${iconButton('收藏单词', `save/${id}`, 'bookmark', `aria-pressed="${Boolean(state.saved[wordKey(word.book, word.id)])}"`)}
+          ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
         </article>`;
       }).join('')}</div>` : '<p class="review-paper-empty">今天的复习已收好</p>'}
       <footer class="station-paper-dock"><button type="button" data-action="review-start" ${available ? '' : 'disabled'}>开始复习</button></footer>

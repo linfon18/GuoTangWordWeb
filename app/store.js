@@ -391,9 +391,27 @@ export function reviewedToday() {
   return new Set(Array.isArray(terms) ? terms : []);
 }
 
+export function bookmarkedTerms() {
+  return new Set([...Object.values(state.saved), ...Object.values(state.custom)]
+    .filter(word => typeof word?.term === 'string').map(familiarityKey));
+}
+
+export function removeBookmark(word) {
+  const term = familiarityKey(word);
+  let removed = false;
+  for (const collection of [state.saved, state.custom]) {
+    for (const [key, entry] of Object.entries(collection)) {
+      if (typeof entry?.term !== 'string' || familiarityKey(entry) !== term) continue;
+      delete collection[key];
+      removed = true;
+    }
+  }
+  return removed;
+}
+
 export function toggleSaved(word, book) {
-  const key = wordKey(book, word.id);
-  if (state.saved[key]) delete state.saved[key];
-  else state.saved[key] = wordSnapshot(word, book);
+  const saved = !removeBookmark(word);
+  if (saved) state.saved[wordKey(book, word.id)] = wordSnapshot(word, book);
   save();
+  return saved;
 }

@@ -1,8 +1,8 @@
 import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordCardArt, wordPhonetic } from './data.js';
 import { playCue, stopAudio } from './sound.js';
-import { familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
+import { bookmarkedTerms, familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { art, button, enc, esc, icon, iconButton } from './ui.js';
+import { art, bookmarkLabel, button, enc, esc, icon, iconButton } from './ui.js';
 
 const filters = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
 const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
@@ -77,9 +77,7 @@ export function setupCatalog(page, books) {
   let suppressClick = false;
   const reduce = state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const actionID = word => `${word.book}/${enc(word.id)}`;
-  const bookmarkLabel = saved => saved ? '移除书签' : '添加书签';
-  const isSaved = word => [state.saved, state.custom].some(collection =>
-    Object.values(collection).some(entry => familiarityKey(entry) === familiarityKey(word)));
+  const isSaved = word => bookmarkedTerms().has(familiarityKey(word));
   const full = word => {
     const basic = `${word.pos || ''} ${word.meaning || ''}`.trim();
     const extra = word.id.startsWith('user-') ? '' : meanings[word.term];
@@ -390,20 +388,11 @@ export function setupCatalog(page, books) {
     bookmark(book, id, control) {
       const word = lookup(book, id);
       if (!word || !control.isConnected) return;
-      const key = familiarityKey(word);
-      const saved = isSaved(word);
-      if (saved) {
-        for (const collection of [state.saved, state.custom]) {
-          for (const [id, entry] of Object.entries(collection)) {
-            if (familiarityKey(entry) === key) delete collection[id];
-          }
-        }
-        save();
-      } else toggleSaved(word, book);
-      control.setAttribute('aria-pressed', String(!saved));
-      control.setAttribute('aria-label', bookmarkLabel(!saved));
-      control.title = bookmarkLabel(!saved);
-      playCue(saved ? 'bookmark-out' : 'bookmark-in');
+      const saved = toggleSaved(word, book);
+      control.setAttribute('aria-pressed', String(saved));
+      control.setAttribute('aria-label', bookmarkLabel(saved));
+      control.title = bookmarkLabel(saved);
+      playCue(saved ? 'bookmark-in' : 'bookmark-out');
       pop(control);
     },
     stop() {

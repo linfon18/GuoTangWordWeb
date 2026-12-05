@@ -1520,7 +1520,11 @@ html[data-theme="dark"] .journal-week {
   }
   .review-goal .icon { width: 16px; height: 16px; transform: rotate(90deg); }
   .review-paper-words .station-paper-word { min-height: 57px; }
-  .review-paper-words .station-paper-term strong { font-size: 20px; }
+  .review-paper-words .station-paper-term {
+    display: flex; flex-flow: column nowrap; align-items: stretch; justify-content: center;
+    gap: 4px; padding-block: 5px;
+  }
+  .review-paper-words .station-paper-term strong { font-size: 20px; line-height: 25px; }
   .review-paper-empty { margin-top: 8px; color: var(--muted); font-size: 18px; font-weight: 700; }
   .review-goal-options { display: grid; gap: 6px; }
   .review-goal-options button {

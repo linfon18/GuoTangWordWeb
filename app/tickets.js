@@ -1,9 +1,9 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
-import { dateKey, state, wordKey } from './store.js';
+import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
 import { lightPicker } from './travel.js';
-import { art, button, dialog, drawArt, empty, enc, esc, icon, iconButton, link, loadArt, showDialog } from './ui.js';
+import { art, bookmarkLabel, button, dialog, drawArt, empty, enc, esc, icon, iconButton, link, loadArt, showDialog } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
 
@@ -385,14 +385,14 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
 function recoveredRow(word, book, phonetics) {
   const id = `${book}/${enc(word.id)}`;
   const ipa = wordPhonetic(phonetics, word);
-  const saved = Boolean(state.saved[wordKey(book, word.id)]);
+  const saved = bookmarkedTerms().has(familiarityKey(word));
   return `<article class="ticket-recovered-row">
     ${lightPicker(word, book, undefined, true)}
     <button class="ticket-recovered-word" type="button" data-action="word/${esc(id)}" aria-label="查看 ${esc(word.term)}">
       <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
       <span>${esc(word.meaning)}</span>
     </button>
-    ${iconButton(saved ? '移除书签' : '添加书签', `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+    ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
   </article>`;
 }
 

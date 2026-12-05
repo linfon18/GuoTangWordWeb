@@ -1,8 +1,8 @@
 import { state, dateKey, decodeBackup, familiarityKey, mapStationDraft, mapStudyDrafts,
-  markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
+  markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
-import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
+import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
@@ -1043,7 +1043,7 @@ async function act(element) {
       return;
     }
     if (wordShelf) wordShelf.refresh();
-    if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, Boolean(wordShelf));
+    if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, page === 'review');
     else if (wordShelf) return;
     else if (main.querySelector('#familiarity')?.value) main.querySelector('#familiarity').dispatchEvent(new Event('change'));
     else if (element.isConnected) {
@@ -1058,44 +1058,31 @@ async function act(element) {
     if (route()[0] === 'review' && portraitMap.matches) await render(true);
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
-  } else if (['word', 'speak', 'save', 'shelf-save', 'review-word', 'remove'].includes(action)) {
+  } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
     if (action === 'word' && portraitMap.matches) playCue('paper-open');
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     if (action === 'word') {
-      await wordDetail(word, id, Boolean(wordShelf), route()[0] === 'review');
+      await wordDetail(word, id, route()[0] === 'review');
     }
     else if (action === 'speak') speak(word, kind || 'term');
-    else if (action === 'shelf-save' && wordShelf) {
-      const term = familiarityKey(word);
-      let removed = false;
-      for (const collection of [state.saved, state.custom]) {
-        for (const [key, entry] of Object.entries(collection)) {
-          if (familiarityKey(entry) !== term) continue;
-          delete collection[key];
-          removed = true;
-        }
-      }
-      if (removed) save();
-      else toggleSaved(word, id);
-      playCue(removed ? 'bookmark-out' : 'bookmark-in');
-      wordShelf.refresh();
-      if (dialog.open) await wordDetail(word, id, true);
-    } else if (action === 'save') {
-      toggleSaved(word, id);
-      const saved = Boolean(state.saved[wordKey(id, word.id)]);
+    else if (action === 'save') {
+      const saved = toggleSaved(word, id);
       playCue(saved ? 'bookmark-in' : 'bookmark-out');
+      if (wordShelf) {
+        if (id === 'custom' && !saved) await render(true);
+        else wordShelf.refresh();
+        return;
+      }
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
         if (control.dataset.action !== element.dataset.action) continue;
         control.setAttribute('aria-pressed', String(saved));
-        if (control.closest('.ticket-recovered-row')) {
-          const label = saved ? '移除书签' : '添加书签';
-          control.setAttribute('aria-label', label);
-          control.title = label;
-        }
+        const label = bookmarkLabel(saved);
+        control.setAttribute('aria-label', label);
+        control.title = label;
       }
       if (dialog.open) await wordDetail(word, id);
-      toast(saved ? '已收进采词簿' : '已移除书签');
+      if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
       if (route()[0] === 'review' && portraitMap.matches) {
         const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
@@ -1107,10 +1094,7 @@ async function act(element) {
       dialog.close();
       go('study');
     } else {
-      for (const [key, saved] of Object.entries(state.saved)) {
-        if (saved.term.toLowerCase() === word.term.toLowerCase()) delete state.saved[key];
-      }
-      delete state.custom[word.term.toLowerCase()];
+      removeBookmark(word);
       save();
       render(true);
     }
@@ -1381,7 +1365,7 @@ function nextTicketPin() {
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
-  'save', 'shelf-save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
+  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
