@@ -364,7 +364,8 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 .jacket-label > span { overflow-wrap: anywhere; font-size: 12px; }
 .book-ribbon { position: absolute; top: 0; right: 8px; padding: 2px 4px 6px; background: #f4dc91; color: #333222; border-radius: 0 0 5px 5px; }
 .book-ribbon .icon { width: 15px; }
-.book-info { padding: 6px 0 0; font-size: 12px; }
+.book-info { display: block; padding: 7px 0 0; color: var(--muted); font-size: 12px; font-weight: 700; }
+.jacket-edge { display: none; }
 
 @media (max-width: 950px) {
   .atlas-layout { gap: 12px; }
@@ -1315,16 +1316,38 @@ html[data-theme="dark"] .journal-week {
   body[data-page="settings"] main { max-width: 640px; padding-top: calc(12px + env(safe-area-inset-top)); }
   .book-shelf-view h1 { font-size: 34px; }
   .book-shelf-view .page-title { margin-bottom: 18px; }
+  .book-shelf-view .page-title .btn {
+    min-height: 40px; flex: none; gap: 7px; padding: 5px 10px; border-radius: 15px;
+    color: var(--ink); background: var(--panel); font-size: 15px;
+  }
+  .book-shelf-view .page-title .icon { width: 28px; height: 28px; color: var(--leaf); }
   .book-shelf-view .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 22px; }
-  .book-shelf-view .book-art { border-radius: 6px; }
-  .book-shelf-view .book-art::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 7px; background: linear-gradient(90deg, #0007, #fff1); }
-  .book-shelf-view .jacket-label { min-height: 85px; padding: 10px 12px; }
+  .book-shelf-view .book-art {
+    aspect-ratio: .71; padding: 0 2px 5px 0; border-radius: 6px;
+    background: var(--jacket-cloth); box-shadow: 0 3px 7px #0004;
+  }
+  .book-shelf-view .book-art img { height: 100%; border-top-right-radius: 6px; }
+  .book-shelf-view .book-art::after {
+    content: ""; position: absolute; inset: 0 auto 4px 0; width: 10px; pointer-events: none;
+    background: linear-gradient(90deg, #0009, #0002 28%, #fff6 46%, #0003 62%, transparent);
+  }
+  .book-shelf-view .jacket-edge {
+    display: block; position: absolute; inset: auto 0 0; height: 6px; border-radius: 3px; pointer-events: none;
+    background: linear-gradient(#faf5e8 0 17%, #f7efe1 17% 36%, #afa99d 36% 48%, #e7dfcb 48% 70%, transparent 70%)
+      center / calc(100% - 2px) 100% no-repeat, var(--jacket-cloth);
+  }
+  .book-shelf-view .jacket-label {
+    right: 2px; bottom: 5px; height: 85px; min-height: 0; padding: 10px 12px; line-height: 1.1;
+    background: linear-gradient(transparent, #0e152099, #141f20e3);
+  }
+  .book-shelf-view .jacket-label small { color: #fff; font-size: 10px; }
   .book-shelf-view .jacket-label strong { font-size: 20px; }
-  .book-shelf-view .book-ribbon { width: 15px; height: 20px; padding: 0; right: 10px; background: #ff8b2e; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
+  .book-shelf-view .book-ribbon { width: 15px; height: 20px; padding: 0; right: 12px; background: #ff8b2e; clip-path: polygon(0 0, 100% 0, 100% 88%, 96% 95%, 86% 93%, 50% 70%, 14% 93%, 4% 95%, 0 88%); }
   .book-shelf-view .book-ribbon .icon { display: none; }
 }
 @media (orientation: portrait) and (max-width: 337px) { .book-shelf-view .shelf { grid-template-columns: 1fr; } }
 @media (orientation: portrait) and (min-width: 498px) { .book-shelf-view .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (orientation: portrait) and (min-width: 658px) { .book-shelf-view .shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (orientation: portrait) {
   body:is([data-page="station"], [data-page="words"], [data-page="review"]) {
     --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c;

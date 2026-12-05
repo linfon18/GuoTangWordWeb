@@ -298,14 +298,28 @@ function stationRows(book, stations, query, target) {
 }
 
 export function shelfView(books, atlas) {
+  const collected = new Map();
+  for (const key of new Set([...Object.keys(state.stations), ...Object.keys(state.tickets)])) {
+    const [id] = key.split('/');
+    collected.set(id, (collected.get(id) || 0) + 1);
+  }
+  const jackets = books.map(book => {
+    const design = atlas.books[book.id];
+    const current = book.id === state.book;
+    // The special edition has no counts in the Android shelf manifest.
+    const wordCount = book.id === '01' ? 25 : book.wordCount;
+    const chapterCount = book.id === '01' ? 5 : book.chapterCount;
+    return `<a class="book" href="#book/${book.id}" aria-label="${esc(book.label)}"${current ? ' aria-describedby="current-shelf-book"' : ''}>
+      <span class="book-art" style="--jacket-cloth:#${esc(design?.color || '2A6159')}">${art(cover(book.id))}
+        <span class="jacket-label"><small>${esc(design?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
+        ${current ? `<span class="book-ribbon" id="current-shelf-book" title="当前词书" aria-label="当前词书">${icon('bookmark')}</span>` : ''}
+        <span class="jacket-edge" aria-hidden="true"></span>
+      </span>
+      <span class="book-info">${wordCount} 词 · ${collected.get(book.id) || 0} / ${chapterCount} 站</span>
+    </a>`;
+  });
   return `<div class="book-shelf-view">${title('我的书架', '', link('总词录', 'catalog', 'list'))}
-    <div class="shelf">${books.map(book => `<article class="book">
-      <a class="book-art" href="#book/${book.id}" aria-label="${esc(book.label)}">${art(cover(book.id))}
-        <span class="jacket-label"><small>${esc(atlas.books[book.id]?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
-        ${book.id === state.book ? `<span class="book-ribbon" title="当前词书">${icon('bookmark')}</span>` : ''}</a>
-      <div class="book-info"><p>${book.id === 'custom' ? `${Object.keys(state.saved).length + Object.keys(state.custom).length} 词`
-        : `${number(book.wordCount)} 词 · ${Object.keys(state.stations).filter(key => key.startsWith(`${book.id}/`)).length} / ${number(book.stationCount)} 站`}</p>
-      </div></article>`).join('')}</div></div>`;
+    <div class="shelf">${jackets.join('')}</div></div>`;
 }
 
 export function bookView(book, stations) {
