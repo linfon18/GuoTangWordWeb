@@ -216,7 +216,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       markup = stationView(selected, data, terms, phonetics);
       setup = () => {
         rememberWords(data.byId, selected.id);
-        if (portraitMap.matches) updateStationProgress = async () => {
+        updateStationProgress = async () => {
           const currentTerms = await stationTerms(selected.id);
           if (version !== renderVersion) return;
           const progress = stationProgress(selected.id, data, currentTerms);
@@ -225,6 +225,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
           main.querySelector('#station-ticket').textContent = `${progress.collected ? '已收藏' : '通关票根'} · ${data.group.ticket}`;
           const start = main.querySelector('#station-start');
           start.disabled = progress.disabled;
+          start.dataset.mastered = String(progress.mastered);
           start.textContent = progress.label;
         };
       };
@@ -677,7 +678,7 @@ function closeWordCard() {
   return closingWordCard;
 }
 
-function popReviewMark(control, face = false) {
+function popPaperMark(control, face = false) {
   const glyph = control.querySelector('svg');
   if (!glyph?.animate) return;
   for (const animation of glyph.getAnimations()) animation.cancel();
@@ -911,7 +912,7 @@ async function updateReviewMark(row, element, word, book, color) {
   for (const animation of element.querySelector('svg')?.getAnimations() || []) animation.cancel();
   element.replaceWith(marker);
   if (focused) marker.focus({ preventScroll: true });
-  const animation = popReviewMark(marker, true);
+  const animation = popPaperMark(marker, true);
   const catalog = await books();
   if (!panel.isConnected || location.hash !== address) return;
   syncReviewStart(panel, catalog);
@@ -1166,7 +1167,8 @@ async function act(element) {
   } else if (action === 'today-resume' || action === 'today-open') {
     dialog.close();
     go(action === 'today-resume' ? 'study' : id);
-  } else if (action === 'start' || action === 'quiz') {
+  } else if (action === 'start') {
+    if (element.disabled) return;
     const chapter = Number(sub);
     const address = location.hash;
     let data = stationDraft(id, chapter) ? null : await stationLookup({ id }, sub);
@@ -1182,12 +1184,7 @@ async function act(element) {
       reconcileActiveDraft();
     }
     if (state.resume) {
-      if (route()[0] === 'map' || portraitMap.matches || state.resume.finishedOn || !wasCurrent) {
-        go('study');
-        return;
-      }
-      showDialog('继续本站练习', `<div class="actions">${button('接着上一题', 'resume', 'play', 'btn primary')}
-        ${button('重新开始', `restart/${id}/${sub}/${action}`, 'rotate-ccw')}</div>`);
+      go('study');
       return;
     }
     data ||= await stationLookup({ id }, sub);
@@ -1195,18 +1192,7 @@ async function act(element) {
     if (!data.words.length) return toast('本站暂无单词');
     const words = stationStudyWords(data.words, id);
     if (!words.length) return toast('本站已通关');
-    newLesson(id, data.group, words, action === 'quiz' ? 'quiz' : 'learn');
-    go('study');
-  } else if (action === 'resume') {
-    dialog.close();
-    go('study');
-  } else if (action === 'restart') {
-    const { group, words } = await stationLookup({ id }, sub);
-    if (!words.length) return toast('本站暂无单词');
-    const remaining = stationStudyWords(words, id);
-    if (!remaining.length) return toast('本站已通关');
-    dialog.close();
-    newLesson(id, group, remaining, kind === 'quiz' ? 'quiz' : 'learn');
+    newLesson(id, data.group, words);
     go('study');
   } else if (action === 'card-next') {
     await turnWord(nextCard);
@@ -1361,13 +1347,14 @@ async function act(element) {
       holder.innerHTML = lightPicker(word, id, undefined, element.classList.contains('station-light'));
       const marker = holder.content.firstElementChild;
       element.replaceWith(marker);
-      if (restoreFocus) marker.focus();
+      if (restoreFocus) marker.focus({ preventScroll: true });
+      if (marker.closest('.station-paper')) popPaperMark(marker, true);
     }
     if (updateStationProgress) await updateStationProgress();
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
-    if (action === 'word' && (portraitMap.matches || route()[0] === 'review')) playCue('paper-open');
+    if (action === 'word' && (portraitMap.matches || ['review', 'station'].includes(route()[0]))) playCue('paper-open');
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     if (action === 'word') {
@@ -1389,7 +1376,7 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
-      if (element.closest('.review-paper-words')) popReviewMark(element);
+      if (element.closest('.review-paper-words, .station-paper')) popPaperMark(element);
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
@@ -1674,7 +1661,7 @@ document.addEventListener('click', event => {
     }
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
-    if (!dedicatedFeedback.has(action) && !(action === 'word' && (portraitMap.matches || route()[0] === 'review')) && control.form?.id !== 'spell-form') {
+    if (!dedicatedFeedback.has(action) && !(action === 'word' && (portraitMap.matches || ['review', 'station'].includes(route()[0]))) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
       if (action === 'finish') {
@@ -1805,7 +1792,7 @@ window.addEventListener('pagehide', clearArrival);
 window.addEventListener('pagehide', () => stopCalendarTurn?.());
 portraitMap.addEventListener('change', () => {
   const [page] = route();
-  if (['map', 'station', 'review', 'settings', 'words'].includes(page)) {
+  if (['map', 'review', 'settings', 'words'].includes(page)) {
     render();
   }
 });

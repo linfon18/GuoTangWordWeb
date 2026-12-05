@@ -253,17 +253,15 @@ export function bookView(book, stations) {
     <div id="trail" class="trail">${stationRows(book, stations, '')}</div>`;
 }
 
-export function wordRows(words, book, { remove = false, initialLight, phonetics } = {}) {
+export function wordRows(words, book, { remove = false, initialLight } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
   const bookmarks = remove ? null : bookmarkedTerms();
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
     const light = familiarity(word, book || word.book)?.light || initialLight;
     const saved = bookmarks?.has(familiarityKey(word));
-    const ipa = phonetics && wordPhonetic(phonetics, word);
     return `<article class="word-row">
-      <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong>
-        ${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}<span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
+      <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
       ${lightPicker(word, book || word.book, light)}
       ${iconButton('听单词', `speak/${id}/term`, 'volume-2')}
       ${remove ? iconButton('从个人词书移除', `remove/${id}`, 'trash-2') : iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark',
@@ -298,13 +296,14 @@ export function stationProgress(book, { group, words, collection }, terms) {
   if (mastered) label = '本站已通关';
   else if (!open) label = '完成前一站后开放';
   else if (!words.length) label = '本站暂无单词';
-  return { known, label, open, disabled: !open || mastered || !words.length, collected: Boolean(state.tickets[key]) };
+  return { known, label, open, mastered, disabled: !open || mastered || !words.length, collected: Boolean(state.tickets[key]) };
 }
 
-function portraitStation(book, details, terms, phonetics, fallback) {
-  const { group, words } = details;
+export function stationView(book, details, terms, phonetics) {
+  const { group, words, index } = details;
   const bookmarks = bookmarkedTerms();
-  const { known, label, open, disabled, collected } = stationProgress(book.id, details, terms);
+  const { known, label, open, mastered, disabled, collected } = stationProgress(book.id, details, terms);
+  const fallback = book.id === '01' ? `01-${String(Math.min(index * 5 + 1, 25)).padStart(2, '0')}` : maps[book.id];
   const back = book.id === state.book ? 'map' : `book/${book.id}`;
   return `<div class="station-paper" data-locked="${!open}">
     <header class="station-paper-header">
@@ -312,42 +311,29 @@ function portraitStation(book, details, terms, phonetics, fallback) {
       <span>${esc(book.label)}</span>
     </header>
     <section class="station-paper-banner">
-      ${art(words[0]?.art || group.art || fallback)}
+      ${art(words[0]?.art || group.art || fallback, '', '', true)}
       <div><strong>第 ${esc(group.id)} 站</strong><h1>${esc(group.title)}</h1></div>
     </section>
-    <div class="station-paper-heading"><h2>本站单词</h2><output id="station-known">已记住 ${known}/${words.length}</output></div>
-    <div class="station-paper-words">${words.map(word => {
-      const id = `${book.id}/${enc(word.id)}`;
-      const ipa = wordPhonetic(phonetics, word);
-      const saved = bookmarks.has(familiarityKey(word));
-      return `<article class="station-paper-word">
+    <section class="station-paper-list">
+      <div class="station-paper-heading"><h2>本站单词</h2><output id="station-known">已记住 ${known}/${words.length}</output></div>
+      <div class="station-paper-words">${words.map(word => {
+        const id = `${book.id}/${enc(word.id)}`;
+        const ipa = wordPhonetic(phonetics, word);
+        const saved = bookmarks.has(familiarityKey(word));
+        return `<article class="station-paper-word">
           ${lightPicker(word, book.id, undefined, true)}
-        <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
-          <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
-          <span>${esc(word.meaning)}</span>
-        </button>
-        ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
-      </article>`;
-    }).join('')}</div>
+          <button type="button" class="station-paper-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
+            <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
+            <span>${esc(word.meaning)}</span>
+          </button>
+          ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+        </article>`;
+      }).join('')}</div>
+    </section>
     <p id="station-ticket" class="station-paper-ticket">${collected ? '已收藏' : '通关票根'} · ${esc(group.ticket)}</p>
-    <footer class="station-paper-dock"><button id="station-start" type="button" data-action="start/${book.id}/${group.id}" ${disabled ? 'disabled' : ''}>${label}</button></footer>
+    <footer class="station-paper-dock"><button id="station-start" type="button" data-action="start/${book.id}/${group.id}"
+      data-mastered="${mastered}" ${disabled ? 'disabled' : ''}>${label}</button></footer>
   </div>`;
-}
-
-export function stationView(book, details, terms, phonetics) {
-  const { group, words, index, collection } = details;
-  const done = state.stations[stageKey(book.id, group.id)];
-  const fallback = book.id === '01' ? `01-${String(Math.min(index * 5 + 1, 25)).padStart(2, '0')}` : maps[book.id];
-  if (portraitMap.matches) return portraitStation(book, details, terms, phonetics, fallback);
-  return `${link('返回地图', book.id === state.book ? 'map' : `book/${book.id}`, 'arrow-left', 'back-link')}
-    <section class="station-banner">${art(group.art || fallback)}<div><span class="eyebrow">第 ${esc(group.id)} 站${done ? ' · 已盖章' : ''}</span>
-    <h1>${esc(group.title)}</h1><p>${esc(group.ticket)} · ${words.length} 词</p>
-    <div class="actions">${button(done ? '重温本站' : '从这站开始', `start/${book.id}/${group.id}`, 'play', 'btn primary')}
-      ${button('直接测一测', `quiz/${book.id}/${group.id}`, 'zap')}</div></div></section>
-    <div class="section-head"><h2>本站单词</h2><div class="actions">
-      ${index > 0 ? link('上一站', `station/${book.id}/${collection[index - 1].id}`, 'arrow-left', 'text-btn') : ''}
-      ${index + 1 < collection.length ? link('下一站', `station/${book.id}/${collection[index + 1].id}`, 'arrow-right', 'text-btn') : ''}
-    </div></div>${wordRows(words, book.id, { initialLight: 'red', phonetics })}`;
 }
 
 export async function stationLookup(book, id) {
