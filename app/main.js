@@ -1,4 +1,4 @@
-import { state, dateKey, decodeBackup, familiarityKey, mapStationDraft, mapStudyDrafts,
+import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStationDraft, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
@@ -633,6 +633,49 @@ function closeWordCard() {
   return closingWordCard;
 }
 
+function popReviewMark(control, face = false) {
+  const glyph = control.querySelector('svg');
+  if (!glyph?.animate) return;
+  for (const animation of glyph.getAnimations()) animation.cancel();
+  if (state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  return glyph.animate([.84, 1.23, .97, 1].map(scale => ({
+    transform: face ? `scale(${scale}) rotate(${(scale - 1) * 28}deg)`
+      : `scale(${scale}) translateY(${(1 - scale) * 8}px)`
+  })), { duration: 325, easing: 'cubic-bezier(.333333,.666667,.666667,1)' });
+}
+
+async function updateReviewMark(row, element, word, book, color) {
+  const panel = row.closest('.review-paper');
+  const address = location.hash;
+  const holder = document.createElement('template');
+  holder.innerHTML = lightPicker(word, book, color, true);
+  const marker = holder.content.firstElementChild;
+  const focused = document.activeElement === element;
+  for (const animation of element.querySelector('svg')?.getAnimations() || []) animation.cancel();
+  element.replaceWith(marker);
+  if (focused) marker.focus({ preventScroll: true });
+  const animation = popReviewMark(marker, true);
+  const start = panel.querySelector('[data-action="review-start"]');
+  const catalog = await books();
+  if (!panel.isConnected || location.hash !== address) return;
+  start.disabled = !state.resume?.dailyReview && !state.pausedReview && !dailyReviewWords(reviewWords(catalog)).length;
+  if (color !== 'blue') return;
+  try {
+    await animation?.finished;
+  } catch {
+    return;
+  }
+  if (!marker.isConnected || location.hash !== address || familiarityForKey(familiarityKey(word))?.light !== 'blue') return;
+  const list = row.parentElement;
+  const nextFocus = (row.nextElementSibling || row.previousElementSibling)?.querySelector('.word-light');
+  const restoreFocus = document.activeElement === marker;
+  row.remove();
+  const count = list.childElementCount;
+  panel.querySelector('.review-paper-banner p').textContent = `${count} 个待复习词`;
+  panel.querySelector('.review-paper-empty').hidden = count !== 0;
+  if (restoreFocus) (nextFocus || panel.querySelector('.review-goal')).focus({ preventScroll: true });
+}
+
 function reconcileActiveDraft() {
   let draft = state.resume;
   while (draft) {
@@ -1037,6 +1080,13 @@ async function act(element) {
     markFamiliarity(word, id, kind, encountered);
     save();
     playCue(`lamp-${kind}`);
+    const reviewRow = element.closest('.review-paper-words .station-paper-word');
+    if (reviewRow) {
+      const updated = updateReviewMark(reviewRow, element, word, id, kind);
+      if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
+      await updated;
+      return;
+    }
     if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
       refreshWordEditor();
@@ -1055,7 +1105,6 @@ async function act(element) {
       if (restoreFocus) marker.focus();
     }
     if (updateStationProgress) await updateStationProgress();
-    if (route()[0] === 'review' && portraitMap.matches) await render(true);
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
@@ -1081,6 +1130,7 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
+      if (element.closest('.review-paper-words')) popReviewMark(element);
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {

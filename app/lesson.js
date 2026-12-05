@@ -577,7 +577,7 @@ export async function reviewView(words, book) {
       </section>
       <div class="review-paper-count">${button(`每天 ${state.settings.goal} 词`, 'review-goal', 'chevron-right', 'review-goal')}
         <span>已复习 ${done} 词</span></div>
-      ${words.length ? `<div class="review-paper-words">${words.map(word => {
+      <div class="review-paper-words">${words.map(word => {
         const id = `${word.book}/${enc(word.id)}`;
         const ipa = wordPhonetic(phonetics, word);
         const saved = bookmarks.has(familiarityKey(word));
@@ -589,7 +589,8 @@ export async function reviewView(words, book) {
           </button>
           ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
         </article>`;
-      }).join('')}</div>` : '<p class="review-paper-empty">今天的复习已收好</p>'}
+      }).join('')}</div>
+      <p class="review-paper-empty"${words.length ? ' hidden' : ''}>今天的复习已收好</p>
       <footer class="station-paper-dock"><button type="button" data-action="review-start" ${available ? '' : 'disabled'}>开始复习</button></footer>
     </section>`;
   }
