@@ -216,14 +216,13 @@ export function journalView(tab, selection) {
 
 export function settingsView(offline, book, needsVoice) {
   if (portraitMap.matches) return portraitSettings(offline, book, needsVoice);
-  const { theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
-  const options = (list, selected) => list.map(([key, label]) => `
-    <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
+  const { rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
     <form id="settings" class="settings-form">
       ${settingsPassport()}
-      <section><h2>声音与外观</h2>
-        <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
+      <div class="settings-desktop-columns">
+      <section><h2>外观</h2>${settingsAppearance()}</section>
+      <section><h2>声音与动效</h2>
         <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
         <label>自动播放例句<input type="checkbox" name="sentences" ${sentences !== false ? 'checked' : ''}></label>
         <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
@@ -232,7 +231,7 @@ export function settingsView(offline, book, needsVoice) {
         ${settingsAction('声线试听', 'voice-samples')}
         <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
         ${reviewGoalRow(goal)}
-      </section><button class="btn primary">${icon('check')}保存设置</button>
+      </section></div><button class="btn primary">${icon('check')}保存设置</button>
     </form>
     <section class="settings-section"><h2>学习</h2>${settingsAction('当前词书', 'settings-books', book.label)}
       ${link('编辑当前词书', 'word-editor', 'book-open')}</section>
@@ -269,21 +268,30 @@ function settingsPassport() {
   </div>`;
 }
 
+function settingsAppearance() {
+  const { theme } = state.settings;
+  const puppet = { system: 'S', light: 'G', dark: 'P' }[theme] || 'S';
+  const modes = [['system', '跟随系统', '◐'], ['light', '浅色', '☀'], ['dark', '深色', '☾']];
+  return `<div class="settings-harbor" data-theme-choice="${esc(theme)}" aria-hidden="true">
+    <canvas width="1020" height="450"></canvas>${art(`puppet-${puppet}`)}
+  </div>
+  <div class="settings-modes" role="group" aria-label="外观">${modes.map(([key, label, symbol]) =>
+    `<button type="button" data-action="settings-theme/${key}" aria-pressed="${theme === key}">
+      <span aria-hidden="true">${symbol}</span> ${label}
+    </button>`).join('')}</div>`;
+}
+
 function portraitSettings(offline, book, needsVoice) {
-  const { theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
+  const { rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
   const section = (label, glyph, markup) =>
     `<section><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
-  const mode = { system: 'S', light: 'G', dark: 'P' }[theme] || 'S';
   return `<div class="settings-paper">
     <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
     ${settingsPassport()}
     <div class="settings-sheet">
-      ${section('外观', 'sun', `<div class="settings-harbor" data-theme-choice="${esc(theme)}">${art('route-primary')}${art(`puppet-${mode}`)}</div>
-      <div class="settings-modes" role="group" aria-label="外观">
-        ${[['system', '跟随系统', ''], ['light', '浅色', 'sun'], ['dark', '深色', 'moon']].map(([key, label, glyph]) =>
-          `<button type="button" data-action="settings-theme/${key}" aria-pressed="${theme === key}">${glyph ? icon(glyph) : '<span aria-hidden="true">◐</span>'} ${label}</button>`).join('')}</div>`)}
+      ${section('外观', 'sun', settingsAppearance())}
       ${section('学习', 'book-open', `
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${settingsAction('当前词书', 'settings-books', book.label)}

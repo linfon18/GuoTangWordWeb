@@ -8,6 +8,7 @@ import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, 
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawJournalCovers, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
+import { changeHarbor, drawHarbor } from './harbor.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
@@ -81,6 +82,44 @@ const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'g
 function setTheme() {
   document.documentElement.dataset.theme = state.settings.theme;
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
+}
+
+let appearanceTransition;
+let appearanceRequest = 0;
+
+async function selectAppearance(theme) {
+  const request = ++appearanceRequest;
+  appearanceTransition?.skipTransition();
+  const scene = main.querySelector('.settings-harbor');
+  if (!scene || theme === state.settings.theme) return;
+  const motion = !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const update = () => {
+    if (request !== appearanceRequest || !scene.isConnected || route()[0] !== 'settings') return;
+    restore({ ...state, settings: { ...state.settings, theme } });
+    setTheme();
+    changeHarbor(scene, theme, motion);
+    for (const button of main.querySelectorAll('[data-action^="settings-theme/"]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.action === `settings-theme/${theme}`));
+    }
+  };
+  if (!motion || !document.startViewTransition) {
+    update();
+    return;
+  }
+  const root = document.documentElement;
+  root.setAttribute('data-appearance-transition', '');
+  const transition = document.startViewTransition(() => {
+    if (appearanceTransition === transition) update();
+  });
+  appearanceTransition = transition;
+  const cleanup = () => {
+    if (appearanceTransition !== transition) return;
+    appearanceTransition = undefined;
+    root.removeAttribute('data-appearance-transition');
+  };
+  transition.ready.catch(() => {});
+  transition.finished.then(cleanup, cleanup);
+  await transition.updateCallbackDone;
 }
 
 function showSidebarBook(book) {
@@ -278,6 +317,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const savedBooks = await offlineBooks().catch(() => []);
       const needsVoice = savedBooks.length > 0 && (await missingOfflineVoice().catch(() => [])).length > 0;
       markup = settingsView(savedBooks, active, needsVoice);
+      setup = () => drawHarbor(main.querySelector('.settings-harbor canvas'), state.settings.theme);
     }
     else if (page === 'transfer') {
       const [copy, backup] = await Promise.all([hasRestoreCopy().catch(() => false), backupStatus().catch(() => null)]);
@@ -1044,10 +1084,7 @@ async function act(element) {
     selectBook(id);
     go('map');
   } else if (action === 'settings-theme' && ['system', 'light', 'dark'].includes(id)) {
-    state.settings.theme = id;
-    save();
-    await render(true);
-    main.querySelector(`[data-action="settings-theme/${id}"]`)?.focus({ preventScroll: true });
+    await selectAppearance(id);
   } else if (action === 'settings-books') {
     const catalog = await books();
     if (element.isConnected && route()[0] === 'settings' && !document.querySelector('.travel-sheet[open]')) openBookSheet(catalog);
@@ -1647,8 +1684,8 @@ document.addEventListener('submit', async event => {
       dialog.close();
       go(`journal/days/${checkInDay(form.elements.day.value)}`);
     } else if (form.id === 'settings') {
-      const { theme, autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
-      state.settings = { ...state.settings, theme: theme.value,
+      const { autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
+      state.settings = { ...state.settings,
         autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
         sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked };
       save();
@@ -1745,6 +1782,7 @@ window.visualViewport?.addEventListener('resize', syncStudyKeyboard);
 window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {
   restoreRead++;
+  appearanceTransition?.skipTransition();
   turningWord = null;
   document.querySelector('.travel-sheet[open]')?.close();
   if (dialog.open && (['word-card', 'voice-samples', 'settings-rate', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();

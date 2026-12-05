@@ -2138,23 +2138,41 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   padding: 4px 9px; margin-bottom: 8px; background: var(--blue); border-radius: 6px;
 }
 .settings-sheet h2 .icon { width: 15px; height: 15px; }
+.settings-desktop-columns { display: grid; gap: 16px; align-items: start; }
+@media (orientation: landscape) and (min-width: 560px) {
+  .settings-desktop-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .settings-harbor {
-  height: 150px; position: relative; overflow: hidden; background: var(--blue); border-radius: 8px;
+  height: 150px; position: relative; overflow: hidden; background: var(--goal-fill); border-radius: 12px;
 }
-.settings-harbor img:first-child { width: 100%; height: 100%; object-position: 50% 58%; }
-.settings-harbor[data-theme-choice="light"] img:first-child { filter: brightness(1.14) saturate(.85); }
-.settings-harbor[data-theme-choice="dark"] img:first-child { filter: brightness(.48) saturate(.72); }
-.settings-harbor img:last-child {
+.settings-harbor::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--stroke);
+  pointer-events: none;
+}
+.settings-harbor canvas {
+  position: absolute; inset: 0; display: block; width: 100%; height: 100%;
+}
+.settings-harbor img {
   position: absolute; bottom: 0; left: 50%; width: 135px; height: 135px; object-fit: contain;
-  transform: translateX(-50%);
+  transform: translateX(-50%) rotate(-2deg);
 }
+.settings-harbor[data-theme-choice="light"] img { left: 43%; }
+.settings-harbor[data-theme-choice="dark"] img { left: 57%; transform: translateX(-50%) rotate(3deg); }
+:root[data-appearance-transition]::view-transition { pointer-events: none; }
+:root[data-appearance-transition]::view-transition-group(root) { animation-duration: 360ms; }
+:root[data-appearance-transition]::view-transition-old(root) {
+  animation: settings-appearance-fade 360ms cubic-bezier(.42,0,.58,1);
+  mix-blend-mode: normal;
+  z-index: 1;
+}
+:root[data-appearance-transition]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes settings-appearance-fade { from { opacity: 1; } to { opacity: 0; } }
 .settings-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-top: 5px; }
 .settings-modes button {
-  border: 0; background: transparent; color: var(--muted); border-radius: 24px;
+  border: 0; background: transparent; color: var(--passport-muted); border-radius: 24px;
   min-height: 46px; padding: 3px 1px; font-size: 13px;
 }
-.settings-modes button[aria-pressed=true] { background: var(--ink); color: var(--panel); }
-.settings-modes .icon { width: 14px; height: 14px; }
+.settings-modes button[aria-pressed=true] { background: var(--goal-ink); color: var(--passport-paper); }
 .settings-row {
   display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: space-between;
   gap: 8px; text-align: left; padding: 5px 0; border: 0; border-bottom: 1px solid var(--stroke);
