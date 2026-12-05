@@ -6,6 +6,7 @@ import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, ic
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { setupDock } from './dock.js';
+import { setupBookDirectory } from './book-directory.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
@@ -50,6 +51,7 @@ let ticketListScroll;
 let stopTicketPocket;
 let stopTicketFlight;
 let stopMap;
+let stopBookDirectory;
 let pocketScroll;
 let voicedLesson;
 let voicedStep;
@@ -140,6 +142,8 @@ function syncArtworkDensity() {
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
   stopMap?.();
   stopMap = undefined;
+  stopBookDirectory?.();
+  stopBookDirectory = undefined;
   cancelWordTurn?.();
   stopCalendarTurn?.();
   stopCalendarTurn = undefined;
@@ -202,20 +206,24 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         setupGuide(main, catalog, step, choice, ticket, visibleGuideStep);
         visibleGuideStep = step;
       };
-    } else if (page === 'map' || page === 'book') {
-      const book = page === 'map' ? active : selected;
+    } else if (page === 'book') {
+      const [stations, design] = await Promise.all([groups(selected.id), atlas()]);
+      markup = bookView(selected, stations, design);
+      setup = () => { stopBookDirectory = setupBookDirectory(main, selected.id, stations, rememberWords); };
+    } else if (page === 'map') {
+      const book = active;
       const stations = await groups(book.id);
-      const terms = page === 'map' ? await stationTerms(book.id) : {};
+      const terms = await stationTerms(book.id);
       if (version !== renderVersion) return;
-      if (page === 'map' && !state.resume?.finishedOn) {
+      if (!state.resume?.finishedOn) {
         const available = stations.filter(row => !stationDraft(book.id, row.id)?.finishedOn);
         queueAwards(book.id, collectTickets(book.id, available, terms));
       }
-      const target = page === 'map' ? mapStudyTarget(book.id, stations, terms) : undefined;
-      markup = target ? mapView(book, stations, arg, terms, catalog, target) : bookView(book, stations);
+      const target = mapStudyTarget(book.id, stations, terms);
+      markup = mapView(book, stations, arg, terms, catalog, target);
       setup = () => {
         stopMap = setupMap(book, stations, target);
-        if (page === 'map' && showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
+        if (showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
       };
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
     else if (page === 'station') {
@@ -1145,6 +1153,7 @@ async function act(element) {
     guideBook = null;
     go(action === 'guide-close' ? 'settings' : 'map');
   } else if (action === 'switch') {
+    playCue('paper-turn');
     selectBook(id);
     go('map');
   } else if (action === 'settings-theme' && ['system', 'light', 'dark'].includes(id)) {
@@ -1371,7 +1380,7 @@ async function act(element) {
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
-    if (action === 'word' && (portraitMap.matches || ['review', 'station'].includes(route()[0]))) playCue('paper-open');
+    if (action === 'word' && (portraitMap.matches || ['book', 'review', 'station'].includes(route()[0]))) playCue('paper-open');
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     if (action === 'word') {
@@ -1393,7 +1402,7 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
-      if (element.closest('.review-paper-words, .station-paper')) popPaperMark(element);
+      if (element.closest('.review-paper-words, .station-paper, .book-leaf')) popPaperMark(element);
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
@@ -1667,7 +1676,7 @@ function nextTicketPin() {
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'light', 'speak',
-  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin', 'map-today']);
+  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin', 'map-today', 'switch']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
@@ -1689,7 +1698,8 @@ document.addEventListener('click', event => {
     }
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
-    if (!dedicatedFeedback.has(action) && !(action === 'word' && (portraitMap.matches || ['review', 'station'].includes(route()[0]))) && control.form?.id !== 'spell-form') {
+    if (!control.matches('.book-leaf-toggle') && !dedicatedFeedback.has(action) &&
+        !(action === 'word' && (portraitMap.matches || ['book', 'review', 'station'].includes(route()[0]))) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
       if (action === 'finish') {
@@ -1819,6 +1829,9 @@ window.addEventListener('hashchange', () => {
 });
 window.addEventListener('pagehide', clearArrival);
 window.addEventListener('pagehide', () => stopCalendarTurn?.());
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) stopBookDirectory?.();
+});
 portraitMap.addEventListener('change', () => {
   const [page] = route();
   if (['map', 'review', 'settings', 'words'].includes(page)) {

@@ -304,17 +304,12 @@ export function shelfView(books, atlas) {
     collected.set(id, (collected.get(id) || 0) + 1);
   }
   const jackets = books.map(book => {
-    const design = atlas.books[book.id];
     const current = book.id === state.book;
     // The special edition has no counts in the Android shelf manifest.
     const wordCount = book.id === '01' ? 25 : book.wordCount;
     const chapterCount = book.id === '01' ? 5 : book.chapterCount;
     return `<a class="book" href="#book/${book.id}" aria-label="${esc(book.label)}"${current ? ' aria-describedby="current-shelf-book"' : ''}>
-      <span class="book-art" style="--jacket-cloth:#${esc(design?.color || '2A6159')}">${art(cover(book.id))}
-        <span class="jacket-label"><small>${esc(design?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
-        ${current ? `<span class="book-ribbon" id="current-shelf-book" title="当前词书" aria-label="当前词书">${icon('bookmark')}</span>` : ''}
-        <span class="jacket-edge" aria-hidden="true"></span>
-      </span>
+      ${bookJacket(book, atlas.books[book.id], current)}
       <span class="book-info">${wordCount} 词 · ${collected.get(book.id) || 0} / ${chapterCount} 站</span>
     </a>`;
   });
@@ -322,16 +317,51 @@ export function shelfView(books, atlas) {
     <div class="shelf">${jackets.join('')}</div></div>`;
 }
 
-export function bookView(book, stations) {
-  return `${link('返回书架', 'books', 'arrow-left', 'back-link')}
-    <div class="book-detail">${art(cover(book.id))}<div><span class="eyebrow">${esc(book.label)}</span>
-      <h1>${esc(book.title)}</h1><p>${esc(book.subtitle)}</p>
-      <p>${number(book.wordCount)} 词 · ${stations.length} 站</p>
-      <div class="actions">${button('设为当前词书', `switch/${book.id}`, 'map', 'btn primary')}
-      ${link('本书速查', `words/${book.id}`, 'list')}
-      ${book.id !== 'custom' ? button('下载离线词书', `offline/${book.id}`, 'download') : ''}</div></div></div>
-    <div class="section-head"><h2>站点目录</h2>${search('搜索站名、站号或单词')}</div>
-    <div id="trail" class="trail">${stationRows(book, stations, '')}</div>`;
+function bookJacket(book, design, current = false) {
+  return `<span class="book-art" style="--jacket-cloth:#${esc(design?.color || '2A6159')}">${art(cover(book.id))}
+    <span class="jacket-label"><small>${esc(design?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
+    ${current ? `<span class="book-ribbon" id="current-shelf-book" title="当前词书" aria-label="当前词书">${icon('bookmark')}</span>` : ''}
+    <span class="jacket-edge" aria-hidden="true"></span>
+  </span>`;
+}
+
+export function bookView(book, stations, atlas) {
+  const design = atlas.books[book.id];
+  const progress = new Set([...Object.keys(state.stations), ...Object.keys(state.tickets)]
+    .filter(key => key.startsWith(`${book.id}/`))).size;
+  const wordCount = new Set(stations.flatMap(station => station.words)).size;
+  const hasDirectory = stations.length > 0;
+  return `<section class="book-leaf" style="--book-color:#${esc(design.color)};--book-night:#${esc(design.accent)}">
+    <header class="check-in-header book-leaf-header">
+      <a class="icon-btn" href="#books" aria-label="返回书架" title="返回书架">${icon('arrow-left')}</a><span>${esc(book.label)}</span>
+    </header>
+    ${hasDirectory ? `<form class="book-lookup">
+      <input type="search" aria-label="本书速查" placeholder="速查单词、中文或站点" autocomplete="off" enterkeyhint="search">
+      <button type="button" class="icon-btn book-lookup-clear" aria-label="清除搜索" hidden>${icon('x')}</button>
+    </form><p class="book-lookup-count" role="status" hidden></p>` : ''}
+    <div class="book-leaf-scroll">
+      <div class="book-leaf-directory">
+        <div class="book-leaf-summary">${bookJacket(book, design)}<div>
+          <span class="book-leaf-code">${esc(design.code)}</span><h1>${esc(book.title)}</h1><p>${esc(book.subtitle)}</p>
+          <p class="book-leaf-count">${wordCount} 词 · 已盖章 ${progress}/${stations.length} 站</p>
+          ${book.id !== 'custom' ? button('下载离线词书', `offline/${book.id}`, 'download', 'btn secondary book-leaf-download') : ''}
+        </div></div>
+        ${hasDirectory ? `<div class="book-leaf-stations"><h2>站点目录</h2>${stations.map(station =>
+          `<div class="book-leaf-station">
+            <button type="button" class="book-leaf-toggle" data-book-station="${esc(station.id)}" aria-expanded="false">
+              <span>${String(station.id).padStart(2, '0')}</span><strong>${esc(station.title)}</strong>${icon('chevron-down')}
+            </button>
+            <div class="book-leaf-words" hidden></div>
+          </div>`).join('')}</div>` : `<div class="book-leaf-empty">${art('bookmark-guide-G')}<div>
+          <h2>点书签，收藏单词</h2><p>学习时轻点单词旁的书签，它就会出现在这本词书里。</p>
+        </div></div>`}
+      </div>
+      <div class="book-lookup-results" hidden></div>
+    </div>
+    ${hasDirectory ? `<footer class="book-leaf-footer">
+      ${button('切换到这本词书的地图', `switch/${book.id}`, 'arrow-right', 'btn primary book-leaf-switch')}
+    </footer>` : ''}
+  </section>`;
 }
 
 export function wordRows(words, book, { remove = false, initialLight } = {}) {

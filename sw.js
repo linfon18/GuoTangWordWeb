@@ -1,16 +1,16 @@
-const shell = 'fructose-shell-v135';
+const shell = 'fructose-shell-v136';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
-  'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/station-marker.js', 'app/dock.js', 'app/lesson.js', 'app/kitten-voice.js',
+  'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/station-marker.js', 'app/dock.js', 'app/book-directory.js', 'app/lesson.js', 'app/kitten-voice.js',
   'app/reference.js', 'app/journal.js', 'app/harbor.js', 'app/check-in.js', 'app/tickets.js', 'app/ticket-flight.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/station-layout.js',
   'app/android-backup.js', 'app/android-export.js', 'app/thanks.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
   'app/album.js', 'app/album-curl.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js',
   'data/ArtFull-packs.json', 'data/meanings.json', 'data/review-art.json',
   'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/Art/cover.webp', 'assets/Art/route-junior.webp', 'assets/Art/route-primary.webp', 'assets/Art/map-junior.webp', 'assets/Art/jacket-junior.webp',
-  'assets/Art/jacket-primary.webp', 'assets/Art/jacket-custom.webp', 'assets/Art/guide-mail.webp', 'assets/Art/guide-ticket.webp',
+  'assets/Art/jacket-primary.webp', 'assets/Art/jacket-custom.webp', 'assets/Art/bookmark-guide-G.webp', 'assets/Art/guide-mail.webp', 'assets/Art/guide-ticket.webp',
   'assets/Art/journal-counter.webp', 'assets/Art/portrait-G.webp', 'assets/Art/guide-travel-walk.webp', 'data/books.json', 'data/atlas.json', 'data/review.json', 'data/mastery-index.json', 'data/station-layout.json', 'data/widget-phonetics.json',
   'data/books/junior/0.json', 'data/books/junior/14.json', 'data/books/primary/0.json',
   ...['primary', 'junior', 'senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `data/books/${id}/index.json`),

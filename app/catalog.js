@@ -5,10 +5,10 @@ import { lightPicker } from './travel.js';
 import { art, bookmarkLabel, button, enc, esc, icon, iconButton } from './ui.js';
 
 const filters = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
-const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
+export const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
   .replace(/[\u2018\u2019]/g, "'").replace(/\u2010/g, '-').replace(/\s+/g, ' ').trim().toLowerCase();
 
-function searchFields(word, full) {
+export function searchFields(word, full) {
   return {
     term: fold(word.term), meaning: fold(word.meaning),
     aliases: [word.spellings, word.aliases].flat().filter(Boolean).map(fold),
@@ -16,7 +16,7 @@ function searchFields(word, full) {
   };
 }
 
-function matchWord({ term, meaning, aliases, details, examples }, query) {
+export function matchWord({ term, meaning, aliases, details, examples }, query) {
   if (term === query) return 0;
   if (meaning === query || aliases.includes(query)) return 1;
   if (term.startsWith(query)) return 2;

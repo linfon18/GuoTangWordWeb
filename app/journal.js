@@ -286,6 +286,7 @@ export function settingsView(offline, book, needsVoice) {
       ${section('offline', '离线词书', 'download', `
         <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
         ${offline.includes('all') ? '<p>完整词库已下载</p>' : settingsAction('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
+        ${book.id !== 'custom' && !offline.includes('all') && !offline.includes(book.id) ? settingsAction('下载当前词书', `offline/${book.id}`, book.label) : ''}
         ${needsVoice ? settingsAction('更新离线朗读', 'offline/voice') : ''}
         ${offline.length ? settingsAction('清除下载', 'clear-offline') : ''}`)}
     </div>
