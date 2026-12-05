@@ -235,7 +235,8 @@ export function settingsView(offline, book, needsVoice) {
         ${reviewGoalRow(goal)}
       </section><button class="btn primary">${icon('check')}保存设置</button>
     </form>
-    <section class="settings-section"><h2>当前词书</h2>${link('编辑当前词书', 'word-editor', 'book-open')}</section>
+    <section class="settings-section"><h2>学习</h2>${settingsAction('当前词书', 'settings-books', book.label)}
+      ${link('编辑当前词书', 'word-editor', 'book-open')}</section>
     <section class="settings-section"><h2>存档</h2>${link('存档备份与转移', 'transfer', 'download')}</section>
     <section class="settings-section"><h2>离线词书</h2>
       <p>${offline.includes('all') ? '完整词库已下载' : offline.length ? `已下载 ${offline.length} 本词书` : '还没有下载离线词书'}</p>

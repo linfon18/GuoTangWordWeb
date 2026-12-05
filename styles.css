@@ -1559,30 +1559,31 @@ html[data-theme="dark"] .journal-week {
     --goal-dim: .39;
   }
 }
-.review-goal-sheet[open] {
+.travel-sheet[open] {
   position: fixed; inset: 0; display: flex; justify-content: center; align-items: end;
   width: 100%; height: 100%; max-width: none; max-height: none; margin: 0;
   padding: calc(12px + env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   border: 0; border-radius: 0; overflow: hidden; background: transparent; color: var(--goal-ink);
 }
-.review-goal-sheet::backdrop { background: rgb(0 0 0 / var(--goal-dim)); }
-.review-goal-panel {
+.travel-sheet::backdrop { background: rgb(0 0 0 / var(--goal-dim)); }
+.travel-sheet-panel {
   display: flex; flex-direction: column; width: min(100%, 460px); max-height: 100%; min-height: 0;
   padding-bottom: calc(18px + env(safe-area-inset-bottom));
   border-radius: 30px 30px 0 0; box-shadow: inset 0 0 0 1px var(--goal-border), 0 -4px 14px #0002;
   background: var(--goal-panel);
 }
-.review-goal-handle {
+.travel-sheet-handle {
   display: grid; flex: 0 0 28px; place-items: center; touch-action: none;
   border: 0; border-radius: 30px 30px 0 0; background: transparent;
 }
-.review-goal-handle::before {
+.travel-sheet-handle::before {
   content: ""; width: 36px; height: 4px; border-radius: 4px; background: var(--goal-handle);
 }
-.review-goal-body {
-  padding: 2px 20px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+.travel-sheet-body {
+  min-height: 0; padding: 2px 20px 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }
-.review-goal-body h2 { margin-bottom: 16px; text-align: center; }
+.travel-sheet h2 { text-align: center; }
+.travel-sheet[data-view="review-goal"] h2 { margin-bottom: 16px; }
 .review-goal-options { display: grid; gap: 6px; }
 .review-goal-options button {
   display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 10px 18px;
@@ -2129,14 +2130,40 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
   background: #fff; border-radius: 50%;
 }
 .settings-row [role=switch]:checked::after { left: 18px; }
-.settings-book-picker { display: grid; gap: 2px; }
-.settings-book-picker button {
-  display: flex; align-items: center; gap: 14px; text-align: left; min-height: 62px;
-  padding: 8px 12px; border: 0; border-radius: 8px; background: transparent;
+.travel-sheet[data-view="settings-books"] .travel-sheet-panel {
+  height: min(700px, 81vh); height: min(700px, 81dvh);
 }
-.settings-book-picker button[aria-pressed=true] { background: var(--blue); }
-.settings-book-picker img { width: 33px; height: 46px; border-radius: 5px; }
-.settings-book-picker strong { flex: 1; }
+.travel-sheet[data-view="settings-books"] h2 { flex: none; padding: 6px 20px; }
+.travel-sheet[data-view="settings-books"] .travel-sheet-body {
+  flex: 1; padding: 8px 16px;
+  mask-image: linear-gradient(to bottom, transparent, black var(--sheet-fade-top, 0px),
+    black calc(100% - var(--sheet-fade-bottom, 0px)), transparent);
+}
+.settings-book-picker { display: grid; gap: 2px; padding-bottom: 2px; }
+.settings-book-picker button {
+  display: flex; align-items: center; gap: 14px; text-align: left; min-height: 62px; min-width: 0;
+  padding: 8px 12px; border: 0; border-radius: 16px; background: transparent; font-size: 17px;
+}
+.settings-book-picker button:focus-visible { outline-offset: -2px; }
+.settings-book-picker button[aria-pressed="true"] { background: var(--goal-tint); color: var(--goal-blue); font-weight: 700; }
+.settings-book-picker img {
+  flex: 0 0 33px; width: 33px; height: 46px; border-radius: 5px; background: var(--goal-fill);
+  box-shadow: 0 1px 3px #0003;
+}
+.settings-book-picker button > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings-book-selected {
+  display: grid; place-items: center; flex: 0 0 21px; height: 21px;
+  border-radius: 50%; background: var(--goal-blue); color: #fff;
+}
+.settings-book-selected .icon { width: 14px; height: 14px; }
+:root[data-theme="dark"] .settings-book-selected { color: #000; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .settings-book-selected { color: #000; }
+}
+@media (orientation: landscape) and (min-width: 560px) {
+  .travel-sheet[data-view="settings-books"] .travel-sheet-panel { width: min(100%, 540px); }
+  .settings-book-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+}
 .settings-rate-options { display: grid; gap: 5px; }
 .settings-rate-options button {
   width: 100%; min-height: 50px; padding: 5px 9px; border: 0; border-radius: 8px;

@@ -83,6 +83,12 @@ function setTheme() {
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
 }
 
+function showSidebarBook(book) {
+  sidebar.innerHTML = `<a class="active-book" href="#book/${book.id}">
+    ${art(`jacket-${book.id}`)}<span><small>当前词书</small><strong>${esc(book.label)}</strong></span>
+    ${icon('chevron-right')}</a>`;
+}
+
 function syncArtworkDensity() {
   document.documentElement.style.setProperty('--art-pixel-ratio', window.devicePixelRatio || 1);
 }
@@ -310,9 +316,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       ? ({ ticket: 'ticket-detail', tickets: 'ticket-cabinet', album: 'album', days: 'calendar' })[arg] || '' : '';
     navigation.innerHTML = nav.map(([path, label, name, pages]) => `
       <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
-    sidebar.innerHTML = `<a class="active-book" href="#book/${active.id}">
-      ${art(`jacket-${active.id}`)}<span><small>当前词书</small><strong>${esc(active.label)}</strong></span>
-      ${icon('chevron-right')}</a>`;
+    showSidebarBook(active);
     topbar.innerHTML = `<div><span class="top-icon">${icon('compass')}</span><span>果糖单词</span><span class="breadcrumb">/</span>
       <strong>${esc(nav.find(([, , , pages]) => pages.includes(page))?.[1] || '果糖单词')}</strong></div>
       <div><a href="#tools" title="旅行手册" aria-label="旅行手册" class="icon-btn">${icon('compass')}</a>
@@ -649,21 +653,19 @@ function syncReviewStart(panel, catalog) {
   start.disabled = !state.resume?.dailyReview && !state.pausedReview && !dailyReviewWords(reviewWords(catalog)).length;
 }
 
-function openReviewGoalSheet() {
+function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) {
   const sheet = document.createElement('dialog');
-  sheet.className = 'review-goal-sheet';
-  sheet.setAttribute('aria-labelledby', 'review-goal-title');
-  sheet.innerHTML = `<div class="review-goal-panel">
-    <button type="button" class="review-goal-handle" aria-label="关闭"></button>
-    <div class="review-goal-body">
-      <h2 id="review-goal-title">每日复习目标</h2>
-      <div class="review-goal-options">${reviewGoals.map(goal =>
-        `<button type="button" data-goal="${goal}" aria-pressed="${goal === state.settings.goal}"
-          ${goal === state.settings.goal ? 'autofocus' : ''}>
-          ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>
-    </div></div>`;
-  const panel = sheet.firstElementChild;
-  const handle = panel.firstElementChild;
+  sheet.className = 'travel-sheet';
+  sheet.dataset.view = view;
+  sheet.setAttribute('aria-labelledby', 'travel-sheet-title');
+  const heading = `<h2 id="travel-sheet-title">${esc(title)}</h2>`;
+  sheet.innerHTML = `<div class="travel-sheet-panel">
+    <button type="button" class="travel-sheet-handle" aria-label="关闭"></button>
+    ${pinnedTitle ? heading : ''}
+    <div class="travel-sheet-body">${pinnedTitle ? '' : heading}${content}</div>
+  </div>`;
+  const panel = sheet.querySelector('.travel-sheet-panel');
+  const handle = sheet.querySelector('.travel-sheet-handle');
   const motion = panel.animate && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const address = location.hash;
   const progress = state;
@@ -672,7 +674,7 @@ function openReviewGoalSheet() {
   let slide;
   let fade;
 
-  async function dismiss(goal) {
+  async function dismiss(value) {
     if (closing || !sheet.open) return;
     closing = true;
     if (motion) {
@@ -687,22 +689,13 @@ function openReviewGoalSheet() {
     }
     if (!sheet.open) return;
     sheet.close();
-    if (!goal || state !== progress || location.hash !== address || goal === state.settings.goal) return;
-    state.settings.goal = goal;
-    reconcileActiveDraft();
-    save();
-    for (const value of main.querySelectorAll('[data-review-goal-value]')) value.textContent = `${goal} 个词`;
-    const review = main.querySelector('.review-paper');
-    if (!review) return;
-    review.querySelector('.review-goal span').textContent = `每天 ${goal} 词`;
-    const catalog = await books();
-    if (review.isConnected && location.hash === address) syncReviewStart(review, catalog);
+    if (value && state === progress && location.hash === address) await choose(value);
   }
 
   sheet.addEventListener('click', event => {
-    const option = event.target.closest('[data-goal]');
+    const option = event.target.closest('[data-sheet-choice]');
     if (event.target === sheet) dismiss();
-    else if (option) dismiss(Number(option.dataset.goal)).catch(error => toast(error.message));
+    else if (option) dismiss(option.dataset.sheetChoice).catch(error => toast(error.message));
   });
   sheet.addEventListener('cancel', event => {
     event.preventDefault();
@@ -751,6 +744,71 @@ function openReviewGoalSheet() {
     slide = panel.animate([{ transform: 'translateY(72px)' }, { transform: 'none' }], { duration: 330, easing });
     fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing });
   }
+  return sheet;
+}
+
+function openReviewGoalSheet() {
+  openTravelSheet({
+    view: 'review-goal',
+    title: '每日复习目标',
+    content: `<div class="review-goal-options">${reviewGoals.map(goal =>
+      `<button type="button" data-sheet-choice="${goal}" aria-pressed="${goal === state.settings.goal}"
+        ${goal === state.settings.goal ? 'autofocus' : ''}>
+        ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>`,
+    async choose(value) {
+      const goal = Number(value);
+      if (goal === state.settings.goal) return;
+      state.settings.goal = goal;
+      reconcileActiveDraft();
+      save();
+      for (const value of main.querySelectorAll('[data-review-goal-value]')) value.textContent = `${goal} 个词`;
+      const review = main.querySelector('.review-paper');
+      if (!review) return;
+      review.querySelector('.review-goal span').textContent = `每天 ${goal} 词`;
+      const catalog = await books();
+      if (review.isConnected) syncReviewStart(review, catalog);
+    }
+  });
+}
+
+function openBookSheet(catalog) {
+  const sheet = openTravelSheet({
+    view: 'settings-books',
+    title: '当前词书',
+    pinnedTitle: true,
+    content: `<div class="settings-book-picker">${catalog.map(book => {
+      const selected = book.id === state.book;
+      return `<button type="button" data-sheet-choice="${esc(book.id)}" aria-pressed="${selected}" ${selected ? 'autofocus' : ''}>
+        ${art(`jacket-${book.id}`)}<span>${esc(book.label)}</span>
+        ${selected ? `<span class="settings-book-selected">${icon('check')}</span>` : ''}</button>`;
+    }).join('')}</div>`,
+    choose(id) {
+      if (id === state.book) return;
+      const book = catalog.find(book => book.id === id);
+      if (!book) return;
+      selectBook(id);
+      reconcileActiveDraft();
+      const row = main.querySelector('[data-action="settings-books"] [data-setting-value]');
+      if (row) row.textContent = book.label;
+      showSidebarBook(book);
+    }
+  });
+  const list = sheet.querySelector('.travel-sheet-body');
+  const selected = list.querySelector('[aria-pressed="true"]');
+  if (selected) {
+    const bounds = selected.getBoundingClientRect();
+    const listBounds = list.getBoundingClientRect();
+    list.scrollTop += bounds.top - listBounds.top - (list.clientHeight - bounds.height) / 2;
+  }
+  const syncFades = () => {
+    list.style.setProperty('--sheet-fade-top', `${Math.min(14, list.scrollTop)}px`);
+    list.style.setProperty('--sheet-fade-bottom', `${Math.max(0, Math.min(14, list.scrollHeight - list.clientHeight - list.scrollTop))}px`);
+  };
+  list.addEventListener('scroll', syncFades, { passive: true });
+  const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncFades) : null;
+  resize?.observe(list);
+  sheet.addEventListener('close', () => resize?.disconnect(), { once: true });
+  syncFades();
 }
 
 async function updateReviewMark(row, element, word, book, color) {
@@ -942,14 +1000,7 @@ async function act(element) {
     main.querySelector(`[data-action="settings-theme/${id}"]`)?.focus({ preventScroll: true });
   } else if (action === 'settings-books') {
     const catalog = await books();
-    showDialog('当前词书', `<div class="settings-book-picker">${catalog.map(book =>
-      `<button type="button" data-action="settings-book/${book.id}" aria-pressed="${book.id === state.book}">
-        ${art(`jacket-${book.id}`)}<strong>${esc(book.label)}</strong>${book.id === state.book ? icon('check') : ''}</button>`).join('')}</div>`);
-  } else if (action === 'settings-book') {
-    if (!(await books()).some(book => book.id === id)) return;
-    selectBook(id);
-    dialog.close();
-    await render(true);
+    if (element.isConnected && route()[0] === 'settings' && !document.querySelector('.travel-sheet[open]')) openBookSheet(catalog);
   } else if (action === 'settings-avatar') {
     const version = renderVersion;
     pickLocalPhoto(main, async file => {
@@ -1661,7 +1712,7 @@ window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {
   restoreRead++;
   turningWord = null;
-  document.querySelector('.review-goal-sheet[open]')?.close();
+  document.querySelector('.travel-sheet[open]')?.close();
   if (dialog.open && (['word-card', 'voice-samples', 'settings-rate', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
