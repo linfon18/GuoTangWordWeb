@@ -233,7 +233,7 @@ export function settingsView(offline, book, needsVoice) {
         <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
         <label>轻触反馈<input type="checkbox" name="haptics" ${haptics !== false ? 'checked' : ''}></label>
         <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
-        <label>每日复习目标<input type="number" name="goal" min="1" max="100" value="${esc(goal)}" required></label>
+        ${reviewGoalRow(goal)}
       </section><button class="btn primary">${icon('check')}保存设置</button>
     </form>
     <section class="settings-section"><h2>当前词书</h2>${link('编辑当前词书', 'word-editor', 'book-open')}</section>
@@ -245,6 +245,11 @@ export function settingsView(offline, book, needsVoice) {
       ${needsVoice ? button('更新离线朗读', 'offline/voice', 'download') : ''}
       ${offline.length ? button('清除下载', 'clear-offline', 'trash-2') : ''}</div></section>
     <section class="settings-section"><h2>帮助</h2>${button('新手引导', 'guide-open', 'circle-help')}</section>`;
+}
+
+function reviewGoalRow(goal) {
+  return `<button class="settings-row" type="button" data-action="review-goal">
+    <span>每日复习目标</span><span><span data-review-goal-value>${esc(goal)} 个词</span> ${icon('chevron-right')}</span></button>`;
 }
 
 function portraitSettings(offline, book, needsVoice) {
@@ -272,7 +277,7 @@ function portraitSettings(offline, book, needsVoice) {
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${action('当前词书', 'settings-books', book.label)}
         <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>
-        ${action('每日复习目标', 'review-goal', `${goal} 个词`)}
+        ${reviewGoalRow(goal)}
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
       ${section('声音与动效', 'volume-2', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}

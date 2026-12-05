@@ -649,6 +649,110 @@ function syncReviewStart(panel, catalog) {
   start.disabled = !state.resume?.dailyReview && !state.pausedReview && !dailyReviewWords(reviewWords(catalog)).length;
 }
 
+function openReviewGoalSheet() {
+  const sheet = document.createElement('dialog');
+  sheet.className = 'review-goal-sheet';
+  sheet.setAttribute('aria-labelledby', 'review-goal-title');
+  sheet.innerHTML = `<div class="review-goal-panel">
+    <button type="button" class="review-goal-handle" aria-label="关闭"></button>
+    <div class="review-goal-body">
+      <h2 id="review-goal-title">每日复习目标</h2>
+      <div class="review-goal-options">${reviewGoals.map(goal =>
+        `<button type="button" data-goal="${goal}" aria-pressed="${goal === state.settings.goal}"
+          ${goal === state.settings.goal ? 'autofocus' : ''}>
+          ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>
+    </div></div>`;
+  const panel = sheet.firstElementChild;
+  const handle = panel.firstElementChild;
+  const motion = panel.animate && !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const address = location.hash;
+  const progress = state;
+  let closing = false;
+  let drag;
+  let slide;
+  let fade;
+
+  async function dismiss(goal) {
+    if (closing || !sheet.open) return;
+    closing = true;
+    if (motion) {
+      const { transform, opacity } = getComputedStyle(panel);
+      slide?.cancel();
+      fade?.cancel();
+      const easing = 'cubic-bezier(.42,0,.63,1)';
+      const offset = `${transform === 'none' ? '' : transform} translateY(64px)`;
+      slide = panel.animate([{ transform }, { transform: offset }], { duration: 190, easing, fill: 'forwards' });
+      fade = panel.animate([{ opacity }, { opacity: 0 }], { duration: 190, easing, fill: 'forwards' });
+      await fade.finished.catch(() => {});
+    }
+    if (!sheet.open) return;
+    sheet.close();
+    if (!goal || state !== progress || location.hash !== address || goal === state.settings.goal) return;
+    state.settings.goal = goal;
+    reconcileActiveDraft();
+    save();
+    for (const value of main.querySelectorAll('[data-review-goal-value]')) value.textContent = `${goal} 个词`;
+    const review = main.querySelector('.review-paper');
+    if (!review) return;
+    review.querySelector('.review-goal span').textContent = `每天 ${goal} 词`;
+    const catalog = await books();
+    if (review.isConnected && location.hash === address) syncReviewStart(review, catalog);
+  }
+
+  sheet.addEventListener('click', event => {
+    const option = event.target.closest('[data-goal]');
+    if (event.target === sheet) dismiss();
+    else if (option) dismiss(Number(option.dataset.goal)).catch(error => toast(error.message));
+  });
+  sheet.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
+  });
+  sheet.addEventListener('close', () => {
+    slide?.cancel();
+    fade?.cancel();
+    sheet.remove();
+  }, { once: true });
+  handle.addEventListener('click', event => {
+    event.stopPropagation();
+    if (event.detail === 0) dismiss();
+  });
+  handle.addEventListener('pointerdown', event => {
+    if (closing || !event.isPrimary || event.button !== 0) return;
+    slide?.cancel();
+    panel.style.transform = '';
+    drag = { id: event.pointerId, y: event.clientY };
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId || closing) return;
+    panel.style.transform = `translateY(${Math.max(0, event.clientY - drag.y)}px)`;
+  });
+  const endDrag = event => {
+    if (drag?.id !== event.pointerId) return;
+    const distance = event.clientY - drag.y;
+    drag = null;
+    if (closing) return;
+    if (event.type === 'pointerup' && (distance > 44 || Math.abs(distance) < 6)) {
+      dismiss();
+      return;
+    }
+    const transform = panel.style.transform;
+    panel.style.transform = '';
+    if (motion && transform) slide = panel.animate([{ transform }, { transform: 'none' }], 180);
+  };
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('lostpointercapture', endDrag);
+
+  document.body.append(sheet);
+  sheet.showModal();
+  if (motion) {
+    const easing = 'cubic-bezier(.19,.81,.21,1)';
+    slide = panel.animate([{ transform: 'translateY(72px)' }, { transform: 'none' }], { duration: 330, easing });
+    fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing });
+  }
+}
+
 async function updateReviewMark(row, element, word, book, color) {
   const panel = row.closest('.review-paper');
   const address = location.hash;
@@ -720,6 +824,7 @@ async function startDailyReview(candidates, individual = false) {
     if (!words.length) {
       if (individual && state.resume) return go('study');
       if (pending) return render(true);
+      if (individual) return;
       return toast('今天的复习已收好');
     }
     const progress = state;
@@ -1025,20 +1130,7 @@ async function act(element) {
   else if (action === 'review-start') {
     return startDailyReview(reviewWords(await books()));
   } else if (action === 'review-goal') {
-    showDialog('每日复习目标', `<div class="review-goal-options">${reviewGoals.map(goal =>
-      `<button type="button" data-action="review-set-goal/${goal}" aria-pressed="${goal === state.settings.goal}">
-        ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>`);
-  } else if (action === 'review-set-goal' && reviewGoals.includes(Number(id))) {
-    state.settings.goal = Number(id);
-    save();
-    dialog.close();
-    const panel = main.querySelector('.review-paper');
-    if (!panel) return;
-    const goal = panel.querySelector('.review-goal');
-    goal.querySelector('span').textContent = `每天 ${state.settings.goal} 词`;
-    goal.focus({ preventScroll: true });
-    const catalog = await books();
-    if (panel.isConnected) syncReviewStart(panel, catalog);
+    openReviewGoalSheet();
   } else if (action === 'shelf-tier' && wordShelf) {
     wordShelf.setTier(id);
     dialog.close();
@@ -1390,12 +1482,6 @@ document.addEventListener('change', async event => {
     if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
       state.settings[control.name] = control.checked;
       setTheme();
-    } else if (control.name === 'goal') {
-      if (!control.validity.valid) {
-        control.value = state.settings.goal;
-        return;
-      }
-      state.settings.goal = control.valueAsNumber;
     } else if (control.name === 'rate' && Number.isFinite(Number(control.value))) state.settings.rate = Number(control.value);
     else if (control.name === 'voice' && ['us', 'male', 'uk'].includes(control.value)) state.settings.voice = control.value;
     else return;
@@ -1463,10 +1549,10 @@ document.addEventListener('submit', async event => {
       dialog.close();
       go(`journal/days/${checkInDay(form.elements.day.value)}`);
     } else if (form.id === 'settings') {
-      const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = form.elements;
+      const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, voice } = form.elements;
       state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
         rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
-        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked, goal: Number(goal.value), voice: voice.value };
+        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked, voice: voice.value };
       save();
       render(true);
       toast('已保存设置');
@@ -1571,6 +1657,7 @@ window.visualViewport?.addEventListener('scroll', syncStudyKeyboard);
 window.addEventListener('hashchange', () => {
   restoreRead++;
   turningWord = null;
+  document.querySelector('.review-goal-sheet[open]')?.close();
   if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
