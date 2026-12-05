@@ -443,8 +443,22 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   body[data-page="map"] #navigation a[aria-current] { background: #252d3c17; }
   .atlas-layout { display: block; }
   .atlas { height: 100dvh; min-height: 0; border-radius: 0; }
-  .atlas-art { filter: saturate(.77); }
-  .atlas::after { background: linear-gradient(#00000024, #00000013, #00000049); }
+  .atlas-art { filter: saturate(var(--atlas-saturation, .77)); }
+  .atlas::after {
+    background: var(--atlas-shade, linear-gradient(#00000024, #00000013, #00000049)), var(--atlas-tint, transparent);
+  }
+  :root[data-theme="dark"] .atlas {
+    --atlas-saturation: .58;
+    --atlas-tint: rgb(9 16 28 / 60%);
+    --atlas-shade: linear-gradient(#00000018, #00000006, #00000024);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="system"] .atlas {
+      --atlas-saturation: .58;
+      --atlas-tint: rgb(9 16 28 / 60%);
+      --atlas-shade: linear-gradient(#00000018, #00000006, #00000024);
+    }
+  }
   .atlas-header { position: relative; z-index: 1; padding: calc(6px + env(safe-area-inset-top)) 16px 0; pointer-events: none; }
   .atlas-book { padding: 9px 22px; border: 0; border-radius: 30px; background: #fffdf5d9; backdrop-filter: blur(12px); pointer-events: auto; }
   .atlas-book strong { font-size: 20px; }

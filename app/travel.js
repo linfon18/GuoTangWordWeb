@@ -110,16 +110,62 @@ export function setupMap(book, stations, target) {
   const route = main.querySelector('.atlas-scroll');
   const sheet = route?.querySelector('[data-current]');
   if (!sheet) return stopMarkers;
-  const image = main.querySelector('.atlas-art');
+  let image = main.querySelector('.atlas-art');
   const sections = Array.from(route.children);
-  image.dataset.plate = sheet.dataset.art;
+  let selected = sheet.dataset.art;
+  image.dataset.plate = selected;
+  let pending;
+  let finishTransition;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function discardPending() {
+    pending?.removeAttribute('src');
+    pending = undefined;
+  }
+
+  async function showTerrain(plate) {
+    discardPending();
+    if (plate === image.dataset.plate) return;
+    const next = new Image();
+    pending = next;
+    next.className = 'atlas-art';
+    next.alt = '';
+    next.dataset.plate = plate;
+    next.src = artPath(plate);
+    try {
+      await next.decode();
+    } catch {
+      if (pending === next) discardPending();
+      return;
+    }
+    if (pending !== next) return;
+    pending = undefined;
+
+    finishTransition?.();
+    const previous = image;
+    image = next;
+    if (!previous.naturalWidth || state.settings.reduceMotion || reducedMotion.matches || !next.animate) {
+      previous.replaceWith(next);
+      return;
+    }
+    previous.after(next);
+    const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], 300);
+    finishTransition = () => {
+      finishTransition = undefined;
+      fade.onfinish = null;
+      fade.cancel();
+      previous.remove();
+    };
+    fade.onfinish = finishTransition;
+  }
+
   route.scrollTop = Math.max(sheet.offsetTop + sheet.offsetHeight - route.clientHeight, 0);
   const updateTerrain = () => {
     const center = route.scrollTop + route.clientHeight / 2;
     const current = sections.find(section => section.offsetTop + section.offsetHeight > center);
-    if (current && current.dataset.art !== image.dataset.plate) {
-      image.dataset.plate = current.dataset.art;
-      image.src = artPath(current.dataset.art);
+    if (current && current.dataset.art !== selected) {
+      selected = current.dataset.art;
+      showTerrain(selected);
     }
   };
   route.addEventListener('scroll', updateTerrain, { passive: true });
@@ -127,6 +173,8 @@ export function setupMap(book, stations, target) {
   return () => {
     stopMarkers?.();
     route.removeEventListener('scroll', updateTerrain);
+    discardPending();
+    finishTransition?.();
   };
 }
 
