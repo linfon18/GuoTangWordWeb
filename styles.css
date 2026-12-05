@@ -1279,6 +1279,37 @@ html[data-theme="dark"] .journal-week {
   }
   body:is([data-page="books"], [data-page="journal"]) #navigation { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body:is([data-page="books"], [data-page="journal"]) #navigation a { flex-direction: column; min-height: 48px; gap: 2px; font-size: 12px; border-radius: 25px; }
+  .sidebar:has(> #navigation[data-dock]) {
+    width: min(calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)), 284px);
+    background: var(--panel);
+    background: light-dark(#f5f8fdf2, #222630f0);
+    border: 0; border-radius: 28px;
+    box-shadow: inset 0 0 0 1px #ffffff50, 0 3px 8px #0003;
+  }
+  body[data-page="map"] .sidebar:has(> #navigation[data-dock]) {
+    background: #f9fdff9c;
+    background: light-dark(#f9fdff9c, #15203385);
+  }
+  #navigation[data-dock] {
+    position: relative; isolation: isolate; gap: 0; touch-action: pan-y; user-select: none;
+  }
+  #navigation[data-dock]::before {
+    content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(100% / 3);
+    pointer-events: none; border-radius: 24px;
+    background: #09192c19; background: light-dark(#09192c19, #ffffff2d);
+    transform: translateX(calc(var(--dock-position, 0) * 100%));
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #navigation[data-dock][data-dock-motion]:not([data-dragging])::before {
+      transition: transform 235ms cubic-bezier(.2, .76, .23, 1);
+    }
+  }
+  body[data-page] #navigation[data-dock] a {
+    min-height: 48px; padding: 0; gap: 0; justify-content: center; font-weight: 700;
+    color: var(--muted); background: transparent;
+  }
+  body[data-page] #navigation[data-dock] a[aria-current] { color: var(--ink); }
+  #navigation[data-dock] .icon { width: 21px; height: 21px; }
   body[data-page="books"] main { max-width: 640px; padding: calc(16px + env(safe-area-inset-top)) 20px calc(84px + env(safe-area-inset-bottom)); }
   body[data-page="journal"] main { padding: calc(16px + env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom)); }
   body[data-page="settings"] main { max-width: 640px; padding-top: calc(12px + env(safe-area-inset-top)); }

@@ -5,6 +5,7 @@ import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readL
 import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
+import { setupDock } from './dock.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
@@ -67,6 +68,9 @@ const nav = [
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
   ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor']]
 ];
+navigation.innerHTML = nav.map(([path, label, name]) => `
+  <a href="#${path}">${icon(name)}<span>${label}</span></a>`).join('');
+const updateDock = setupDock(navigation, portraitMap);
 const reviewGoals = [5, 10, 15, 25, 50];
 const voiceSamples = [
   ['A-Heart', 'Heart', '美音女声 · 课程用声'],
@@ -359,8 +363,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     document.body.dataset.page = page;
     document.body.dataset.view = page === 'journal'
       ? ({ ticket: 'ticket-detail', tickets: 'ticket-cabinet', album: 'album', days: 'calendar' })[arg] || '' : '';
-    navigation.innerHTML = nav.map(([path, label, name, pages]) => `
-      <a href="#${path}" ${pages.includes(page) ? 'aria-current="page"' : ''}>${icon(name)}<span>${label}</span></a>`).join('');
+    updateDock(nav.findIndex(([, , , pages]) => pages.includes(page)),
+      page === 'map' || page === 'books' || (page === 'journal' && !arg));
     showSidebarBook(active);
     topbar.innerHTML = `<div><span class="top-icon">${icon('compass')}</span><span>果糖单词</span><span class="breadcrumb">/</span>
       <strong>${esc(nav.find(([, , , pages]) => pages.includes(page))?.[1] || '果糖单词')}</strong></div>
@@ -1667,6 +1671,17 @@ const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
+  if (control?.parentElement === navigation) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const [page, arg] = route();
+    if (!arg && control.hash === `#${page}`) {
+      event.preventDefault();
+      return;
+    }
+    tapFeedback();
+    playCue('choice-tap');
+    return;
+  }
   if (control && !control.disabled) {
     if (control.dataset.monthTurn && event.button === 0 && !event.defaultPrevented &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
