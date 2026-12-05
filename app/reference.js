@@ -1,5 +1,5 @@
 import { state, save, familiarity, familiarityKey, wordKey } from './store.js';
-import { allWords, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
+import { allWords, completeWordNotes, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
 
@@ -195,8 +195,27 @@ export async function setupReference(mode, book, showWords) {
   update();
 }
 
+let wordDetailRequest = 0;
+
 export async function wordDetail(word, book, fromShelf = false, canReview = false) {
-  const phonetics = state.settings.phonetics !== false ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+  const request = ++wordDetailRequest;
+  const address = location.hash;
+  const wasOpen = dialog.open;
+  const previousContent = dialog.firstElementChild;
+  const [phonetics, fields] = await Promise.all([
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
+    completeWordNotes(word, book)
+  ]);
+  if (request !== wordDetailRequest || location.hash !== address || dialog.open !== wasOpen ||
+      dialog.firstElementChild !== previousContent) return;
+  const { aliases, caption, foundation, juniorPage, usage, page, sourceLabel = '课标词表' } = fields;
+  const notes = `<div class="word-card-notes">
+    ${aliases?.length ? `<p>课标同条收录 · ${esc(aliases.join(' / '))}</p>` : ''}
+    ${caption ? `<p class="word-card-caption">${esc(caption)}</p>` : ''}
+    ${juniorPage !== undefined ? `<p>${foundation ? '小学基础' : '初中新增'} · 义教三级词表第 ${esc(juniorPage)} 页</p>` : ''}
+    ${usage ? `<p>${esc(usage)}</p>` : ''}
+    ${page !== undefined ? `<p class="word-card-source">${esc(sourceLabel)}第 ${esc(page)} 页</p>` : ''}
+  </div>`;
   const ipa = wordPhonetic(phonetics, word);
   const id = `${book}/${enc(word.id)}`;
   const sourceId = word.sourceId ?? word.id;
@@ -215,13 +234,7 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
         <p class="word-card-translation">${esc(word.translation)}</p>
         ${button('听例句', `speak/${id}/example`, 'volume-2', 'btn word-card-pill word-card-listen')}
         ${button('单词发音', `speak/${id}/term`, 'volume-2', 'btn word-card-pill word-card-listen')}
-        <div class="word-card-notes">
-          ${word.aliases?.length ? `<p>课标同条收录 · ${esc(word.aliases.join(' / '))}</p>` : ''}
-          ${word.caption ? `<p class="word-card-caption">${esc(word.caption)}</p>` : ''}
-          ${word.juniorPage ? `<p>${word.foundation ? '小学基础' : '初中新增'} · 义教三级词表第 ${esc(word.juniorPage)} 页</p>` : ''}
-          ${word.usage ? `<p>${esc(word.usage)}</p>` : ''}
-          ${word.page ? `<p class="word-card-source">${esc(word.sourceLabel ?? '课标词表')}第 ${esc(word.page)} 页</p>` : ''}
-        </div>
+        ${notes}
       </div>${canReview ? button('复习这个词', `review-word/${id}`, '', 'btn word-card-review') : ''}`;
     decorateImages(dialog);
     if (!dialog.open) dialog.showModal();
@@ -235,13 +248,11 @@ export async function wordDetail(word, book, fromShelf = false, canReview = fals
     <div class="term-head"><h3 lang="en">${esc(word.term)}</h3>${lightPicker(word, book)}${iconButton('听单词', `speak/${id}/term`, 'volume-2')}</div>
     ${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}
     <p class="meaning">${esc(word.pos)} ${esc(word.meaning)}</p>
-    ${word.aliases?.length ? `<p>课标同条收录 · ${esc(word.aliases.join(' / '))}</p>` : ''}
-    ${word.page ? `<p>课标第 ${esc(word.page)} 页</p>` : ''}
     ${word.example ? `<blockquote><p lang="en">${esc(word.example)}</p><small>${esc(word.translation)}</small>
     ${iconButton('听例句', `speak/${id}/example`, 'volume-2')}</blockquote>` : ''}
     ${word.review ? `<blockquote><p lang="en">${esc(word.review)}</p><small>${esc(word.reviewTranslation)}</small>
     ${iconButton('听复习句', `speak/${id}/review`, 'volume-2')}</blockquote>` : ''}
-    <div class="actions">${button(bookmarked ? '移除书签' : '收藏单词', `${fromShelf ? 'shelf-save' : 'save'}/${id}`, 'bookmark')}
+    ${notes}<div class="actions">${button(bookmarked ? '移除书签' : '收藏单词', `${fromShelf ? 'shelf-save' : 'save'}/${id}`, 'bookmark')}
     ${button('复习这个词', `review-word/${id}`, 'rotate-ccw')}</div></div>`);
   decorateImages(dialog);
 }

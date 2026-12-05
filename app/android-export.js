@@ -1,7 +1,7 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
-import { allWords, groups, personalWordID, reviewStation, wordsAt } from './data.js';
+import { allWords, completeWordNotes, groups, personalWordID, reviewStation, wordsAt } from './data.js';
 import { answerSelection, prepareLessonOptions, recallQueue } from './lesson.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey } from './store.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordNotes } from './store.js';
 
 function timestamp(value) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
@@ -185,7 +185,8 @@ async function makeArchive(state, editions) {
     cue: word.cue || word.meaning || '', symbol: word.symbol || 'bookmark',
     actor: word.actor || 'G', example: word.example || '', translation: word.translation || '',
     review: word.review || word.example || '', reviewTranslation: word.reviewTranslation || word.translation || '',
-    context: word.context, art: mapPicture(word.art), caseSensitiveSpelling: word.caseSensitiveSpelling
+    context: word.context, art: mapPicture(word.art), caseSensitiveSpelling: word.caseSensitiveSpelling,
+    ...wordNotes(word)
   });
 
   for (const [book, edit] of Object.entries(state.bookChanges)) {
@@ -197,7 +198,10 @@ async function makeArchive(state, editions) {
     seenCustom.set(personalWordID(word), { word, id });
   }
   if (seenCustom.size) {
-    changes.custom = { extras: [...seenCustom.values()].map(({ word, id }) => extra(word, id)), removed: [] };
+    const extras = await Promise.all([...seenCustom.values()].map(async ({ word, id }) => ({
+      ...extra(word, id), ...await completeWordNotes(word)
+    })));
+    changes.custom = { extras, removed: [] };
   }
   for (const word of Object.values(state.saved)) {
     if (ok(word.book) && word.id) journal(word.book).saved.push(idFor(word.book, word.id));

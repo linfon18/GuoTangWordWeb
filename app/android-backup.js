@@ -1,5 +1,5 @@
 import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
-import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordSnapshot } from './store.js';
+import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
@@ -81,7 +81,7 @@ function personalWord(word, book, pictures) {
   if (!isObject(word) || typeof word.id !== 'string' || typeof word.term !== 'string' || !word.id || !word.term.trim()) {
     throw new Error('安卓存档含有无效的个人词条');
   }
-  const value = { id: word.id, term: word.term.trim(), book };
+  const value = { id: word.id, term: word.term.trim(), book, ...wordNotes(word) };
   for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context', 'cue', 'symbol']) {
     if (typeof word[key] === 'string') value[key] = word[key];
   }

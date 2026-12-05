@@ -268,10 +268,23 @@ export function wordKey(book, id) {
   return `${book}/${id}`;
 }
 
+export function wordNotes(word) {
+  const notes = {};
+  if (Array.isArray(word.aliases)) notes.aliases = word.aliases.filter(alias => typeof alias === 'string');
+  for (const key of ['caption', 'usage', 'sourceLabel']) {
+    if (typeof word[key] === 'string') notes[key] = word[key];
+  }
+  for (const key of ['juniorPage', 'page']) {
+    if (Number.isSafeInteger(word[key])) notes[key] = word[key];
+  }
+  if (typeof word.foundation === 'boolean') notes.foundation = word.foundation;
+  return notes;
+}
+
 export function wordSnapshot(word, book) {
-  const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
+  const { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context,
     sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings, actor, cue, symbol } = word;
-  return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, aliases,
+  return { id, term, meaning, pos, art, example, translation, review, reviewTranslation, context, ...wordNotes(word),
     book, sourceBook, sourceId, caseSensitiveSpelling, exercise, distractors, spellings, actor, cue, symbol };
 }
 

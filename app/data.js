@@ -1,4 +1,4 @@
-import { familiarityKey, state } from './store.js';
+import { familiarityKey, state, wordNotes } from './store.js';
 
 const requests = new Map();
 const packRequests = new Map();
@@ -116,6 +116,26 @@ export async function wordsAt(book, station, stations = null) {
   words.push(...(state.bookChanges[book]?.extras || []));
   const byId = new Map(words.map(word => [word.id, word]));
   return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
+}
+
+async function originalWord(word, book) {
+  const source = word.sourceBook || word.book || book;
+  const id = word.sourceId || word.id;
+  if (!source || source === 'custom' || typeof id !== 'string' || id.startsWith('user-')) return;
+  if (!(await books()).some(entry => entry.id === source)) return;
+  const stations = await baseGroups(source);
+  const station = stations.find(row => row.words.includes(id));
+  if (!station) return;
+  const { byId } = await wordsAt(source, station.id, stations);
+  const original = byId.get(id);
+  if (original?.term === word.term) return original;
+}
+
+export async function completeWordNotes(word, book) {
+  const notes = wordNotes(word);
+  if (['page', 'juniorPage', 'caption', 'usage'].some(key => Object.hasOwn(notes, key))) return notes;
+  const original = await originalWord(word, book).catch(() => null);
+  return original ? { ...wordNotes(original), ...notes } : notes;
 }
 
 export async function baseWords(book, { signal } = {}) {
