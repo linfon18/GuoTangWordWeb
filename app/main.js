@@ -175,6 +175,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
           const currentTerms = await stationTerms(selected.id);
           if (version !== renderVersion) return;
           const progress = stationProgress(selected.id, data, currentTerms);
+          main.querySelector('.station-paper').dataset.locked = String(!progress.open);
           main.querySelector('#station-known').textContent = `已记住 ${progress.known}/${data.words.length}`;
           main.querySelector('#station-ticket').textContent = `${progress.collected ? '已收藏' : '通关票根'} · ${data.group.ticket}`;
           const start = main.querySelector('#station-start');
@@ -658,16 +659,25 @@ function pauseDailyReview() {
   save();
 }
 
-function startDailyReview(words) {
-  if (!state.resume?.dailyReview) {
-    const pending = state.pausedReview;
-    if (!pending && !words.length) return toast('今天的复习已收好');
+function startDailyReview(candidates, individual = false) {
+  const pending = state.pausedReview;
+  if (!state.resume?.dailyReview && pending) {
     state.pausedStation = state.resume;
     state.pausedReview = null;
-    if (pending) {
-      state.resume = pending;
-      save();
-    } else newLesson(state.book, null, words, 'review', undefined, true);
+    state.resume = pending;
+    reconcileActiveDraft();
+    save();
+  }
+  if (!state.resume?.dailyReview) {
+    const words = dailyReviewWords(candidates);
+    if (!words.length) {
+      if (individual && state.resume) return go('study');
+      if (pending) return render(true);
+      return toast('今天的复习已收好');
+    }
+    state.pausedStation = state.resume;
+    state.pausedReview = null;
+    newLesson(state.book, null, words, 'review', undefined, true);
   }
   if (dialog.open) dialog.close();
   go('study');
@@ -941,7 +951,7 @@ async function act(element) {
   }
   else if (action === 'widget-audio' && readings[id]) speak(readings[id], 'example');
   else if (action === 'review-start') {
-    return startDailyReview(dailyReviewWords(reviewWords(await books())));
+    return startDailyReview(reviewWords(await books()));
   } else if (action === 'review-goal') {
     showDialog('每日复习目标', `<div class="review-goal-options">${reviewGoals.map(goal =>
       `<button type="button" data-action="review-set-goal/${goal}" aria-pressed="${goal === state.settings.goal}">
@@ -986,7 +996,8 @@ async function act(element) {
       if (word && kind === 'blue') await awardForWord(word).catch(console.error);
       return;
     }
-    const encountered = (main.contains(element) && ['station', 'words'].includes(page)) ||
+    const stationOpen = !element.closest('.station-paper[data-locked="true"]');
+    const encountered = (main.contains(element) && (page === 'words' || (page === 'station' && stationOpen))) ||
       (page === 'journal' && section === 'days');
     const currentAction = element.dataset.action;
     const word = await findWord(id, sub);
@@ -1058,7 +1069,7 @@ async function act(element) {
       if (route()[0] === 'review' && portraitMap.matches) {
         const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
         await closeWordCard();
-        return startDailyReview(dailyReviewWords(candidate ? [candidate] : []));
+        return startDailyReview(candidate ? [candidate] : [], true);
       }
       pauseDailyReview();
       newLesson(state.book, null, [{ ...word, book: id }], 'review');

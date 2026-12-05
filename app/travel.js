@@ -1,4 +1,4 @@
-import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, stationDraft, studyDayCount } from './store.js';
+import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -283,25 +283,25 @@ export function lightPicker(word, book, light = familiarity(word, book)?.light, 
 export function stationProgress(book, { group, words, collection }, terms) {
   const key = stageKey(book, group.id);
   const next = nextUnstudied(book, collection, terms);
-  const draft = stationDraft(book, group.id);
+  const drafts = book === state.book ? state : state.bookDrafts[book];
+  const active = drafts?.resume;
+  const chapter = active?.dailyReview ? active.reviewChapter : active?.station;
+  const drafted = chapter === group.id || drafts?.parkedStations.some(item => item.station === group.id);
+  const open = Boolean(drafted || !next || group.id <= next.id);
   const known = words.filter(word => familiarity(word, book)?.light === 'blue').length;
-  let label = draft ? '继续当前进度' : state.stations[key] ? '重温本站' : '从这站开始';
-  let disabled = true;
-  if (draft) {
-    label = draft.finishedOn ? '查看结算' : label;
-    disabled = false;
-  } else if (words.length && known === words.length) label = '本站已通关';
-  else if (next && group.id > next.id) label = '完成前一站后开放';
+  const mastered = words.length > 0 && known === words.length;
+  let label = drafted ? '继续当前进度' : state.stations[key] || state.tickets[key] ? '重温本站' : '从这站开始';
+  if (mastered) label = '本站已通关';
+  else if (!open) label = '完成前一站后开放';
   else if (!words.length) label = '本站暂无单词';
-  else disabled = false;
-  return { known, label, disabled, collected: Boolean(state.tickets[key]) };
+  return { known, label, open, disabled: !open || mastered || !words.length, collected: Boolean(state.tickets[key]) };
 }
 
 function portraitStation(book, details, terms, phonetics, fallback) {
   const { group, words } = details;
-  const { known, label, disabled, collected } = stationProgress(book.id, details, terms);
+  const { known, label, open, disabled, collected } = stationProgress(book.id, details, terms);
   const back = book.id === state.book ? 'map' : `book/${book.id}`;
-  return `<div class="station-paper">
+  return `<div class="station-paper" data-locked="${!open}">
     <header class="station-paper-header">
       <a href="#${back}" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a>
       <span>${esc(book.label)}</span>
