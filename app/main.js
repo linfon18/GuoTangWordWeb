@@ -7,6 +7,7 @@ import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portrai
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { setupDock } from './dock.js';
 import { setupBookDirectory } from './book-directory.js';
+import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
@@ -52,6 +53,8 @@ let stopTicketPocket;
 let stopTicketFlight;
 let stopMap;
 let stopBookDirectory;
+let stopBookTurn;
+let shelfReturn;
 let pocketScroll;
 let voicedLesson;
 let voicedStep;
@@ -140,6 +143,7 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
+  stopBookTurn?.();
   stopMap?.();
   stopMap = undefined;
   stopBookDirectory?.();
@@ -150,6 +154,25 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   const [page, arg, extra, category] = route();
+  const displayed = document.body.dataset.page;
+  const jacketFor = id => main.querySelector(`.book[href="#book/${CSS.escape(id)}"] .book-art`);
+  const bookMotion = portraitMap.matches && !state.settings.reduceMotion &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof Element.prototype.animate === 'function';
+  let openingBook;
+  let returningBook;
+  let bookSurface;
+  if (page === 'book' && displayed === 'books') {
+    const jacket = jacketFor(arg || '');
+    shelfReturn = jacket ? { id: arg, y: window.scrollY, portrait: portraitMap.matches } : undefined;
+    if (jacket && bookMotion) {
+      openingBook = captureBookPassage(jacket);
+      if (openingBook) bookSurface = captureSurface(main, jacket);
+    }
+  } else if (page === 'books' && displayed === 'book' && shelfReturn) {
+    returningBook = shelfReturn;
+    shelfReturn = undefined;
+    if (bookMotion && returningBook.portrait) bookSurface = captureSurface(main);
+  } else if (page !== 'book') shelfReturn = undefined;
   const previousMonth = page === 'journal' && arg === 'days' && monthDirection &&
     !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
     ? main.querySelector('.month-pages > .month-grid')?.cloneNode(true) : null;
@@ -382,6 +405,16 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(Array.from(state.settings.name || '果')[0])}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
+    if (returningBook) {
+      window.scrollTo({ top: returningBook.y, behavior: 'instant' });
+      const jacket = jacketFor(returningBook.id);
+      if (jacket && bookSurface) {
+        const passage = captureBookPassage(jacket);
+        if (passage) stopBookTurn = turnBook(passage, bookSurface, false, jacket, () => { stopBookTurn = undefined; });
+      }
+    } else if (openingBook && page === 'book') {
+      stopBookTurn = turnBook(openingBook, bookSurface, true, null, () => { stopBookTurn = undefined; });
+    }
     if (previousMonth) {
       stopCalendarTurn = tearCalendarPage(main.querySelector('.month-pages'), previousMonth, monthDirection,
         () => { stopCalendarTurn = undefined; });
@@ -1788,6 +1821,7 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopBookTurn?.();
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   stopTicketPocket?.();
