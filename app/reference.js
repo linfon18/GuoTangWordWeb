@@ -11,13 +11,16 @@ const shelfTiers = {
 let shelfQuery = '';
 let shelfFilter = 'all';
 let shelfTier = '';
-let shelfBook;
+let shelfEntry;
 
 const shelfOrigins = ['map', 'tools', 'catalog'];
 
 function portraitWordShelf(book, origin) {
-  if (shelfBook !== book.id) {
-    shelfBook = book.id;
+  const entry = `${book.id}/${origin || ''}`;
+  if (document.body.dataset.page !== 'words' || shelfEntry !== entry) {
+    shelfEntry = entry;
+    shelfQuery = '';
+    shelfFilter = 'all';
     shelfTier = '';
   }
   const back = shelfOrigins.includes(origin) ? origin : `book/${book.id}`;

@@ -990,17 +990,22 @@ async function act(element) {
     wordShelf.setTier(id);
     dialog.close();
   } else if (action === 'shelf-practice' && wordShelf) {
-    const book = wordShelf.book;
-    const drafts = book === state.book ? state : state.bookDrafts[book];
-    const words = dailyReviewWords(wordShelf.practiceWords(), book);
-    if (!drafts?.resume && !words.length) return toast('今天的复习已收好');
+    const shelf = wordShelf;
+    const book = shelf.book;
+    const address = location.hash;
+    const stations = await groups(book);
+    if (wordShelf !== shelf || location.hash !== address) return;
     selectBook(book);
     reconcileActiveDraft();
     if (!state.resume) {
-      if (!words.length) return toast('今天的复习已收好');
-      newLesson(book, null, words, 'review', undefined, true);
+      // The shelf sets the initial queue before reconciliation drops today's words.
+      const words = dailyReviewWords(shelf.practiceWords(), book, { includeReviewed: true });
+      if (words.length) {
+        newLesson(book, null, words, 'review', undefined, true, reviewStation(stations, { queue: words }));
+        reconcileActiveDraft();
+      }
     }
-    go('study');
+    go(state.resume ? 'study' : 'map');
   } else if (action === 'finish') {
     const lesson = state.resume;
     if (!lesson?.finishedOn) return;

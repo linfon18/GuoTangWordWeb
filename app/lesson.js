@@ -546,15 +546,16 @@ export function nextQuestion() {
   if (state.resume.answer) advance(state.resume, state.resume.answer.correct);
 }
 
-export function dailyReviewWords(words, book) {
+export function dailyReviewWords(words, book, { includeReviewed = false } = {}) {
   const done = reviewedToday();
   const remaining = Math.max(0, state.settings.goal - done.size);
+  const seen = includeReviewed ? new Set() : done;
   const eligible = [];
   for (const word of words) {
     if (eligible.length >= remaining) break;
     const term = familiarityKey(word);
-    if (done.has(term) || familiarity(word, word.book || book)?.light === 'blue') continue;
-    done.add(term);
+    if (seen.has(term) || familiarity(word, word.book || book)?.light === 'blue') continue;
+    seen.add(term);
     eligible.push(word);
   }
   return eligible;
