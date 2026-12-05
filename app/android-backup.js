@@ -517,11 +517,10 @@ export async function decodeAndroidBackup(archive) {
   const bookDrafts = Object.create(null);
   for (const [book, journal] of journals) {
     let resume = convert(book, journal.round, journal.receipt);
-    const pausedReview = !resume?.dailyReview
-      ? convert(book, journal.pausedReview?.round, journal.pausedReview?.receipt, draft => draft.dailyReview) : null;
+    const pausedReview = convert(book, journal.pausedReview?.round, journal.pausedReview?.receipt, draft => draft.dailyReview);
     const pausedStation = resume?.dailyReview
       ? convert(book, journal.savedRoundBeforeReview ?? journal.interruptedRound,
-        journal.savedReceiptBeforeReview ?? journal.interruptedReceipt, draft => !draft.dailyReview) : null;
+        journal.savedReceiptBeforeReview ?? journal.interruptedReceipt) : null;
     const parkedStations = entries(journal.parked).sort(([a], [b]) => Number(a) - Number(b))
       .map(([chapter, draft]) => convert(book, draft?.round, draft?.receipt,
         value => !value.dailyReview && String(value.station) === chapter))

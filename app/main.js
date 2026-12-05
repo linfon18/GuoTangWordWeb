@@ -659,7 +659,7 @@ function pauseDailyReview() {
   save();
 }
 
-function startDailyReview(candidates, individual = false) {
+async function startDailyReview(candidates, individual = false) {
   const pending = state.pausedReview;
   if (!state.resume?.dailyReview && pending) {
     state.pausedStation = state.resume;
@@ -675,9 +675,25 @@ function startDailyReview(candidates, individual = false) {
       if (pending) return render(true);
       return toast('今天的复习已收好');
     }
+    const progress = state;
+    const resume = state.resume;
+    const version = renderVersion;
+    const address = location.hash;
+    let book = state.book;
+    let stations = await groups(book);
+    for (const word of words) {
+      if (stations.length) break;
+      if (word.book === book) continue;
+      book = word.book;
+      stations = await groups(book);
+    }
+    if (state !== progress || state.resume !== resume || renderVersion !== version || location.hash !== address) return;
+    if (book !== state.book) {
+      selectBook(book);
+      reconcileActiveDraft();
+    }
     state.pausedStation = state.resume;
-    state.pausedReview = null;
-    newLesson(state.book, null, words, 'review', undefined, true);
+    newLesson(book, null, words, 'review', undefined, true);
   }
   if (dialog.open) dialog.close();
   go('study');
