@@ -199,6 +199,10 @@ function stationMarker(row, known, focused, stamped) {
 }
 
 export function mapView(book, stations, page, terms, catalog, target) {
+  if (!stations.length) return `<section class="atlas-empty" aria-label="旅行地图">
+    <h1>这本词书还没有站点</h1>
+    ${link('去书架选词书', 'books')}
+  </section>`;
   const today = studyDayCount(dateKey());
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const portrait = portraitMap.matches;
@@ -207,12 +211,11 @@ export function mapView(book, stations, page, terms, catalog, target) {
   const continueClasses = 'btn primary atlas-continue';
   const continueAction = active ? link(label, 'study', 'plane', continueClasses)
     : next ? button(label, `start/${book.id}/${next.id}`, 'plane', continueClasses) : '';
-  const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
+  const sheetCount = Math.ceil(stations.length / 5);
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(focus) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
   const board = index => {
     const stops = stations.slice(index * 5, index * 5 + 5);
-    if (!stops.length) return `<div class="atlas-empty">${link('去书架选词书', 'books', 'library-big')}</div>`;
     const xs = [.34, .61, .39, .64, .4];
     const points = stops.map((_, i) => ({
       x: (index % 2 ? 1 - xs[i] : xs[i]) * 100,
@@ -255,7 +258,7 @@ export function mapView(book, stations, page, terms, catalog, target) {
         </button>
       </h1></header>
       <div class="${portrait ? 'atlas-scroll' : 'atlas-route'}" ${portrait ? 'tabindex="0" aria-label="滚动旅行路线"' : ''}>
-        ${portrait && stations.length ? Array.from({ length: sheetCount }, (_, i) => board(sheetCount - 1 - i)).join('') : board(sheet)}
+        ${portrait ? Array.from({ length: sheetCount }, (_, i) => board(sheetCount - 1 - i)).join('') : board(sheet)}
       </div>
       ${portrait ? '' : `<div class="atlas-pages">
         <a href="#map/${Math.max(sheet - 1, 0)}" class="icon-btn" aria-label="上一张地图" ${sheet === 0 ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon('chevron-left')}</a>
