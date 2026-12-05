@@ -2137,27 +2137,60 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .settings-book-picker button[aria-pressed=true] { background: var(--blue); }
 .settings-book-picker img { width: 33px; height: 46px; border-radius: 5px; }
 .settings-book-picker strong { flex: 1; }
-.settings-rate-options, .voice-samples { display: grid; gap: 5px; }
-.settings-rate-options button, .voice-samples button {
+.settings-rate-options { display: grid; gap: 5px; }
+.settings-rate-options button {
   width: 100%; min-height: 50px; padding: 5px 9px; border: 0; border-radius: 8px;
   text-align: left; color: var(--ink); background: var(--panel);
 }
+#dialog[data-view="voice-samples"][open] {
+  --voice-paper: #fff; --voice-border: #dadbde; --voice-text: #19191b; --voice-muted: #56595c;
+  --voice-blue: #195495; --voice-tint: #e7f4ff; --voice-orange: #fd893f;
+  position: fixed; inset: auto env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  display: flex; flex-direction: column; margin: 0 auto; overflow: hidden;
+  width: min(calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)), 530px); max-width: none;
+  max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 14px 18px; border: 0; border-radius: 24px; color: var(--voice-text); background: var(--voice-paper);
+  box-shadow: inset 0 0 0 1px var(--voice-border);
+}
+:root[data-theme="dark"] #dialog[data-view="voice-samples"][open] {
+  --voice-paper: #000; --voice-border: #464a52; --voice-text: #f3f3f5; --voice-muted: #bbbfc7;
+  --voice-blue: #89c6ff; --voice-tint: #1e344a; --voice-orange: #ff9d63;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] #dialog[data-view="voice-samples"][open] {
+    --voice-paper: #000; --voice-border: #464a52; --voice-text: #f3f3f5; --voice-muted: #bbbfc7;
+    --voice-blue: #89c6ff; --voice-tint: #1e344a; --voice-orange: #ff9d63;
+  }
+}
+#dialog > .voice-samples-header {
+  display: grid; flex: 0 0 auto; grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center; text-align: center; margin-bottom: 9px;
+}
+.voice-samples-header h2 { font-size: 15px; }
+.voice-samples-header .icon-btn {
+  width: 44px; height: 44px; color: inherit; border-radius: 50%; background: var(--voice-border);
+}
+.voice-samples {
+  display: grid; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
 .voice-samples button {
-  display: grid; grid-template-columns: 38px minmax(0, 1fr) 29px; align-items: center; gap: 10px; min-height: 56px;
+  display: grid; grid-template-columns: 38px minmax(0, 1fr) 29px; align-items: center; gap: 10px;
+  min-height: 56px; padding: 5px 6px; border: 0; background: transparent; text-align: left;
 }
-.voice-samples small { display: block; color: var(--muted); }
+.voice-samples button:focus-visible { outline-offset: -2px; }
+.voice-samples strong { display: block; font-size: 17px; line-height: 1.25; }
+.voice-samples small { display: block; color: var(--voice-muted); font-size: 12px; line-height: 1.3; }
 .voice-sample-wave {
-  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px;
-  background: var(--blue); color: var(--station-blue);
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+  background: var(--voice-tint); color: var(--voice-blue); font-size: 22px; font-weight: 700;
 }
-.voice-sample-play, .voice-sample-stop { color: var(--station-blue); text-align: center; }
+.voice-sample-play, .voice-sample-stop { text-align: center; font-size: 18px; font-weight: 700; }
+.voice-sample-play { color: var(--voice-blue); }
+.voice-sample-stop { color: var(--voice-orange); }
 .voice-sample-stop, .voice-samples [aria-pressed="true"] .voice-sample-play { display: none; }
 .voice-samples [aria-pressed="true"] .voice-sample-stop { display: block; }
-@media (orientation: portrait) {
-  dialog[data-view="voice-samples"] {
-    position: fixed; inset: auto 0 0; width: min(100%, 530px); margin: 0 auto;
-    padding-bottom: calc(14px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0;
-  }
+@media (orientation: landscape) and (min-width: 560px) {
+  .voice-samples { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
 }
 @media (orientation: portrait) {
   body:has(.check-in-view) { background: var(--panel); }

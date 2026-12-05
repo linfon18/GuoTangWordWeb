@@ -1,4 +1,4 @@
-import { dateKey, playerAvatar, readingRates, state, streak, studyDayCount } from './store.js';
+import { dateKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
@@ -216,7 +216,7 @@ export function journalView(tab, selection) {
 
 export function settingsView(offline, book, needsVoice) {
   if (portraitMap.matches) return portraitSettings(offline, book, needsVoice);
-  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, voice } = state.settings;
+  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
@@ -225,13 +225,12 @@ export function settingsView(offline, book, needsVoice) {
         ${button('更换头像', 'settings-avatar', 'image')}</section>
       <section><h2>声音与外观</h2>
         <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
-        <label>单词发音<select name="voice">${options([['us', '美音女声 · 课程用声'], ['male', '美音男声'], ['uk', '英音朗读']], voice || 'us')}</select></label>
-        ${button('试听当前声线', 'preview-voice', 'headphones', 'text-btn')}
-        <label>朗读速度<select name="rate">${options(readingRates.map(value => [Number(value), `${value}×`]), rate)}</select></label>
         <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
         <label>自动播放例句<input type="checkbox" name="sentences" ${sentences !== false ? 'checked' : ''}></label>
         <label>交互与答题音效<input type="checkbox" name="effects" ${effects !== false ? 'checked' : ''}></label>
         <label>轻触反馈<input type="checkbox" name="haptics" ${haptics !== false ? 'checked' : ''}></label>
+        ${readingRateRow(rate)}
+        ${settingsAction('声线试听', 'voice-samples')}
         <label>减弱动画<input type="checkbox" name="reduceMotion" ${reduceMotion ? 'checked' : ''}></label>
         ${reviewGoalRow(goal)}
       </section><button class="btn primary">${icon('check')}保存设置</button>
@@ -252,10 +251,17 @@ function reviewGoalRow(goal) {
     <span>每日复习目标</span><span><span data-review-goal-value>${esc(goal)} 个词</span> ${icon('chevron-right')}</span></button>`;
 }
 
+function settingsAction(label, name, value = '') {
+  return `<button class="settings-row" type="button" data-action="${name}">
+    <span>${label}</span><span><span data-setting-value>${esc(value)}</span> ${icon('chevron-right')}</span></button>`;
+}
+
+function readingRateRow(rate) {
+  return settingsAction('朗读速度', 'settings-rate', `${Number(rate) === 1 ? '1.0' : rate}×`);
+}
+
 function portraitSettings(offline, book, needsVoice) {
   const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
-  const action = (label, name, value = '') => `<button class="settings-row" type="button" data-action="${name}">
-    <span>${label}</span><span>${esc(value)} ${icon('chevron-right')}</span></button>`;
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
   const section = (label, glyph, markup) =>
@@ -275,7 +281,7 @@ function portraitSettings(offline, book, needsVoice) {
           `<button type="button" data-action="settings-theme/${key}" aria-pressed="${theme === key}">${glyph ? icon(glyph) : '<span aria-hidden="true">◐</span>'} ${label}</button>`).join('')}</div>`)}
       ${section('学习', 'book-open', `
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
-        ${action('当前词书', 'settings-books', book.label)}
+        ${settingsAction('当前词书', 'settings-books', book.label)}
         <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>
         ${reviewGoalRow(goal)}
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
@@ -284,17 +290,17 @@ function portraitSettings(offline, book, needsVoice) {
         ${toggle('自动播放例句', 'sentences', sentences !== false)}
         ${toggle('交互与答题音效', 'effects', effects !== false)}
         ${toggle('轻触反馈', 'haptics', haptics !== false)}
-        ${action('朗读速度', 'settings-rate', `${Number(rate) === 1 ? '1.0' : rate}×`)}
-        ${action('声线试听', 'voice-samples')}
+        ${readingRateRow(rate)}
+        ${settingsAction('声线试听', 'voice-samples')}
         ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
       ${section('旅行手册', 'compass', `
-        ${action('使用帮助', 'guide-open')}
+        ${settingsAction('使用帮助', 'guide-open')}
         <a class="settings-row" href="#transfer"><span>存档备份与转移</span>${icon('chevron-right')}</a>`)}
       ${section('离线词书', 'download', `
         <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
-        ${offline.includes('all') ? '<p>完整词库已下载</p>' : action('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
-        ${needsVoice ? action('更新离线朗读', 'offline/voice') : ''}
-        ${offline.length ? action('清除下载', 'clear-offline') : ''}`)}
+        ${offline.includes('all') ? '<p>完整词库已下载</p>' : settingsAction('下载完整词库', 'offline/all', offline.length ? `已下载 ${offline.length} 本` : '')}
+        ${needsVoice ? settingsAction('更新离线朗读', 'offline/voice') : ''}
+        ${offline.length ? settingsAction('清除下载', 'clear-offline') : ''}`)}
       ${section('问题反馈', 'circle-help', `<a class="settings-row" href="mailto:fructose@shouzhixing.cn"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
     </div>
   </div>`;

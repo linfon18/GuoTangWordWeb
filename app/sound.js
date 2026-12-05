@@ -128,7 +128,6 @@ async function synthesis(text, id, sourceID, term) {
   }
   clearTimeout(workerIdle);
   workerIdle = setTimeout(releaseWorker, 120_000);
-  const voice = { us: 'slt', uk: 'awb', male: 'rms' }[state.settings.voice || 'us'];
   return new Promise(resolve => {
     const timeout = setTimeout(() => end(), 30000);
     function end(bytes) {
@@ -137,7 +136,7 @@ async function synthesis(text, id, sourceID, term) {
       resolve(bytes ? new Blob([bytes], { type: 'audio/wav' }) : null);
     }
     pending.set(id, end);
-    worker.postMessage({ text, voice, id, sourceID, term });
+    worker.postMessage({ text, voice: 'slt', id, sourceID, term });
   });
 }
 
@@ -162,10 +161,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
   const text = word[type]?.trim();
   const sourceID = word.sourceId || word.id;
   const recordingType = type === 'review' && word.review === word.example ? 'example' : type;
-  let blob;
-  if (!state.settings.voice || state.settings.voice === 'us') {
-    blob = await media('Audio', `${sourceID}-${recordingType}`).catch(() => null);
-  }
+  let blob = await media('Audio', `${sourceID}-${recordingType}`).catch(() => null);
   if (id !== generation) return;
   if (!blob && !text) return complete();
   if (!blob) blob = await synthesis(text, id, sourceID, type === 'term').catch(() => null);
@@ -189,7 +185,7 @@ export async function speak(word, type = 'term', automatic = false, onEnd, playb
   const voices = synth?.getVoices().filter(voice => voice.localService && /^en\b/i.test(voice.lang)) || [];
   if (voices.length) {
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.voice = voices.find(voice => voice.lang === (state.settings.voice === 'uk' ? 'en-GB' : 'en-US')) || voices[0];
+    utterance.voice = voices.find(voice => voice.lang === 'en-US') || voices[0];
     utterance.rate = Number(state.settings.rate) || 1;
     if (playbackChange) utterance.onstart = () => { if (id === generation) onPlaybackChange?.(true); };
     utterance.onend = complete;

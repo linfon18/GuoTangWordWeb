@@ -971,18 +971,26 @@ async function act(element) {
   } else if (action === 'settings-rate') {
     showDialog('朗读速度', `<div class="settings-rate-options">${readingRates.map(rate =>
       `<button type="button" data-action="settings-set-rate/${rate}">${rate}</button>`).join('')}</div>`);
+    dialog.dataset.view = 'settings-rate';
+    dialog.setAttribute('aria-labelledby', 'settings-rate-title');
+    dialog.querySelector('h2').id = 'settings-rate-title';
   } else if (action === 'settings-set-rate' && readingRates.includes(id)) {
     restore({ ...state, settings: { ...state.settings, rate: Number(id) } });
     dialog.close();
-    await render(true);
+    main.querySelector('[data-action="settings-rate"] [data-setting-value]').textContent = `${id}×`;
   } else if (action === 'voice-samples') {
-    showDialog('声线试听', `<div class="voice-samples">${voiceSamples.map(([file, name, description]) =>
-      `<button type="button" data-action="voice-sample/${file}" aria-pressed="false">
-        <span class="voice-sample-wave">${icon('audio-lines')}</span>
-        <span><strong lang="en">${name}</strong><small>${description}</small></span>
-        <span class="voice-sample-play">${icon('play')}</span><span class="voice-sample-stop" aria-hidden="true">■</span>
-      </button>`).join('')}</div>`);
+    releaseImages(dialog);
     dialog.dataset.view = 'voice-samples';
+    dialog.setAttribute('aria-labelledby', 'voice-samples-title');
+    dialog.innerHTML = `<header class="voice-samples-header">${iconButton('返回', 'close', 'arrow-left')}
+      <h2 id="voice-samples-title">声线试听</h2></header>
+      <div class="voice-samples">${voiceSamples.map(([file, name, description]) =>
+      `<button type="button" data-action="voice-sample/${file}" aria-pressed="false">
+        <span class="voice-sample-wave" aria-hidden="true">≋</span>
+        <span><strong lang="en">${name}</strong><small>${description}</small></span>
+        <span class="voice-sample-play" aria-hidden="true">▶</span><span class="voice-sample-stop" aria-hidden="true">■</span>
+      </button>`).join('')}</div>`;
+    if (!dialog.open) dialog.showModal();
   } else if (action === 'voice-sample' && voiceSamples.some(([file]) => file === id)) {
     if (element.getAttribute('aria-pressed') === 'true') stopAudio();
     else voiceSample(id, playing => element.setAttribute('aria-pressed', String(playing)));
@@ -1411,9 +1419,6 @@ async function act(element) {
     if (fromGuide) go('map');
     else await render(true);
     toast('已恢复旅行存档');
-  } else if (action === 'preview-voice') {
-    const voice = main.querySelector('[name="voice"]').value;
-    voiceSample({ us: 'A-Heart', male: 'B-Michael', uk: 'C-Emma' }[voice]);
   } else if (action === 'offline') await prepareOffline(id);
   else if (action === 'confirm-offline') await runOffline(id);
   else if (action === 'clear-offline') {
@@ -1482,9 +1487,7 @@ document.addEventListener('change', async event => {
     if (['phonetics', 'autoplay', 'sentences', 'effects', 'haptics', 'reduceMotion'].includes(control.name)) {
       state.settings[control.name] = control.checked;
       setTheme();
-    } else if (control.name === 'rate' && Number.isFinite(Number(control.value))) state.settings.rate = Number(control.value);
-    else if (control.name === 'voice' && ['us', 'male', 'uk'].includes(control.value)) state.settings.voice = control.value;
-    else return;
+    } else return;
     save();
     return;
   }
@@ -1510,7 +1513,7 @@ function nextTicketPin() {
 }
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
-  'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'preview-voice', 'light', 'speak',
+  'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'light', 'speak',
   'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
@@ -1549,10 +1552,10 @@ document.addEventListener('submit', async event => {
       dialog.close();
       go(`journal/days/${checkInDay(form.elements.day.value)}`);
     } else if (form.id === 'settings') {
-      const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, voice } = form.elements;
+      const { name, theme, autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
       state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
-        rate: Number(rate.value), autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
-        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked, voice: voice.value };
+        autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
+        sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked };
       save();
       render(true);
       toast('已保存设置');
@@ -1602,7 +1605,8 @@ document.addEventListener('input', event => {
 });
 
 dialog.addEventListener('click', event => {
-  if (event.target === dialog && ['word-card', 'check-in-picker', 'ticket-picker', 'album-picture', 'album-picker', 'album-pages'].includes(dialog.dataset.view)) {
+  if (event.target === dialog && ['word-card', 'check-in-picker', 'ticket-picker', 'album-picture', 'album-picker', 'album-pages',
+    'settings-rate', 'voice-samples'].includes(dialog.dataset.view)) {
     const bounds = dialog.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) {
@@ -1658,7 +1662,7 @@ window.addEventListener('hashchange', () => {
   restoreRead++;
   turningWord = null;
   document.querySelector('.review-goal-sheet[open]')?.close();
-  if (dialog.open && (['word-card', 'voice-samples', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
+  if (dialog.open && (['word-card', 'voice-samples', 'settings-rate', 'restore-preview', 'android-export', 'check-in-picker', 'ticket-picker'].includes(dialog.dataset.view) || document.body.dataset.page === 'word-editor')) dialog.close();
   voicedLesson = null;
   stopLessonVoice();
   const monthDirection = calendarTurn?.target === location.hash ? calendarTurn.direction : 0;
