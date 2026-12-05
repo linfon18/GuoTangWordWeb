@@ -1508,30 +1508,75 @@ html[data-theme="dark"] .journal-week {
   }
   .review-paper .check-in-header { min-height: 44px; margin: 0 0 12px; }
   .review-paper .review-paper-banner { height: 130px; min-height: 0; }
-  .review-paper-banner h2 { font-size: 25px; line-height: 30px; }
-  .review-paper-banner p { margin-top: 3px; font-size: 15px; line-height: 20px; }
-  .review-paper-count {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0;
-    color: var(--muted); font-size: 13px;
+}
+.review-paper-banner h2 { font-size: 25px; line-height: 30px; }
+.review-paper-banner p { margin-top: 3px; font-size: 15px; line-height: 20px; }
+.review-paper-count {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0;
+  color: var(--muted); font-size: 13px;
+}
+.review-goal {
+  display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; min-height: 44px; padding: 6px 13px;
+  color: var(--station-blue, var(--leaf)); background: var(--blue); border: 0; border-radius: 16px; font-weight: 700;
+}
+.review-goal .icon { width: 16px; height: 16px; transform: rotate(90deg); }
+.review-paper-words .station-paper-word { min-height: 57px; }
+.review-paper-words .station-paper-term {
+  display: flex; flex-flow: column nowrap; align-items: stretch; justify-content: center;
+  gap: 4px; padding-block: 5px;
+}
+.review-paper-words .station-paper-term strong { font-size: 20px; line-height: 25px; }
+.review-paper-empty { margin-top: 8px; color: var(--muted); font-size: 18px; font-weight: 700; }
+.review-goal-options { display: grid; gap: 6px; }
+.review-goal-options button {
+  display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 10px 18px;
+  border: 0; border-radius: 16px; background: var(--sand); text-align: left; font-size: 17px;
+}
+.review-goal-options button[aria-pressed="true"] { background: var(--blue); color: var(--station-blue, var(--leaf)); font-weight: 700; }
+@media (orientation: landscape) {
+  body[data-page="review"] main { padding-block: 10px; }
+  .review-paper {
+    display: grid; grid-template: "head head" auto "summary list" minmax(0, 1fr) "start list" auto / minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px 18px; height: calc(100dvh - 90px); min-height: 230px;
   }
-  .review-goal {
-    display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; min-height: 44px; padding: 6px 13px;
-    color: var(--station-blue); background: var(--blue); border: 0; border-radius: 16px; font-weight: 700;
+  .review-paper .check-in-header { grid-area: head; margin: 0; }
+  .review-paper-summary {
+    grid-area: summary; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto;
   }
-  .review-goal .icon { width: 16px; height: 16px; transform: rotate(90deg); }
-  .review-paper-words .station-paper-word { min-height: 57px; }
+  .review-paper-banner { position: relative; overflow: hidden; border-radius: 8px; background: var(--sand); }
+  .review-paper-banner img { width: 100%; height: 100%; object-fit: cover; }
+  .review-paper-banner div {
+    position: absolute; inset: auto 0 0; padding: 12px; color: #fff;
+    background: linear-gradient(transparent, #000c);
+  }
+  .review-paper-list {
+    grid-area: list; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border-block: 1px solid var(--stroke);
+  }
+  .review-paper-words .station-paper-word { display: flex; align-items: center; border-bottom: 1px solid var(--stroke); }
   .review-paper-words .station-paper-term {
-    display: flex; flex-flow: column nowrap; align-items: stretch; justify-content: center;
-    gap: 4px; padding-block: 5px;
+    min-width: 0; flex: 1; background: none; border: 0; padding-inline: 8px; text-align: left; overflow-wrap: anywhere;
   }
-  .review-paper-words .station-paper-term strong { font-size: 20px; line-height: 25px; }
-  .review-paper-empty { margin-top: 8px; color: var(--muted); font-size: 18px; font-weight: 700; }
-  .review-goal-options { display: grid; gap: 6px; }
-  .review-goal-options button {
-    display: flex; align-items: center; justify-content: space-between; min-height: 50px; padding: 10px 18px;
-    border: 0; border-radius: 16px; background: var(--sand); text-align: left; font-size: 17px;
+  .review-paper-words .station-paper-term small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+  .review-paper-words .station-paper-term > span:last-child { color: var(--muted); }
+  .review-paper-words :is(.word-light, .icon-btn) { flex: 0 0 44px; width: 44px; height: 44px; border: 0; }
+  .review-paper-words .station-light svg { width: 23px; height: 23px; }
+  .review-paper-words .station-light rect { fill: var(--face); stroke: #202325; stroke-width: 1.7; }
+  .review-paper-words .station-light circle { fill: #202325; }
+  .review-paper-words .station-light path { fill: none; stroke: #202325; stroke-width: 1.7; stroke-linecap: round; }
+  .review-paper-words .station-light[data-light="red"] { --face: #ff968c; }
+  .review-paper-words .station-light[data-light="yellow"] { --face: #ffce44; }
+  .review-paper-words .station-light[data-light="blue"] { --face: #65ccfa; }
+  .review-paper .station-paper-dock { grid-area: start; }
+  .review-paper .station-paper-dock button {
+    width: 100%; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 8px;
+    background: var(--ink); color: var(--panel); text-align: left; font-weight: 700;
   }
-  .review-goal-options button[aria-pressed="true"] { background: var(--blue); color: var(--station-blue); font-weight: 700; }
+  .review-paper .station-paper-dock button:disabled { background: var(--sand); color: var(--muted); }
+  #dialog[data-view="word-card"][open] { width: min(780px, calc(100% - 32px)); }
+  .word-card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+}
+@media (orientation: landscape) and (max-height: 630px) {
+  .review-paper { height: calc(100dvh - 66px); }
 }
 .check-in-print {
   position: relative; overflow: hidden; border: 1px solid var(--stroke);

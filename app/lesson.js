@@ -1,7 +1,7 @@
 import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordCardArt, wordPhonetic, wordsAt } from './data.js';
-import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
-import { lightPicker, portraitMap } from './travel.js';
+import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link } from './ui.js';
+import { lightPicker } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
   const terms = new Set();
@@ -562,21 +562,23 @@ export function dailyReviewWords(words, book, { includeReviewed = false } = {}) 
 }
 
 export async function reviewView(words, book) {
-  if (portraitMap.matches) {
-    const bookmarks = bookmarkedTerms();
-    const done = reviewedToday().size;
-    const resume = state.resume?.dailyReview ? state.resume : state.pausedReview;
-    const available = resume || dailyReviewWords(words).length > 0;
-    const phonetics = words.length && state.settings.phonetics !== false
-      ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
-    return `<section class="review-paper">
-      <header class="check-in-header"><a href="#map" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>复习模式</h1></header>
+  const bookmarks = bookmarkedTerms();
+  const done = reviewedToday().size;
+  const resume = state.resume?.dailyReview ? state.resume : state.pausedReview;
+  const available = resume || dailyReviewWords(words).length > 0;
+  const phonetics = words.length && state.settings.phonetics !== false
+    ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+  return `<section class="review-paper">
+    <header class="check-in-header"><a href="#map" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>复习模式</h1></header>
+    <div class="review-paper-summary">
       <section class="station-paper-banner review-paper-banner">
         ${art(words[0]?.art || `jacket-${book.id}`)}
         <div><h2>今日重逢</h2><p>${words.length} 个待复习词</p></div>
       </section>
       <div class="review-paper-count">${button(`每天 ${state.settings.goal} 词`, 'review-goal', 'chevron-right', 'review-goal')}
         <span>已复习 ${done} 词</span></div>
+    </div>
+    <div class="review-paper-list">
       <div class="review-paper-words">${words.map(word => {
         const id = `${word.book}/${enc(word.id)}`;
         const ipa = wordPhonetic(phonetics, word);
@@ -591,15 +593,7 @@ export async function reviewView(words, book) {
         </article>`;
       }).join('')}</div>
       <p class="review-paper-empty"${words.length ? ' hidden' : ''}>今天的复习已收好</p>
-      <footer class="station-paper-dock"><button type="button" data-action="review-start" ${available ? '' : 'disabled'}>开始复习</button></footer>
-    </section>`;
-  }
-  const resume = state.resume?.dailyReview || state.pausedReview;
-  const count = dailyReviewWords(words).length;
-  return `${title('今日重逢', `${words.length} 个待复习词`)}
-    <section class="station-banner">${art('guide-mail')}<div><span class="eyebrow">手帐复习</span>
-    <h2>${count ? `${count} 词待复习` : '今天的复习已收好'}</h2>
-    <div class="actions">${count || resume ? button('开始复习', 'review-start', 'play', 'btn primary')
-      : link('去学新词', 'map', 'arrow-right', 'btn primary')}
-      ${link('学习日历', 'journal', 'calendar-days')}</div></div></section>`;
+    </div>
+    <footer class="station-paper-dock"><button type="button" data-action="review-start" ${available ? '' : 'disabled'}>开始复习</button></footer>
+  </section>`;
 }

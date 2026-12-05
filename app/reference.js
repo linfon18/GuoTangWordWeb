@@ -220,7 +220,7 @@ export async function wordDetail(word, book, canReview = false) {
   const id = `${book}/${enc(word.id)}`;
   const sourceId = word.sourceId ?? word.id;
   const picture = word.art ?? (/^01-(?:0[1-9]|1\d|2[0-5])$/.test(sourceId) ? sourceId : '');
-  if (portraitMap.matches) {
+  if (portraitMap.matches || canReview) {
     releaseImages(dialog);
     dialog.dataset.view = 'word-card';
     dialog.setAttribute('aria-labelledby', 'word-card-title');
@@ -228,13 +228,15 @@ export async function wordDetail(word, book, canReview = false) {
       <div><h2 id="word-card-title" lang="en">${esc(word.term)}</h2>${ipa ? `<span class="phonetic" lang="en">/${esc(ipa)}/</span>` : ''}</div>
       ${button('收好', 'close', '', 'btn word-card-pill')}</header>
       <div class="detail-card word-card-body" tabindex="0" role="region" aria-label="词条正文">
-        ${picture ? art(picture, 'detail-art', '', true) : '<div class="detail-art" aria-hidden="true"></div>'}
-        <p class="word-card-meaning">${esc([word.pos, word.meaning].filter(Boolean).join('  '))}</p>
-        <p class="word-card-example" lang="en">${esc(word.example)}</p>
-        <p class="word-card-translation">${esc(word.translation)}</p>
-        ${button('听例句', `speak/${id}/example`, 'volume-2', 'btn word-card-pill word-card-listen')}
-        ${button('单词发音', `speak/${id}/term`, 'volume-2', 'btn word-card-pill word-card-listen')}
-        ${notes}
+        <div>${picture ? art(picture, 'detail-art', '', true) : '<div class="detail-art" aria-hidden="true"></div>'}</div>
+        <div>
+          <p class="word-card-meaning">${esc([word.pos, word.meaning].filter(Boolean).join('  '))}</p>
+          <p class="word-card-example" lang="en">${esc(word.example)}</p>
+          <p class="word-card-translation">${esc(word.translation)}</p>
+          ${button('听例句', `speak/${id}/example`, 'volume-2', 'btn word-card-pill word-card-listen')}
+          ${button('单词发音', `speak/${id}/term`, 'volume-2', 'btn word-card-pill word-card-listen')}
+          ${notes}
+        </div>
       </div>${canReview ? button('复习这个词', `review-word/${id}`, '', 'btn word-card-review') : ''}`;
     decorateImages(dialog);
     if (!dialog.open) dialog.showModal();
