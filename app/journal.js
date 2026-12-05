@@ -216,13 +216,12 @@ export function journalView(tab, selection) {
 
 export function settingsView(offline, book, needsVoice) {
   if (portraitMap.matches) return portraitSettings(offline, book, needsVoice);
-  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
+  const { theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal } = state.settings;
   const options = (list, selected) => list.map(([key, label]) => `
     <option value="${key}" ${String(selected) === String(key) ? 'selected' : ''}>${label}</option>`).join('');
   return `${link('旅行手帐', 'journal', 'arrow-left', 'back-link')}${title('设置', '')}
     <form id="settings" class="settings-form">
-      <section><h2>旅人证</h2><label>旅人名称<input name="name" value="${esc(name)}"></label>
-        ${button('更换头像', 'settings-avatar', 'image')}</section>
+      ${settingsPassport()}
       <section><h2>声音与外观</h2>
         <label>外观<select name="theme">${options([['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']], theme)}</select></label>
         <label>认词时自动朗读<input type="checkbox" name="autoplay" ${autoplay ? 'checked' : ''}></label>
@@ -261,8 +260,17 @@ function readingRateRow(rate) {
   return settingsAction('朗读速度', 'settings-rate', `${Number(rate) === 1 ? '1.0' : rate}×`);
 }
 
+function settingsPassport() {
+  return `<div class="settings-passport">
+    <button class="passport-avatar" type="button" data-action="settings-avatar" title="更换头像" aria-label="更换头像">${art(playerAvatar())}</button>
+    <div class="passport-name"><span>旅人证</span><strong>${esc(state.settings.name)}</strong></div>
+    ${iconButton('编辑旅人名称', 'settings-name', 'pencil')}
+    <span class="passport-mark" aria-hidden="true"></span>
+  </div>`;
+}
+
 function portraitSettings(offline, book, needsVoice) {
-  const { name, theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
+  const { theme, rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
   const section = (label, glyph, markup) =>
@@ -270,11 +278,7 @@ function portraitSettings(offline, book, needsVoice) {
   const mode = { system: 'S', light: 'G', dark: 'P' }[theme] || 'S';
   return `<div class="settings-paper">
     <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
-    <div class="settings-passport">
-      <button class="passport-avatar" type="button" data-action="settings-avatar" title="更换头像" aria-label="更换头像">${art(playerAvatar())}</button>
-      <div class="passport-name"><span>旅人证</span><strong>${esc(name)}</strong></div>
-      ${iconButton('编辑旅人名称', 'settings-name', 'pencil')}
-    </div>
+    ${settingsPassport()}
     <div class="settings-sheet">
       ${section('外观', 'sun', `<div class="settings-harbor" data-theme-choice="${esc(theme)}">${art('route-primary')}${art(`puppet-${mode}`)}</div>
       <div class="settings-modes" role="group" aria-label="外观">

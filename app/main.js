@@ -322,7 +322,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       <div><a href="#tools" title="旅行手册" aria-label="旅行手册" class="icon-btn">${icon('compass')}</a>
       <a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
       <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
-      <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(state.settings.name?.slice(0, 1) || '果')}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
+      <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(Array.from(state.settings.name || '果')[0])}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
     if (previousMonth) {
@@ -653,7 +653,7 @@ function syncReviewStart(panel, catalog) {
   start.disabled = !state.resume?.dailyReview && !state.pausedReview && !dailyReviewWords(reviewWords(catalog)).length;
 }
 
-function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) {
+function openTravelSheet({ title, view, content, beforeTitle = '', pinnedTitle = false, choose }) {
   const sheet = document.createElement('dialog');
   sheet.className = 'travel-sheet';
   sheet.dataset.view = view;
@@ -662,7 +662,7 @@ function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) 
   sheet.innerHTML = `<div class="travel-sheet-panel">
     <button type="button" class="travel-sheet-handle" aria-label="关闭"></button>
     ${pinnedTitle ? heading : ''}
-    <div class="travel-sheet-body">${pinnedTitle ? '' : heading}${content}</div>
+    <div class="travel-sheet-body">${beforeTitle}${pinnedTitle ? '' : heading}${content}</div>
   </div>`;
   const panel = sheet.querySelector('.travel-sheet-panel');
   const handle = sheet.querySelector('.travel-sheet-handle');
@@ -677,6 +677,7 @@ function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) 
   async function dismiss(value) {
     if (closing || !sheet.open) return;
     closing = true;
+    if (sheet.contains(document.activeElement) && document.activeElement.matches('input')) document.activeElement.blur();
     if (motion) {
       const { transform, opacity } = getComputedStyle(panel);
       slide?.cancel();
@@ -694,7 +695,7 @@ function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) 
 
   sheet.addEventListener('click', event => {
     const option = event.target.closest('[data-sheet-choice]');
-    if (event.target === sheet) dismiss();
+    if (event.target === sheet || event.target.closest('[data-sheet-cancel]')) dismiss();
     else if (option) dismiss(option.dataset.sheetChoice).catch(error => toast(error.message));
   });
   sheet.addEventListener('cancel', event => {
@@ -744,7 +745,7 @@ function openTravelSheet({ title, view, content, pinnedTitle = false, choose }) 
     slide = panel.animate([{ transform: 'translateY(72px)' }, { transform: 'none' }], { duration: 330, easing });
     fade = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing });
   }
-  return sheet;
+  return { sheet, dismiss };
 }
 
 function openReviewGoalSheet() {
@@ -772,7 +773,7 @@ function openReviewGoalSheet() {
 }
 
 function openBookSheet(catalog) {
-  const sheet = openTravelSheet({
+  const { sheet } = openTravelSheet({
     view: 'settings-books',
     title: '当前词书',
     pinnedTitle: true,
@@ -809,6 +810,55 @@ function openBookSheet(catalog) {
   resize?.observe(list);
   sheet.addEventListener('close', () => resize?.disconnect(), { once: true });
   syncFades();
+}
+
+const trimPassportName = name => name.replace(/^[\t-\r\p{Z}]+|[\t-\r\p{Z}]+$/gu, '');
+
+function openPassportNameSheet() {
+  const name = state.settings.name || '小旅人';
+  const { sheet, dismiss } = openTravelSheet({
+    title: '旅人名称',
+    view: 'passport-name',
+    beforeTitle: art(playerAvatar(), 'passport-name-picture'),
+    content: `<form class="passport-name-form">
+      <input name="name" aria-label="旅人名称" enterkeyhint="done" autocomplete="off" autofocus
+        placeholder="输入旅人名称" value="${esc(name)}" required>
+      <div class="passport-name-actions">
+        <button type="button" data-sheet-cancel>取消</button><button type="submit">保存</button>
+      </div></form>`,
+    choose(name) {
+      restore({ ...state, settings: { ...state.settings, name } });
+      const passport = main.querySelector('.passport-name strong');
+      if (passport) passport.textContent = name;
+      topbar.querySelector('.profile strong').textContent = name;
+      topbar.querySelector('.profile span').textContent = Array.from(name)[0];
+    }
+  });
+  const form = sheet.querySelector('form');
+  const field = form.elements.name;
+  const submit = form.querySelector('[type="submit"]');
+  const updateSubmit = () => { submit.disabled = !trimPassportName(field.value); };
+  form.addEventListener('input', updateSubmit);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const value = trimPassportName(field.value);
+    if (value) dismiss(value).catch(error => toast(error.message));
+  });
+  field.select();
+  updateSubmit();
+
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const fitKeyboard = () => {
+    const keyboard = viewport.scale === 1 && innerHeight - viewport.height > 60;
+    sheet.style.setProperty('--passport-viewport-height', keyboard ? `${viewport.height}px` : '100%');
+    sheet.style.setProperty('--passport-viewport-top', keyboard ? `${viewport.offsetTop}px` : '0px');
+  };
+  const listeners = new AbortController();
+  viewport.addEventListener('resize', fitKeyboard, { signal: listeners.signal });
+  viewport.addEventListener('scroll', fitKeyboard, { signal: listeners.signal });
+  sheet.addEventListener('close', () => listeners.abort(), { once: true });
+  fitKeyboard();
 }
 
 async function updateReviewMark(row, element, word, book, color) {
@@ -1002,23 +1052,17 @@ async function act(element) {
     const catalog = await books();
     if (element.isConnected && route()[0] === 'settings' && !document.querySelector('.travel-sheet[open]')) openBookSheet(catalog);
   } else if (action === 'settings-avatar') {
-    const version = renderVersion;
+    const address = location.hash;
     pickLocalPhoto(main, async file => {
       const picture = await readLocalPhoto(file, 384);
-      if (version !== renderVersion) return;
+      if (location.hash !== address) return;
       const avatar = 'drawing-passport';
       restore({ ...state, settings: { ...state.settings, avatar }, pictures: { ...state.pictures, [avatar]: picture } });
-      await render(true);
+      const control = main.querySelector('.passport-avatar');
+      if (control) control.innerHTML = art(avatar);
     });
   } else if (action === 'settings-name') {
-    showDialog('旅人名称', `<form class="form passport-name-form" id="passport-name">
-      ${art(playerAvatar())}
-      <input name="name" aria-label="旅人名称" enterkeyhint="done" placeholder="输入旅人名称" value="${esc(state.settings.name)}" required>
-      <div class="actions">${button('取消', 'close', '')}<button type="submit" class="btn primary" ${state.settings.name?.trim() ? '' : 'disabled'}>保存</button></div>
-    </form>`);
-    const field = dialog.querySelector('input');
-    field.focus();
-    field.select();
+    openPassportNameSheet();
   } else if (action === 'settings-rate') {
     showDialog('朗读速度', `<div class="settings-rate-options">${readingRates.map(rate =>
       `<button type="button" data-action="settings-set-rate/${rate}">${rate}</button>`).join('')}</div>`);
@@ -1596,26 +1640,20 @@ main.addEventListener('mousedown', event => {
 
 document.addEventListener('submit', async event => {
   const form = event.target;
-  if (!['settings', 'passport-name', 'new-word', 'editor-add', 'spell-form', 'calendar-date'].includes(form.id)) return;
+  if (!['settings', 'new-word', 'editor-add', 'spell-form', 'calendar-date'].includes(form.id)) return;
   event.preventDefault();
   try {
     if (form.id === 'calendar-date') {
       dialog.close();
       go(`journal/days/${checkInDay(form.elements.day.value)}`);
     } else if (form.id === 'settings') {
-      const { name, theme, autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
-      state.settings = { ...state.settings, name: name.value.trim() || '小旅人', theme: theme.value,
+      const { theme, autoplay, sentences, effects, haptics, reduceMotion } = form.elements;
+      state.settings = { ...state.settings, theme: theme.value,
         autoplay: autoplay.checked, reduceMotion: reduceMotion.checked,
         sentences: sentences.checked, effects: effects.checked, haptics: haptics.checked };
       save();
       render(true);
       toast('已保存设置');
-    } else if (form.id === 'passport-name') {
-      const name = form.elements.name.value.trim();
-      if (!name) return;
-      restore({ ...state, settings: { ...state.settings, name } });
-      dialog.close();
-      await render(true);
     } else if (form.id === 'editor-add') {
       const submit = form.querySelector('button[type="submit"], button:not([type])');
       if (submit.disabled) return;
@@ -1640,10 +1678,6 @@ document.addEventListener('submit', async event => {
 });
 
 document.addEventListener('input', event => {
-  if (event.target.form?.id === 'passport-name') {
-    event.target.form.querySelector('[type="submit"]').disabled = !event.target.value.trim();
-    return;
-  }
   if (event.target.form?.id !== 'spell-form' || !state.resume || state.resume.answer ||
     (state.resume.spelling ?? '') === event.target.value) return;
   playCue('letter-key');
