@@ -1,6 +1,7 @@
 import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
+import { drawStationMarkers } from './station-marker.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
   cet6: 'map-cet6', '01': 'cover', ielts: 'scene-ielts', toefl: 'scene-toefl',
@@ -105,9 +106,10 @@ export function setupMap(book, stations, target) {
     const listing = main.querySelector('#trail');
     if (listing) listing.innerHTML = stationRows(book, stations, query, target);
   });
+  const stopMarkers = drawStationMarkers(main);
   const route = main.querySelector('.atlas-scroll');
   const sheet = route?.querySelector('[data-current]');
-  if (!sheet) return;
+  if (!sheet) return stopMarkers;
   const image = main.querySelector('.atlas-art');
   const sections = Array.from(route.children);
   image.dataset.plate = sheet.dataset.art;
@@ -122,14 +124,30 @@ export function setupMap(book, stations, target) {
   };
   route.addEventListener('scroll', updateTerrain, { passive: true });
   updateTerrain();
+  return () => {
+    stopMarkers?.();
+    route.removeEventListener('scroll', updateTerrain);
+  };
 }
 
 export function mapStudyTarget(book, stations, terms) {
   const draft = mapStationDraft(book);
   const active = !state.resume?.dailyReview && Boolean(draft);
-  const station = stations.find(row => row.id === draftChapter(draft)) || nextUnstudied(book, stations, terms) ||
+  const outstanding = nextUnstudied(book, stations, terms);
+  const station = stations.find(row => row.id === draftChapter(draft)) || outstanding ||
     stations.find(row => masteredCount(book, row, terms) < row.count);
-  return { station, active, label: active && draft.finishedOn ? '查看结算' : '继续学习' };
+  const focusChapter = state.resume?.book === book ? draftChapter(state.resume) : null;
+  const focus = stations.find(row => row.id === focusChapter) || outstanding || stations.at(-1);
+  return { station, focus, active, label: active && draft.finishedOn ? '查看结算' : '继续学习' };
+}
+
+function stationMarker(row, known, focused, stamped) {
+  const mastered = row.count > 0 && known === row.count;
+  const kind = mastered ? 'mastered' : stamped ? 'stamped' : focused ? 'active' : 'normal';
+  const [baseWidth, height] = mastered ? [79, 78] : focused ? [73, 64] : [64, 55];
+  const width = baseWidth + (String(row.id).length - 1) * 7;
+  return `<canvas class="stop-number" aria-hidden="true" data-marker="${kind}" data-number="${row.id}"
+    width="${width}" height="${height}" style="--marker-width:${width}px;--marker-height:${height}px">${row.id}</canvas>`;
 }
 
 export function mapView(book, stations, page, terms, catalog, target) {
@@ -137,12 +155,12 @@ export function mapView(book, stations, page, terms, catalog, target) {
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const portrait = portraitMap.matches;
   const due = portrait ? 0 : reviewWords(catalog).length;
-  const { station: next, active, label } = target;
+  const { station: next, focus, active, label } = target;
   const continueClasses = 'btn primary atlas-continue';
   const continueAction = active ? link(label, 'study', 'plane', continueClasses)
     : next ? button(label, `start/${book.id}/${next.id}`, 'plane', continueClasses) : '';
   const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
-  const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
+  const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(focus) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
   const board = index => {
     const stops = stations.slice(index * 5, index * 5 + 5);
@@ -168,12 +186,13 @@ export function mapView(book, stations, page, terms, catalog, target) {
         </svg>
         ${stops.map((row, index) => {
           const { x, y } = points[index];
-          const stamped = Boolean(state.stations[stageKey(book.id, row.id)]);
+          const key = stageKey(book.id, row.id);
+          const stamped = Boolean(state.stations[key] || state.tickets[key]);
           const known = masteredCount(book.id, row, terms);
-          const mastered = row.count > 0 && known === row.count;
-          return `<a class="atlas-stop ${next === row ? 'here' : ''} ${stamped ? 'stamped' : ''} ${mastered ? 'mastered' : ''} ${x > 50 ? 'facing-left' : ''}"
-            href="#station/${book.id}/${row.id}" style="--x:${x}%;--y:${y}%;--extra:${(String(row.id).length - 1) * 7}px" aria-label="第 ${esc(row.id)} 站，${esc(row.title)}，已掌握 ${known}/${row.count}">
-            <span class="stop-number">${esc(row.id)}</span><span class="stop-caption"><strong${book.id === '01' ? '' : ' class="wide-caption"'}>${esc(row.title)}</strong>
+          const focused = focus === row;
+          return `<a class="atlas-stop ${x > 50 ? 'facing-left' : ''}" ${focused ? 'aria-current="step"' : ''}
+            href="#station/${book.id}/${row.id}" style="--x:${x}%;--y:${y}%" aria-label="第 ${esc(row.id)} 站，${esc(row.title)}，已掌握 ${known}/${row.count}">
+            ${stationMarker(row, known, focused, stamped)}<span class="stop-caption"><strong${book.id === '01' ? '' : ' class="wide-caption"'}>${esc(row.title)}</strong>
             <small>${known}/${row.count}</small></span></a>`;
         }).join('')}
       </div>

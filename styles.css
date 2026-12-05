@@ -328,9 +328,7 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 .atlas-path { stroke: #fff9eeed; stroke-width: 5px; }
 .atlas-dashes { stroke: #3a6677; stroke-width: 2px; stroke-dasharray: 2 6; }
 .atlas-stop { position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%); color: #0b415f; }
-.stop-number { display: grid; min-width: 44px; height: 44px; padding-inline: 5px; place-items: center; border-radius: 50%; background: #f7f6ee; border: 2px solid #d3e1df; font-weight: 760; box-shadow: 0 2px 5px #29292955; }
-.atlas-stop.here .stop-number { color: #fff; background: #234d60; border: 3px solid #f9f5dd; }
-.atlas-stop.stamped .stop-number { border-color: #e6ba66; }
+.stop-number { display: block; width: calc(var(--marker-width) * .75); height: calc(var(--marker-height) * .75); }
 .stop-caption { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); width: max-content; max-width: 104px; padding: 3px 5px; background: #fffdf3ed; border-radius: 6px; font-size: 11px; text-align: center; line-height: 1.24; }
 .atlas-stop.facing-left .stop-caption { left: auto; right: calc(100% + 4px); }
 .stop-caption > * { display: block; }
@@ -393,7 +391,7 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .atlas { min-height: 310px; height: max(310px, calc(100svh - 61px)); }
   .atlas-route { min-height: 145px; }
   .atlas-header { padding-top: 5px; }
-  .stop-number { min-width: 31px; height: 31px; font-size: 12px; }
+  .stop-number { width: calc(var(--marker-width) * .56); height: calc(var(--marker-height) * .56); }
   .atlas-pages { margin-block: 2px 3px; }
   .atlas-pages .icon-btn { height: 29px; }
   .atlas-actions { padding-bottom: 5px; }
@@ -461,21 +459,14 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
   .atlas-scroll .atlas-board:last-child { padding-bottom: var(--atlas-edge); height: calc(var(--stops) * max(96px, 11.5dvh) + var(--atlas-edge)); }
   .atlas-scroll .atlas-board:only-child { height: max(100%, calc(var(--stops) * max(96px, 11.5dvh) + 2 * var(--atlas-edge))); }
   .atlas-track { position: relative; height: 100%; max-width: 500px; margin-inline: auto; }
-  .stop-number {
-    position: relative; min-width: calc(60px + var(--extra)); height: 51px; color: white;
-    background: linear-gradient(135deg, #2996ad, #005e95); border: 2px solid white; border-radius: 20px;
-    font-size: 24px; line-height: 1;
+  .stop-number { width: var(--marker-width); height: var(--marker-height); }
+  .stop-caption {
+    left: calc(100% + 6px); width: 65px; max-width: none; padding: 3px 4px; border-radius: 13px;
+    font-size: 15px; font-weight: 700; background: #fffffff6;
   }
-  .stop-number::before { content: ""; position: absolute; top: 7px; left: 8px; width: 10px; height: 2px; border-radius: 2px; background: #ffffffb0; transform: rotate(-15deg); }
-  .atlas-stop.here .stop-number { min-width: calc(68px + var(--extra)); height: 59px; color: #211f14; background: linear-gradient(135deg, #ffb86c, #ff8624); border-color: white; font-size: 28px; }
-  .atlas-stop.stamped .stop-number { color: #211f14; background: linear-gradient(135deg, #ffb08a, #f57557); border-color: white; }
-  .atlas-stop.stamped .stop-number::after { content: ""; position: absolute; bottom: 6px; width: 20%; height: 2px; border-radius: 2px; background: white; }
-  .atlas-stop.mastered .stop-number {
-    min-width: calc(75px + var(--extra)); height: 65px; color: #673000; background: #ffa400; border: 0;
-    clip-path: polygon(50% 0, 62% 26%, 94% 33%, 74% 56%, 77% 91%, 50% 75%, 23% 91%, 26% 56%, 6% 33%, 38% 26%);
-  }
-  .atlas-stop.mastered .stop-number::before, .atlas-stop.mastered .stop-number::after { display: none; }
-  .stop-caption { min-width: 65px; padding: 3px 4px; border-radius: 13px; font-size: 15px; background: #fffffff6; }
+  .atlas-stop.facing-left .stop-caption { right: calc(100% + 6px); }
+  .stop-caption:has(strong:not(.wide-caption)) { width: 96px; }
+  .stop-caption strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stop-caption .wide-caption { display: none; }
   .stop-caption small { margin: 0; color: #005a91; font-size: inherit; }
   .atlas-actions { position: absolute; z-index: 1; inset: auto 0 calc(76px + env(safe-area-inset-bottom)); width: min(100%, 452px); margin-inline: auto; padding: 0 16px; gap: 9px; }

@@ -48,6 +48,7 @@ let stopTicketList;
 let ticketListScroll;
 let stopTicketPocket;
 let stopTicketFlight;
+let stopMap;
 let pocketScroll;
 let voicedLesson;
 let voicedStep;
@@ -133,6 +134,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
+  stopMap?.();
+  stopMap = undefined;
   cancelWordTurn?.();
   stopCalendarTurn?.();
   stopCalendarTurn = undefined;
@@ -207,7 +210,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const target = page === 'map' ? mapStudyTarget(book.id, stations, terms) : undefined;
       markup = target ? mapView(book, stations, arg, terms, catalog, target) : bookView(book, stations);
       setup = () => {
-        setupMap(book, stations, target);
+        stopMap = setupMap(book, stations, target);
         if (page === 'map' && showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
       };
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
