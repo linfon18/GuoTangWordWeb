@@ -358,18 +358,27 @@ async function makeArchive(state, editions) {
     const parked = [];
     for (const draft of drafts.parkedStations || []) {
       const item = await convert(draft);
-      if (item) parked.push(item);
+      const interrupted = await convert(draft.interruptedDraft);
+      if (item) parked.push({ ...item, interrupted });
+      else if (interrupted) omittedDrafts++;
     }
     parked.sort((a, b) => a.portable.chapter - b.portable.chapter);
     const active = current || pausedStation || parked.shift();
     if (active) journal(book)[active.key] = active.portable;
-    if (current?.portable.reviewing && pausedStation) {
-      const key = pausedStation.key === 'round' ? 'savedRoundBeforeReview' : 'savedReceiptBeforeReview';
-      journal(book)[key] = pausedStation.portable;
+    const beforeReview = current ? pausedStation : active?.interrupted;
+    if (active?.portable.reviewing && beforeReview) {
+      const key = beforeReview.key === 'round' ? 'savedRoundBeforeReview' : 'savedReceiptBeforeReview';
+      journal(book)[key] = beforeReview.portable;
     }
     if (pausedReview) journal(book).pausedReview = { [pausedReview.key]: pausedReview.portable };
-    if (parked.length) journal(book).parked = Object.fromEntries(parked.map(({ key, portable }) =>
-      [portable.chapter, { [key]: portable }]));
+    if (parked.length) journal(book).parked = Object.fromEntries(parked.map(({ key, portable, interrupted }) => {
+      const draft = { [key]: portable };
+      if (interrupted) {
+        const field = interrupted.key === 'round' ? 'interruptedRound' : 'interruptedReceipt';
+        draft[field] = interrupted.portable;
+      }
+      return [portable.chapter, draft];
+    }));
   }
   const archive = {
     edition, created: Date.now(), stationLayout: currentStationLayout, pictures,

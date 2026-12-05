@@ -1,6 +1,6 @@
-import { state, activateStationDraft, dateKey, decodeBackup, familiarityKey, mapStationDraft, mapStudyDrafts,
+import { state, dateKey, decodeBackup, familiarityKey, mapStationDraft, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, restore, reviewWords, save, selectBook, stationDraft,
-  studyDayCount, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
+  studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
 import { art, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
@@ -693,7 +693,7 @@ async function startDailyReview(candidates, individual = false) {
       reconcileActiveDraft();
     }
     state.pausedStation = state.resume;
-    newLesson(book, null, words, 'review', undefined, true);
+    newLesson(book, null, words, 'review', undefined, true, reviewStation(stations, { queue: words }));
   }
   if (dialog.open) dialog.close();
   go('study');
@@ -858,18 +858,22 @@ async function act(element) {
     dialog.close();
     go(action === 'today-resume' ? 'study' : id);
   } else if (action === 'start' || action === 'quiz') {
-    const pending = stationDraft(id, Number(sub));
-    const data = pending ? null : await stationLookup({ id }, sub);
+    const chapter = Number(sub);
+    const address = location.hash;
+    let data = stationDraft(id, chapter) ? null : await stationLookup({ id }, sub);
+    if (!element.isConnected || location.hash !== address) return;
     if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
-    if (!pending && !data.words.length) return toast('本站暂无单词');
-    const words = data && stationStudyWords(data.words, id);
-    if (words && !words.length) return toast('本站已通关');
     selectBook(id);
     pauseDailyReview();
-    if (pending) {
-      const wasCurrent = pending === state.resume;
-      activateStationDraft(pending);
-      if (route()[0] === 'map' || portraitMap.matches || pending.finishedOn || !wasCurrent) {
+    reconcileActiveDraft();
+    const wasCurrent = !state.resume?.dailyReview && state.resume?.station === chapter;
+    if (!wasCurrent) {
+      switchStationDraft(chapter);
+      pauseDailyReview();
+      reconcileActiveDraft();
+    }
+    if (state.resume) {
+      if (route()[0] === 'map' || portraitMap.matches || state.resume.finishedOn || !wasCurrent) {
         go('study');
         return;
       }
@@ -877,6 +881,11 @@ async function act(element) {
         ${button('重新开始', `restart/${id}/${sub}/${action}`, 'rotate-ccw')}</div>`);
       return;
     }
+    data ||= await stationLookup({ id }, sub);
+    if (state.book !== id || state.resume || location.hash !== address) return;
+    if (!data.words.length) return toast('本站暂无单词');
+    const words = stationStudyWords(data.words, id);
+    if (!words.length) return toast('本站已通关');
     newLesson(id, data.group, words, action === 'quiz' ? 'quiz' : 'learn');
     go('study');
   } else if (action === 'resume') {
@@ -999,8 +1008,9 @@ async function act(element) {
     if (state.resume !== lesson || route()[0] !== 'study') return;
     if (lesson.legacyTicket) fileLegacyTicket(lesson.legacyTicket);
     const awards = editions.flatMap(({ book, stations, terms }) => collectTickets(book, stations, terms, lesson));
-    state.resume = (lesson.dailyReview && state.pausedStation) || takeNextStationDraft();
+    const interrupted = lesson.dailyReview ? state.pausedStation : null;
     if (lesson.dailyReview) state.pausedStation = null;
+    state.resume = interrupted || takeNextStationDraft();
     if (awards.length) queueAwards(state.book, awards);
     else save();
     go('map');

@@ -3,7 +3,7 @@ import { allWords, json, reviewArtKey, wordCardArt, wordPhonetic, wordsAt } from
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { lightPicker, portraitMap } from './travel.js';
 
-export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false) {
+export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
   const terms = new Set();
   let unique = words.filter(word => {
     const term = familiarityKey(word);
@@ -13,7 +13,8 @@ export function newLesson(book, group, words, mode = 'learn', returnTo, dailyRev
   }).map(word => ({ ...word, book: word.book || book }));
   if (group) unique = unique.slice(0, 25);
   const resume = {
-    type: mode, book, station: group?.id || null, title: group?.title || '今日重逢',
+    type: mode, book, station: group?.id || null, title: (group || reviewGroup)?.title || '今日重逢',
+    reviewChapter: reviewGroup?.id,
     stationPractice: Boolean(group),
     ticket: group?.ticket || '', art: group?.art, position: 0, phase: mode === 'learn' ? 'card' : 'quiz',
     queue: mode === 'learn' ? unique : recallQueue(unique), wordCount: unique.length,

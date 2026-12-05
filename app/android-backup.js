@@ -1,5 +1,5 @@
 import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordSnapshot } from './store.js';
+import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
@@ -518,14 +518,27 @@ export async function decodeAndroidBackup(archive) {
   for (const [book, journal] of journals) {
     let resume = convert(book, journal.round, journal.receipt);
     const pausedReview = convert(book, journal.pausedReview?.round, journal.pausedReview?.receipt, draft => draft.dailyReview);
-    const pausedStation = resume?.dailyReview
+    let pausedStation = resume?.dailyReview
       ? convert(book, journal.savedRoundBeforeReview ?? journal.interruptedRound,
         journal.savedReceiptBeforeReview ?? journal.interruptedReceipt) : null;
     const parkedStations = entries(journal.parked).sort(([a], [b]) => Number(a) - Number(b))
-      .map(([chapter, draft]) => convert(book, draft?.round, draft?.receipt,
-        value => !value.dailyReview && String(value.station) === chapter))
+      .map(([key, draft]) => {
+        const chapter = Number(key);
+        if (!Number.isSafeInteger(chapter) || chapter <= 0 || String(chapter) !== key) return null;
+        const active = convert(book, draft?.round, draft?.receipt, value => draftChapter(value) ===
+          (value.dailyReview ? historic[book]?.legacy[chapter] || chapter : chapter));
+        if (active?.dailyReview) {
+          const interrupted = convert(book, draft.interruptedRound, draft.interruptedReceipt);
+          if (interrupted) active.interruptedDraft = interrupted;
+        }
+        return active;
+      })
       .filter(Boolean);
-    resume ||= parkedStations.shift() || null;
+    if (!resume && parkedStations.length) {
+      const { interruptedDraft, ...active } = parkedStations.shift();
+      resume = active;
+      pausedStation = interruptedDraft || null;
+    }
     if (resume || pausedReview || pausedStation || parkedStations.length) {
       bookDrafts[book] = { resume, pausedReview, pausedStation, parkedStations };
     }

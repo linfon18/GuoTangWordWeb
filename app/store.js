@@ -59,7 +59,13 @@ function mapBookDrafts(data, update) {
   const drafts = emptyDrafts();
   for (const field of draftFields) drafts[field] = update(data[field]);
   if (Array.isArray(data.parkedStations)) {
-    drafts.parkedStations = data.parkedStations.map(update).filter(draft => draft?.station && !draft.dailyReview);
+    for (const item of data.parkedStations) {
+      const draft = update(item);
+      if (!draftChapter(draft)) continue;
+      const interrupted = draft.dailyReview && update(draft.interruptedDraft);
+      const { interruptedDraft, ...rest } = draft;
+      drafts.parkedStations.push(interrupted ? { ...rest, interruptedDraft: interrupted } : rest);
+    }
   }
   if (data.resume?.dailyReview && !drafts.resume) {
     drafts.resume = drafts.pausedStation;
@@ -200,23 +206,42 @@ export function stationDraft(book, station) {
     .find(draft => draft?.book === book && !draft.dailyReview && draft.station === station);
 }
 
+export function draftChapter(draft) {
+  return draft?.dailyReview ? draft.reviewChapter : draft?.station;
+}
+
 export function mapStationDraft(book) {
   if (book !== state.book) return null;
   const draft = state.resume?.dailyReview ? state.pausedStation : state.resume;
-  return draft?.book === book && (draft.station || draft.finishedOn) ? draft : null;
+  return draft?.book === book && (draftChapter(draft) || draft.finishedOn) ? draft : null;
 }
 
-export function activateStationDraft(draft) {
+export function switchStationDraft(chapter) {
   const previous = state.resume;
-  if (previous === draft) return;
-  const parkedStations = state.parkedStations.filter(item => item !== draft);
-  if (previous?.station) parkedStations.push(previous);
-  restore({ ...state, parkedStations, resume: draft });
+  if (previous && !previous.dailyReview && previous.station === chapter) return;
+
+  const target = state.parkedStations.find(item => draftChapter(item) === chapter);
+  const previousChapter = draftChapter(previous);
+  const parkedStations = state.parkedStations.filter(item => {
+    const id = draftChapter(item);
+    return id !== chapter && id !== previousChapter;
+  });
+  if (previousChapter && previousChapter !== chapter) {
+    parkedStations.push(previous.dailyReview && state.pausedStation
+      ? { ...previous, interruptedDraft: state.pausedStation } : previous);
+  }
+  const { interruptedDraft, ...draft } = target || {};
+  restore({ ...state, parkedStations, resume: target ? draft : null, pausedStation: interruptedDraft || null });
 }
 
 export function takeNextStationDraft() {
-  state.parkedStations.sort((a, b) => (a.legacyStation ?? a.station) - (b.legacyStation ?? b.station));
-  return state.parkedStations.shift() || null;
+  const order = draft => draft.legacyStation ?? draftChapter(draft);
+  state.parkedStations.sort((a, b) => order(a) - order(b));
+  const next = state.parkedStations.shift();
+  if (!next?.interruptedDraft) return next || null;
+  const { interruptedDraft, ...draft } = next;
+  state.pausedStation = interruptedDraft;
+  return draft;
 }
 
 export function dateKey(date = new Date()) {

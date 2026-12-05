@@ -1,4 +1,4 @@
-import { state, dateKey, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
+import { state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
 
@@ -131,13 +131,14 @@ export function mapView(book, stations, page, terms, catalog) {
   const due = portrait ? 0 : reviewWords(catalog).length;
   const draft = mapStationDraft(book.id);
   const reviewing = state.resume?.dailyReview;
-  const draftStation = stations.find(row => row.id === draft?.station);
+  const chapter = draftChapter(draft);
+  const draftStation = stations.find(row => row.id === chapter);
   const next = portrait
     ? draftStation || nextUnstudied(book.id, stations, terms)
       || stations.find(row => masteredCount(book.id, row, terms) < row.count)
     : stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
   const nextLabel = !reviewing && draft?.finishedOn ? '查看结算' : '继续学习';
-  const destination = (reviewing && draft?.station) || next?.id;
+  const destination = (reviewing && chapter) || next?.id;
   const continueAction = reviewing || (portrait && !draft)
     ? destination && button(nextLabel, `start/${book.id}/${destination}`, 'arrow-right', 'btn primary atlas-continue')
     : draft || next
@@ -284,9 +285,8 @@ export function stationProgress(book, { group, words, collection }, terms) {
   const key = stageKey(book, group.id);
   const next = nextUnstudied(book, collection, terms);
   const drafts = book === state.book ? state : state.bookDrafts[book];
-  const active = drafts?.resume;
-  const chapter = active?.dailyReview ? active.reviewChapter : active?.station;
-  const drafted = chapter === group.id || drafts?.parkedStations.some(item => item.station === group.id);
+  const drafted = draftChapter(drafts?.resume) === group.id ||
+    drafts?.parkedStations.some(item => draftChapter(item) === group.id);
   const open = Boolean(drafted || !next || group.id <= next.id);
   const known = words.filter(word => familiarity(word, book)?.light === 'blue').length;
   const mastered = words.length > 0 && known === words.length;
