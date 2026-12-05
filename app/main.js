@@ -1,9 +1,9 @@
-import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStationDraft, mapStudyDrafts,
+import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
 import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
-import { bookView, collectTickets, lightPicker, mapView, portraitMap, setupMap, shelfView, stageKey,
+import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
@@ -204,9 +204,10 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         const available = stations.filter(row => !stationDraft(book.id, row.id)?.finishedOn);
         queueAwards(book.id, collectTickets(book.id, available, terms));
       }
-      markup = page === 'map' ? mapView(book, stations, arg, terms, catalog) : bookView(book, stations);
+      const target = page === 'map' ? mapStudyTarget(book.id, stations, terms) : undefined;
+      markup = target ? mapView(book, stations, arg, terms, catalog, target) : bookView(book, stations);
       setup = () => {
-        setupMap(book, stations);
+        setupMap(book, stations, target);
         if (page === 'map' && showArrivals(pendingAwards.get(book.id) || [], catalog)) pendingAwards.delete(book.id);
       };
     } else if (page === 'books') markup = shelfView(catalog, await atlas());
@@ -959,6 +960,61 @@ function pauseDailyReview() {
   save();
 }
 
+async function startStation(book, chapter, isCurrent = () => true) {
+  const address = location.hash;
+  let data = stationDraft(book, chapter) ? null : await stationLookup({ id: book }, chapter);
+  if (location.hash !== address || !isCurrent()) return;
+  selectBook(book);
+  pauseDailyReview();
+  reconcileActiveDraft();
+  if (state.resume?.dailyReview || state.resume?.station !== chapter) {
+    switchStationDraft(chapter);
+    pauseDailyReview();
+    reconcileActiveDraft();
+  }
+  if (state.resume) {
+    go('study');
+    return;
+  }
+  data ||= await stationLookup({ id: book }, chapter);
+  if (state.book !== book || state.resume || location.hash !== address || !isCurrent()) return;
+  if (!data.words.length) return toast('本站暂无单词');
+  const words = stationStudyWords(data.words, book);
+  if (!words.length) return toast('本站已通关');
+  newLesson(book, data.group, words);
+  go('study');
+}
+
+async function openMapToday(element, bookId) {
+  if (document.querySelector('.travel-sheet[open]')) return;
+  const day = dateKey();
+  playCue('paper-open');
+  if (studyDayCount(day)) {
+    go(`check-in/${day}/map`);
+    return;
+  }
+  const [catalog, stations, terms] = await Promise.all([books(), groups(bookId), stationTerms(bookId)]);
+  if (!element.isConnected || route()[0] !== 'map' || document.querySelector('.travel-sheet[open]')) return;
+  const book = catalog.find(book => book.id === bookId);
+  const { station, active, label } = mapStudyTarget(bookId, stations, terms);
+  const fallback = stations.length ? 'review' : 'books';
+  const caption = station ? `第 ${station.id} 站  ·  ${station.title}` : book?.label;
+  const captionAction = station ? label : stations.length ? '去复习' : '去书架找单词';
+  const glyph = station ? 'plane' : stations.length ? 'rotate-ccw' : 'library-big';
+  openTravelSheet({
+    view: 'map-today',
+    title: '今日还未学习',
+    beforeTitle: art('portrait-G', 'map-today-portrait'),
+    content: `<p class="map-today-caption">${esc(caption)}</p>
+      <button type="button" class="map-today-action" data-sheet-choice="continue">${icon(glyph)} ${captionAction}</button>`,
+    choose() {
+      if (active && station) return go('study');
+      if (station) return startStation(bookId, station.id);
+      go(fallback);
+    }
+  });
+}
+
 async function startDailyReview(candidates, individual = false) {
   const pending = state.pausedReview;
   if (!state.resume?.dailyReview && pending) {
@@ -1145,55 +1201,9 @@ async function act(element) {
     if (element.getAttribute('aria-pressed') === 'true') stopAudio();
     else voiceSample(id, playing => element.setAttribute('aria-pressed', String(playing)));
   } else if (action === 'map-today') {
-    const day = dateKey();
-    if (studyDayCount(day)) {
-      go(`check-in/${day}/map`);
-      return;
-    }
-    const [catalog, stations] = await Promise.all([books(), groups(id)]);
-    const book = catalog.find(book => book.id === id);
-    const station = stations.find(row => String(row.id) === sub);
-    const draft = mapStationDraft(id);
-    const active = station && draft?.station === station.id && !state.resume?.dailyReview;
-    const label = active && draft.finishedOn ? '查看结算' : '继续学习';
-    const start = station
-      ? (active ? button(label, 'today-resume', 'arrow-right', 'btn primary')
-        : button(label, `start/${id}/${station.id}`, 'arrow-right', 'btn primary'))
-      : button(stations.length ? '去复习' : '去书架找单词', `today-open/${stations.length ? 'review' : 'books'}`,
-        stations.length ? 'rotate-ccw' : 'library-big', 'btn primary');
-    showDialog('今日还未学习', `<div class="map-today-sheet">${art('portrait-G')}
-      <p>${station ? `第 ${station.id} 站 · ${esc(station.title)}` : esc(book?.label)}</p>${start}</div>`);
-    dialog.dataset.view = 'map-today';
-  } else if (action === 'today-resume' || action === 'today-open') {
-    dialog.close();
-    go(action === 'today-resume' ? 'study' : id);
+    await openMapToday(element, id);
   } else if (action === 'start') {
-    if (element.disabled) return;
-    const chapter = Number(sub);
-    const address = location.hash;
-    let data = stationDraft(id, chapter) ? null : await stationLookup({ id }, sub);
-    if (!element.isConnected || location.hash !== address) return;
-    if (dialog.dataset.view === 'map-today' && dialog.open) dialog.close();
-    selectBook(id);
-    pauseDailyReview();
-    reconcileActiveDraft();
-    const wasCurrent = !state.resume?.dailyReview && state.resume?.station === chapter;
-    if (!wasCurrent) {
-      switchStationDraft(chapter);
-      pauseDailyReview();
-      reconcileActiveDraft();
-    }
-    if (state.resume) {
-      go('study');
-      return;
-    }
-    data ||= await stationLookup({ id }, sub);
-    if (state.book !== id || state.resume || location.hash !== address) return;
-    if (!data.words.length) return toast('本站暂无单词');
-    const words = stationStudyWords(data.words, id);
-    if (!words.length) return toast('本站已通关');
-    newLesson(id, data.group, words);
-    go('study');
+    if (!element.disabled) await startStation(id, Number(sub), () => element.isConnected);
   } else if (action === 'card-next') {
     await turnWord(nextCard);
   } else if (action === 'card-quiz') {
@@ -1650,7 +1660,7 @@ function nextTicketPin() {
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'light', 'speak',
-  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin']);
+  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin', 'map-today']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
@@ -1667,7 +1677,8 @@ document.addEventListener('click', event => {
       if (action === 'finish') {
         playCue(control.classList.contains('check-in-return') ? 'paper-turn' : 'paper-open');
       } else {
-        playCue(target && target !== location.hash && !calendarStay ? 'paper-open' : 'choice-tap');
+        playCue(control.matches('.map-today-action, .atlas-continue') ||
+          (target && target !== location.hash && !calendarStay) ? 'paper-open' : 'choice-tap');
       }
     }
   }

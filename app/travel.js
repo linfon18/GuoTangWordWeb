@@ -100,10 +100,10 @@ export function collectTickets(book, stations, terms, receipt) {
   return awards;
 }
 
-export function setupMap(book, stations) {
+export function setupMap(book, stations, target) {
   onSearch(query => {
     const listing = main.querySelector('#trail');
-    if (listing) listing.innerHTML = stationRows(book, stations, query);
+    if (listing) listing.innerHTML = stationRows(book, stations, query, target);
   });
   const route = main.querySelector('.atlas-scroll');
   const sheet = route?.querySelector('[data-current]');
@@ -124,26 +124,23 @@ export function setupMap(book, stations) {
   updateTerrain();
 }
 
-export function mapView(book, stations, page, terms, catalog) {
+export function mapStudyTarget(book, stations, terms) {
+  const draft = mapStationDraft(book);
+  const active = !state.resume?.dailyReview && Boolean(draft);
+  const station = stations.find(row => row.id === draftChapter(draft)) || nextUnstudied(book, stations, terms) ||
+    stations.find(row => masteredCount(book, row, terms) < row.count);
+  return { station, active, label: active && draft.finishedOn ? '查看结算' : '继续学习' };
+}
+
+export function mapView(book, stations, page, terms, catalog, target) {
   const today = studyDayCount(dateKey());
   const completed = stations.filter(row => state.stations[stageKey(book.id, row.id)]).length;
   const portrait = portraitMap.matches;
   const due = portrait ? 0 : reviewWords(catalog).length;
-  const draft = mapStationDraft(book.id);
-  const reviewing = state.resume?.dailyReview;
-  const chapter = draftChapter(draft);
-  const draftStation = stations.find(row => row.id === chapter);
-  const next = portrait
-    ? draftStation || nextUnstudied(book.id, stations, terms)
-      || stations.find(row => masteredCount(book.id, row, terms) < row.count)
-    : stations.find(row => !state.stations[stageKey(book.id, row.id)]) || stations[0];
-  const nextLabel = !reviewing && draft?.finishedOn ? '查看结算' : '继续学习';
-  const destination = (reviewing && chapter) || next?.id;
-  const continueAction = reviewing || (portrait && !draft)
-    ? destination && button(nextLabel, `start/${book.id}/${destination}`, 'arrow-right', 'btn primary atlas-continue')
-    : draft || next
-      ? link(nextLabel, draft ? 'study' : `station/${book.id}/${next.id}`, 'arrow-right', 'btn primary atlas-continue')
-      : '';
+  const { station: next, active, label } = target;
+  const continueClasses = 'btn primary atlas-continue';
+  const continueAction = active ? link(label, 'study', 'plane', continueClasses)
+    : next ? button(label, `start/${book.id}/${next.id}`, 'plane', continueClasses) : '';
   const sheetCount = Math.max(1, Math.ceil(stations.length / 5));
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(next) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
@@ -186,9 +183,9 @@ export function mapView(book, stations, page, terms, catalog) {
     <section class="atlas" aria-label="旅行地图">
       ${art(terrain(book.id, sheet), 'atlas-art')}
       <header class="atlas-header"><h1 class="atlas-title">
-        ${portrait ? `<button type="button" class="atlas-book" data-action="map-today/${book.id}/${next?.id || ''}">
+        <button type="button" class="atlas-book" data-action="map-today/${book.id}">
           <strong>${esc(book.label)}</strong><small>${icon('sun')} ${today ? `今日学习 ${today} 词` : '今日还未学习'}</small>
-        </button>` : `<a class="atlas-book" href="#journal"><strong>${esc(book.label)}</strong><small>${icon('sun')} ${today ? `今日学习 ${today} 词` : '今日还未学习'}</small></a>`}
+        </button>
       </h1></header>
       <div class="${portrait ? 'atlas-scroll' : 'atlas-route'}" ${portrait ? 'tabindex="0" aria-label="滚动旅行路线"' : ''}>
         ${portrait && stations.length ? Array.from({ length: sheetCount }, (_, i) => board(sheetCount - 1 - i)).join('') : board(sheet)}
@@ -200,7 +197,7 @@ export function mapView(book, stations, page, terms, catalog) {
       </div>`}
       <footer class="atlas-actions">
         ${link('复习模式', 'review', 'rotate-ccw')}
-        ${continueAction || (stations.length || portrait ? '' : link('采一个词', 'custom', 'plus', 'btn primary atlas-continue'))}
+        ${continueAction}
       </footer>
     </section>
     ${portrait ? '' : `<section class="atlas-directory">
@@ -208,15 +205,15 @@ export function mapView(book, stations, page, terms, catalog) {
       ${title('站点目录', `已盖章 ${completed} / ${stations.length} 站`, link('切换词书', 'books', 'repeat-2'))}
       <div class="atlas-stats"><a href="#journal">${icon('flame')} 连续学习 ${streak()} 天</a><a href="#review">${icon('rotate-ccw')} 待复习 ${due} 词</a></div>
       ${search('搜索站名、站号或单词')}
-      <div class="trail" id="trail">${stationRows(book, stations, '')}</div>
+      <div class="trail" id="trail">${stationRows(book, stations, '', target)}</div>
     </section>`}
   </div>`;
 }
 
-function stationRows(book, stations, query) {
+function stationRows(book, stations, query, target) {
   const all = query ? stations.filter(row =>
     `${row.id} 第${row.id}站 ${row.title} ${row.terms}`.toLowerCase().includes(query.toLowerCase())) : stations;
-  const firstOpen = stations.find(row => !state.stations[stageKey(book.id, row.id)]);
+  const firstOpen = target ? target.station : stations.find(row => !state.stations[stageKey(book.id, row.id)]);
   if (!all.length) return empty('map-pin', query ? '没有相符的站点' : '这本词书还没有站点',
     query ? '' : link('去采词', 'custom', 'plus'));
   return all.slice(0, query ? 100 : all.length).map(row => {
