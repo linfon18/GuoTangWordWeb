@@ -74,6 +74,8 @@ async function setupWordShelf(book, showWords) {
   ]);
   if (!region.isConnected) return;
   showWords(new Map(rows.map(word => [word.id, word])), book.id);
+  const shelf = region.closest('.word-shelf');
+  shelfQuery = shelf.querySelector('#search').value.trim();
   let bookmarks = new Set();
   let matches = [];
   let offset = 0;
@@ -126,7 +128,6 @@ async function setupWordShelf(book, showWords) {
   region.addEventListener('scroll', () => {
     if (offset < matches.length && region.scrollHeight - region.scrollTop - region.clientHeight < 240) appendRows();
   }, { passive: true });
-  const shelf = region.closest('.word-shelf');
   shelf.querySelectorAll('[data-shelf-filter]').forEach(control => control.addEventListener('click', () => {
     shelfFilter = control.dataset.shelfFilter;
     shelf.querySelectorAll('[data-shelf-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === control)));
@@ -171,7 +172,7 @@ export async function setupReference(mode, book, showWords) {
   const lookup = new Map(rows.map(row => [row.id, row]));
   showWords(lookup, mode === 'dictionary' || mode === 'curriculum' ? mode : activeBook);
   const filter = main.querySelector('#familiarity');
-  let query = '';
+  let query = main.querySelector('#search').value.trim().toLowerCase();
   let limit = 40;
   function update() {
     if (!region.isConnected) return;
