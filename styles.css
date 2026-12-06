@@ -2033,8 +2033,10 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .cabinet-row > p { margin-top: 6px; overflow-wrap: anywhere; }
 .ticket-locked-label {
   position: absolute; top: 10px; right: 10px; padding: 4px 8px; border-radius: 16px;
-  background: #000b; color: #fff; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 4px;
+  background: #000000bf; color: #fff; font-size: 11px; font-weight: 700;
 }
+.ticket-locked-label svg { width: 12px; height: 12px; }
 .ticket-face-locked img { filter: grayscale(1); }
 .ticket-face-locked .ticket-face-stamp:has(canvas) { background: #dedbd3; }
 .ticket-thanks-motif {

@@ -140,7 +140,7 @@ export function ticketFace({ source, label, name, serial, mark, glyph, locked, m
   return `<div class="ticket-face${paper ? ' ticket-paper' : ''}${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
     <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
-    ${locked ? '<span class="ticket-locked-label">未收藏</span>' : ''}
+    ${locked ? `<span class="ticket-locked-label">${icon('lock')}未收藏</span>` : ''}
     ${motif ? thanksSeal(motif, locked ? '#6c6c6c' : ink) :
       `<div class="ticket-face-stamp" aria-hidden="true">${glyph ? '<canvas></canvas>' : icon('award')}<small>${esc(mark)}</small></div>`}
   </div>`;
