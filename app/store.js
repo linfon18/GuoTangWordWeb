@@ -326,12 +326,15 @@ export function encounter(word, book) {
   state.records[key].encountered = true;
 }
 
-export function mark(word, book, light, { studied = false, preview = false, reviewPass = false } = {}) {
+export function mark(word, book, light, {
+  studied = false, preview = false, reviewPass = false,
+  dueInDays = light === 'blue' && studied ? 30 : reviewPass ? 3 : 1
+} = {}) {
   const key = wordKey(book, word.id);
   const term = familiarityKey(word);
   const previous = familiarityForKey(term);
   const next = new Date();
-  next.setDate(next.getDate() + (light === 'blue' && studied ? 30 : reviewPass ? 3 : 1));
+  next.setDate(next.getDate() + dueInDays);
   const previewOnly = preview && (!previous || previous.previewOnly);
   const due = light === 'blue' && !studied ? null : dateKey(next);
   const encountered = state.records[key]?.encountered;

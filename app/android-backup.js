@@ -327,6 +327,7 @@ function importRound(round, book, byBook, byStation) {
   return {
     book, station, type: review ? 'review' : onCard ? 'learn' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
+    modern: round.modern === true,
     stationPractice: round.stationPractice === true,
     title: group?.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
     phase: onCard ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,

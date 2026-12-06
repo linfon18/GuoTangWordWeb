@@ -418,10 +418,13 @@ function finishWord(lesson, word, correct) {
     : previous?.light === 'red' || passedToday;
   const audit = lesson.auditKeys?.includes(key);
   const missed = !correct || (lesson.type !== 'review' && lesson.attempts[key]);
+  const legacyStationRound = lesson.modern === false && lesson.type !== 'review';
+  const needsReview = legacyStationRound || (lesson.type === 'review' && needsReviewPass);
   const light = missed ? missedLight(lesson, key)
-    : lesson.type === 'review' && needsReviewPass && !audit ? 'yellow' : 'blue';
+    : needsReview && !audit ? 'yellow' : 'blue';
   const reviewPass = lesson.type === 'review' && correct && light === 'yellow';
-  const record = mark(word, word.book, light, { studied: true, reviewPass });
+  const dueInDays = legacyStationRound && !missed && light === 'yellow' ? 3 : undefined;
+  const record = mark(word, word.book, light, { studied: true, reviewPass, dueInDays });
   if (missed) record.legacyCard.difficult = true;
   if (!state.firstStudyWords[day]) {
     let candidates = firstResolved ? lesson.queue : [word];
