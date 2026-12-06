@@ -1829,7 +1829,8 @@ document.addEventListener('click', event => {
     }
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
-    if (!control.matches('.book-leaf-toggle') && !dedicatedFeedback.has(action) && control.form?.id !== 'spell-form') {
+    if (!control.matches('.book-leaf-toggle, [data-guide-beat], [data-guide-audio]') &&
+        !dedicatedFeedback.has(action) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
       if (action === 'finish') {

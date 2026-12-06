@@ -1,5 +1,5 @@
 import { state } from './store.js';
-import { speak } from './sound.js';
+import { playCue, speak } from './sound.js';
 import { terrain } from './travel.js';
 import { decorateImages } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
@@ -24,6 +24,7 @@ const face = (book, spec, selected) => `<span class="book-art">${art(`jacket-${b
   <span class="jacket-label"><small>${esc(spec?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
   <span class="book-ribbon" aria-hidden="true"${selected ? '' : ' hidden'}></span></span>`;
 const lights = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
+const lightHelp = ['还没学会的单词', '需要复习的单词', '已经学会的单词'];
 
 function backupRow(title, glyph, beat, note = '', disabled = false) {
   return `<button type="button" class="guide-backup-row" data-guide-beat="${beat}" ${disabled ? 'disabled' : ''}>
@@ -36,7 +37,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
     <strong lang="en">ticket</strong><span>车票</span></div>
     <div class="guide-lights">${lights.map(([color, label], index) => `<button type="button" data-guide-beat="${index}" data-light="${index}"
       aria-pressed="${beat === index}">${lampFace(color)}${label}</button>`).join('')}</div>
-    <p class="guide-demo-status" data-light="${beat}">${['还没学会的单词', '需要复习的单词', '已经学会的单词'][beat]}</p>`;
+    <p class="guide-demo-status" data-light="${beat}">${lightHelp[beat]}</p>`;
   if (step === 3) return `${heading('总词录', 'list')}<div class="guide-demo-word">
     ${art('guide-ticket', 'guide-demo-art')}
     <div class="guide-demo-copy"><div class="guide-demo-row"><strong lang="en">ticket</strong>
@@ -46,7 +47,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <div class="guide-demo-notes"><strong>${esc(word ? `${word.pos} ${word.meaning}` : '车票')}</strong>
         <button type="button" class="btn guide-demo-listen" data-guide-audio="term">${icon('volume-2')}听发音</button></div>
     </div></div>
-    <div class="guide-demo-row guide-demo-saved">${icon('library-big')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
+    <div class="guide-demo-row guide-demo-saved" data-saved="${Boolean(beat)}">${icon('library-big')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
   if (step === 4) {
     const title = ['地图', '复习模式'][beat] || '手帐复习';
     let content;
@@ -384,11 +385,37 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   const book = catalog.find(item => item.id === chosen) || catalog[0];
   let manual = false;
   let wrong = false;
+  let currentBeat = 0;
+  let pointed;
   let flightCleanup;
   let pocketAnimation;
   let pocketAnimations = [];
   let stopTicketLayout;
   const timers = [];
+  const pulses = new WeakMap();
+  const pulse = control => {
+    if (!motion) return;
+    pulses.get(control)?.cancel();
+    pulses.set(control, control.animate([
+      { scale: '1', easing: 'cubic-bezier(.2,.74,.28,1)' },
+      { scale: '.94', offset: 115 / 405, easing: 'cubic-bezier(.333333,1.266667,.666667,1)' },
+      { scale: '1' }
+    ], { duration: 405 }));
+  };
+  const clearPoint = () => {
+    pointed?.removeAttribute('data-guide-point');
+    pointed = undefined;
+  };
+  const pointAt = beat => {
+    const options = [...panel.querySelectorAll(`[data-guide-beat="${beat}"]`)].filter(control => !control.disabled);
+    const control = step === 2 ? options.find(item => item.hasAttribute('data-light'))
+      : step === 4 && beat === 3 ? options.find(item => item.dataset.guideWrong === 'false') : options[0];
+    if (!control) return;
+    clearPoint();
+    pointed = control;
+    control.setAttribute('data-guide-point', '');
+    pulse(control);
+  };
   const paint = () => {
     for (const canvas of panel.querySelectorAll('.guide-stamp')) {
       const glyph = canvas.dataset.stamp;
@@ -450,6 +477,33 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
       { duration: duration * .4, delay: duration * .2, easing: 'ease-in-out', fill: 'both' }));
   };
   const show = beat => {
+    clearPoint();
+    currentBeat = beat;
+    if (step === 2) {
+      const lamp = panel.querySelector('button.guide-lamp');
+      lamp.dataset.guideBeat = (beat + 1) % 3;
+      lamp.querySelector('.lamp-face').dataset.color = lights[beat][0];
+      for (const control of panel.querySelectorAll('.guide-lights button')) {
+        control.setAttribute('aria-pressed', String(Number(control.dataset.light) === beat));
+      }
+      const status = panel.querySelector('.guide-demo-status');
+      status.dataset.light = beat;
+      status.textContent = lightHelp[beat];
+      pulse(lamp);
+      return;
+    }
+    if (step === 3) {
+      const bookmark = panel.querySelector('[data-guide-beat]');
+      const saved = beat > 0;
+      bookmark.dataset.guideBeat = saved ? 0 : 1;
+      bookmark.setAttribute('aria-pressed', String(saved));
+      bookmark.setAttribute('aria-label', saved ? '取消示范书签' : '试着收藏 ticket');
+      const status = panel.querySelector('.guide-demo-saved');
+      status.dataset.saved = String(saved);
+      status.querySelector('span').textContent = saved ? 'ticket · 1 词' : '0 词';
+      pulse(bookmark);
+      return;
+    }
     const previousBeat = Number(panel.querySelector('.guide-ticket-viewport')?.dataset.open === 'true');
     const pocketChange = step === 5 && ((beat === 3 && previousBeat === 0) || (beat === 2 && previousBeat === 1));
     const before = pocketChange ? captureTicketScene(panel, !previousBeat, true) : null;
@@ -481,7 +535,6 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   panel.addEventListener('click', event => {
     const audio = event.target.closest('[data-guide-audio]');
     if (audio) {
-      manual = true;
       if (word) speak(word, 'term');
       return;
     }
@@ -489,12 +542,15 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     if (!control) return;
     manual = true;
     if (control.dataset.guideWrong != null) wrong = control.dataset.guideWrong === 'true';
-    show(Number(control.dataset.guideBeat));
-    panel.querySelector('[data-guide-beat]:not(:disabled)')?.focus({ preventScroll: true });
+    const beat = Number(control.dataset.guideBeat);
+    playCue(step === 2 ? `lamp-${lights[beat][0]}` : step === 3 ? (beat ? 'bookmark-in' : 'bookmark-out') : 'choice-tap');
+    show(beat);
+    if (step >= 4) panel.querySelector('[data-guide-beat]:not(:disabled)')?.focus({ preventScroll: true });
   });
   const cleanup = () => {
     stopMotion();
     timers.forEach(clearTimeout);
+    clearPoint();
     flightCleanup?.();
     pocketAnimations.forEach(animation => animation.cancel());
     panel.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
@@ -521,9 +577,14 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   const beats = { 2: [1650, 1650], 3: [700], 4: [420, 790, 640, 660], 5: [1800, 1800, 1600], 6: [540, 700, 950] }[step];
   let delay = 380;
   beats.forEach((duration, index) => {
-    delay += duration + 260;
+    const next = index + 1;
+    delay += duration;
     timers.push(setTimeout(() => {
-      if (panel.isConnected && !manual && !panel.contains(document.activeElement)) show(index + 1);
+      if (panel.isConnected && !manual && next === currentBeat + 1) pointAt(next);
+    }, delay));
+    delay += 260;
+    timers.push(setTimeout(() => {
+      if (panel.isConnected && !manual) show(next);
     }, delay));
   });
   return cleanup;
