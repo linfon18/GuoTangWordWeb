@@ -228,7 +228,7 @@ export function mediaIndex(folder) {
   return json(`data/${folder}-packs.json`);
 }
 
-export async function wordIllustrations(pictures) {
+export async function wordIllustrations(pictures, { allowUnknown = true } = {}) {
   const [standalone, packed, full] = await Promise.all([
     json('data/standalone-art.json').then(keys => new Set(keys)).catch(() => null),
     mediaIndex('Art').then(result => result.index).catch(() => null),
@@ -240,9 +240,9 @@ export async function wordIllustrations(pictures) {
     if (key.startsWith('drawing-')) return Object.hasOwn(pictures, key) ? key : '';
     if (key.includes('/')) {
       if (Object.hasOwn(packed || {}, key) || Object.hasOwn(full || {}, key)) return key;
-      return (!packed || !full) && word.art ? key : '';
+      return allowUnknown && (!packed || !full) && word.art ? key : '';
     }
-    return standalone?.has(key) || (!standalone && word.art) ? key : '';
+    return standalone?.has(key) || (allowUnknown && !standalone && word.art) ? key : '';
   };
 }
 

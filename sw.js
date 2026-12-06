@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v185';
+const shell = 'fructose-shell-v186';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -7,7 +7,7 @@ const files = [
   'app/reference.js', 'app/journal.js', 'app/harbor.js', 'app/check-in.js', 'app/tickets.js', 'app/ticket-flight.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/station-layout.js',
   'app/android-backup.js', 'app/android-export.js', 'app/thanks.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
   'app/album.js', 'app/album-curl.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js',
-  'data/ArtFull-packs.json', 'data/standalone-art.json', 'data/meanings.json', 'data/review-art.json', 'data/guide-tickets.json',
+  'data/Art-packs.json', 'data/ArtFull-packs.json', 'data/standalone-art.json', 'data/meanings.json', 'data/review-art.json', 'data/guide-tickets.json',
   'assets/icons.svg', 'assets/icon-192.png', 'assets/icon-512.png',
   'assets/Art/cover.webp', 'assets/Art/route-junior.webp', 'assets/Art/route-primary.webp', 'assets/Art/map-junior.webp', 'assets/Art/jacket-junior.webp',
   'assets/Art/jacket-primary.webp', 'assets/Art/jacket-custom.webp', 'assets/Art/bookmark-guide-G.webp', 'assets/Art/guide-mail.webp', 'assets/Art/guide-ticket.webp',

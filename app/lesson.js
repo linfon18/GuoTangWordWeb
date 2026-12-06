@@ -1,5 +1,5 @@
 import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
-import { allWords, json, reviewArtKey, wordCardArt, wordPhonetic, wordsAt } from './data.js';
+import { allWords, json, reviewArtKey, wordCardArt, wordIllustrations, wordPhonetic, wordsAt } from './data.js';
 import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link } from './ui.js';
 import { lightPicker } from './travel.js';
 
@@ -402,8 +402,22 @@ export function grade(value, direct) {
   return lesson.answer;
 }
 
-function finishWord(lesson, word, correct) {
+async function studyPicture(lesson, word) {
   const firstResolved = !lesson.priorResolved && !Object.keys(lesson.results).length;
+  let candidates = firstResolved ? lesson.queue : [word];
+  if (firstResolved && lesson.receiptWords) {
+    const queuedWords = new Map(lesson.queue.map(item => [wordKey(item.book, item.id), item]));
+    candidates = lesson.receiptWords.map(item => queuedWords.get(wordKey(item.book, item.id)));
+  }
+  const illustration = await wordIllustrations(state.pictures, { allowUnknown: false });
+  const picture = candidates.find(candidate => {
+    const key = illustration(candidate);
+    return key && key !== 'jacket-custom';
+  });
+  return picture && (picture.sourceId || picture.id);
+}
+
+function finishWord(lesson, word, correct, picture) {
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
   state.festivalRemainder = (state.festivalRemainder + 1) % 25;
@@ -426,15 +440,7 @@ function finishWord(lesson, word, correct) {
   const dueInDays = legacyStationRound && !missed && light === 'yellow' ? 3 : undefined;
   const record = mark(word, word.book, light, { studied: true, reviewPass, dueInDays });
   if (missed) record.legacyCard.difficult = true;
-  if (!state.firstStudyWords[day]) {
-    let candidates = firstResolved ? lesson.queue : [word];
-    if (firstResolved && lesson.receiptWords) {
-      const queuedWords = new Map(lesson.queue.map(item => [wordKey(item.book, item.id), item]));
-      candidates = lesson.receiptWords.map(item => queuedWords.get(wordKey(item.book, item.id)));
-    }
-    const picture = candidates.find(candidate => candidate?.art && candidate.art !== 'jacket-custom');
-    if (picture) state.firstStudyWords[day] = picture.sourceId || picture.id;
-  }
+  if (picture && !state.firstStudyWords[day]) state.firstStudyWords[day] = picture;
   if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
     if (correct && light === 'blue' && lesson.wordCount == null) record.lastPassDay = day;
     reviewed.add(term);
@@ -509,9 +515,17 @@ export function reconcileLesson(lesson) {
   return updated;
 }
 
-function advance(lesson, correct) {
-  const word = lesson.queue[lesson.position];
+async function advance(lesson, correct) {
+  const { position, answer } = lesson;
+  const word = lesson.queue[position];
   const key = wordKey(word.book, word.id);
+  const resolves = lesson.wordCount == null || (correct &&
+    !lesson.queue.slice(position + 1).some(next => wordKey(next.book, next.id) === key));
+  let picture;
+  if (resolves && !state.firstStudyWords[dateKey()]) {
+    picture = await studyPicture(lesson, word);
+    if (state.resume !== lesson || lesson.position !== position || lesson.answer !== answer) return;
+  }
   if (lesson.wordCount != null) {
     if (!correct) {
       markMissedAnswer(word, word.book, { advanced: true, light: missedLight(lesson, key) });
@@ -519,11 +533,9 @@ function advance(lesson, correct) {
       const written = ['spell', 'dictation'].includes(retry.questionKind);
       lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });
     }
-    if (!lesson.queue.slice(lesson.position + 1).some(next => wordKey(next.book, next.id) === key)) {
-      finishWord(lesson, word, !lesson.attempts[key]);
-    }
+    if (resolves) finishWord(lesson, word, !lesson.attempts[key], picture);
   } else {
-    finishWord(lesson, word, correct);
+    finishWord(lesson, word, correct, picture);
     if (!correct && !lesson.attempts[key]) {
       lesson.attempts[key] = 1;
       lesson.queue.push(word);
@@ -567,7 +579,7 @@ export function enterQuiz() {
 }
 
 export function nextQuestion() {
-  if (state.resume.answer) advance(state.resume, state.resume.answer.correct);
+  if (state.resume?.answer) return advance(state.resume, state.resume.answer.correct);
 }
 
 export function dailyReviewWords(words, book, { includeReviewed = false } = {}) {

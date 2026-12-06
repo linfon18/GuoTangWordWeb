@@ -1344,7 +1344,7 @@ async function act(element) {
     await turnWord(async () => {
       const key = wordKey(current.book, current.id);
       const alreadyResolved = Object.hasOwn(lesson.results, key);
-      nextQuestion();
+      await nextQuestion();
       if (lesson.finishedOn && lesson.station && !lesson.legacyStation) {
         const { book, stations, terms } = await awardStations(lesson.book);
         const row = stations.find(row => row.id === lesson.station);
