@@ -850,6 +850,9 @@ html:has(.word-turn-overlay) { overflow-x: clip; }
   display: grid; align-content: start; gap: 4px; min-height: 84px; border-radius: 18px;
   padding: 10px 13px; color: var(--ink); line-height: 1.3; font-size: 18px;
 }
+.portrait-lesson :is(.option > strong, .quiz-reply > span, .feedback-given) {
+  min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+}
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .portrait-lesson .option:enabled {
     transform: scale(1);
