@@ -1635,7 +1635,8 @@ async function previewRestore(read) {
     const text = await read();
     if (!text) throw new Error('本机没有可恢复的副本');
     const envelope = JSON.parse(text);
-    const android = envelope?.format === androidArchiveFormat;
+    const android = envelope?.format === androidArchiveFormat ||
+      (typeof envelope?.payload === 'string' && typeof envelope?.sha256 === 'string');
     const imported = android ? await decodeAndroidBackup(envelope) : null;
     const backup = decodeBackup(imported ? JSON.stringify(imported.data) : text);
     if (android && backup.settings.phonetics === undefined && state.settings.phonetics !== undefined) {

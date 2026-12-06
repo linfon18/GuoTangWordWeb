@@ -29,24 +29,37 @@ export async function androidArchiveChecksum(payload) {
 }
 
 async function unpack(archive) {
+  if (archive.format !== androidArchiveFormat) {
+    throw new Error('请选择果糖单词导出的 JSON 旅行存档。词表 CSV 不能恢复进度。');
+  }
   if (archive.version !== 1 || typeof archive.payload !== 'string' ||
-      typeof archive.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(archive.sha256)) {
-    throw new Error('安卓旅行存档版本不兼容');
+      typeof archive.sha256 !== 'string') {
+    throw new Error('存档版本不兼容，请更新果糖单词。');
   }
   if (!globalThis.crypto?.subtle) throw new Error('请通过 HTTPS 或本机预览验证安卓旅行存档');
   const actual = await androidArchiveChecksum(archive.payload);
-  if (actual !== archive.sha256) throw new Error('安卓旅行存档校验失败');
-  const payload = JSON.parse(archive.payload);
+  if (actual !== archive.sha256) throw new Error('文件校验失败');
+  let payload;
+  try {
+    payload = JSON.parse(archive.payload);
+  } catch (error) {
+    throw new Error('请选择果糖单词导出的 JSON 旅行存档。', { cause: error });
+  }
   const library = payload?.library;
-  if (library?.format !== 6 || !['progress', 'journals', 'changes'].every(key => isObject(library[key])) ||
-      !isObject(payload.preferences) || !isObject(payload.pictures)) throw new Error('安卓词库存档格式不兼容');
+  if (!isObject(library)) throw new Error('请选择果糖单词导出的 JSON 旅行存档。');
+  if (library.format !== 6) throw new Error('词库版本不兼容，请更新果糖单词。');
+  if (!['progress', 'journals', 'changes'].every(key => isObject(library[key])) ||
+      !isObject(payload.preferences) || !isObject(payload.pictures) ||
+      !Number.isSafeInteger(payload.created) || typeof payload.edition !== 'string') {
+    throw new Error('请选择果糖单词导出的 JSON 旅行存档。');
+  }
   return payload;
 }
 
 function nativeLayout(payload, archive) {
   if (payload.stationLayout === currentStationLayout) return currentStationLayout;
   if (payload.stationLayout === 'android-small-stations') return 'android-small-stations';
-  if (payload.stationLayout) throw new Error('安卓存档的站点版本不兼容');
+  if (payload.stationLayout) throw new Error('站点版本不兼容，请更新果糖单词。');
   // Match the older Android envelope detection used by TravelArchive.decode().
   const outerKeys = Object.keys(archive);
   const libraryKeys = Object.keys(payload.library);
@@ -261,8 +274,8 @@ export async function decodeAndroidBackup(archive) {
   const { library } = payload;
   const layout = nativeLayout(payload, archive);
   const catalog = new Set((await books()).map(book => book.id));
-  const edition = payload.edition || library.activeBook;
-  if (!catalog.has(edition)) throw new Error('找不到安卓存档对应的词书');
+  const edition = payload.edition;
+  if (!catalog.has(edition)) throw new Error('找不到存档对应的词书');
   const saved = Object.create(null);
   const custom = Object.create(null);
   const bookChanges = Object.create(null);
