@@ -1,7 +1,7 @@
 import { json } from './data.js';
 import { currentStationLayout, mapStudyDrafts } from './store.js';
 
-export async function upgradeStationLayout(save) {
+export async function upgradeStationLayout(save, { migrateDrafts = true } = {}) {
   if (save.stationLayout === currentStationLayout) return false;
   const layouts = await json('data/station-layout.json');
   const priorStations = save.stations;
@@ -42,13 +42,15 @@ export async function upgradeStationLayout(save) {
       tickets[id] = { ...ticket, id: direct ? destination : ticket.id, destination };
     }
   }
-  const drafts = mapStudyDrafts(save, draft => {
-    if (!draft?.station) return draft ?? null;
-    const { book, station } = draft;
-    if (!layouts[book]) return draft;
-    return { ...draft, station: layouts[book].legacy[station] || station, legacyStation: station };
-  });
-  Object.assign(save, drafts);
+  if (migrateDrafts) {
+    const drafts = mapStudyDrafts(save, draft => {
+      if (!draft?.station) return draft ?? null;
+      const { book, station } = draft;
+      if (!layouts[book]) return draft;
+      return { ...draft, station: layouts[book].legacy[station] || station, legacyStation: station };
+    });
+    Object.assign(save, drafts);
+  }
   save.stations = stations;
   save.stampActors = stampActors;
   save.albumPictures = albumPictures;

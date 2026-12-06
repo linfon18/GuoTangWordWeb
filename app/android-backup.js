@@ -1,6 +1,7 @@
 import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID, wordIllustrations } from './data.js';
 import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
+import { upgradeStationLayout } from './station-layout.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
 
@@ -176,6 +177,71 @@ function draftSources(journal) {
 
 const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
   'receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
+
+function mergeLegacyDrafts(target, source) {
+  for (const field of draftFields) {
+    const incoming = source[field];
+    if (!isObject(incoming)) continue;
+    const current = target[field];
+    if (!isObject(current)) {
+      target[field] = incoming;
+      continue;
+    }
+    if (JSON.stringify(current) === JSON.stringify(incoming)) continue;
+    for (const key of ['wordIDs', 'missed', 'recovered', 'auditIDs']) {
+      if (Array.isArray(incoming[key])) current[key] = [...new Set([...list(current[key]), ...incoming[key]])];
+    }
+    if (isObject(incoming.reviewEditions)) {
+      current.reviewEditions = { ...current.reviewEditions, ...incoming.reviewEditions };
+    }
+    if (Array.isArray(current.queue) && Array.isArray(incoming.queue)) {
+      current.queue = current.queue.concat(incoming.queue);
+      current.total = (current.total ?? current.count ?? 0) + (incoming.total ?? incoming.count ?? 0);
+      current.resolved = (current.resolved ?? current.done ?? 0) + (incoming.resolved ?? incoming.done ?? 0);
+    } else if (!field.toLowerCase().includes('round')) {
+      current.count = Math.max(current.count, list(current.wordIDs).length);
+    }
+  }
+}
+
+function migrateLegacyDrafts(journal, stations, historic) {
+  const destinations = new Map();
+  for (const station of stations.values()) {
+    for (const id of station.words) {
+      if (!destinations.has(id)) destinations.set(id, station.id);
+    }
+  }
+  const remap = drafts => {
+    for (const field of draftFields) {
+      const draft = drafts?.[field];
+      if (!isObject(draft)) continue;
+      const firstID = list(draft.wordIDs)[0] || list(draft.queue)[0]?.id;
+      draft.chapter = destinations.get(firstID) ?? historic?.legacy[draft.chapter] ?? draft.chapter;
+    }
+  };
+  remap(journal);
+  remap(journal.pausedReview);
+  if (!isObject(journal.parked)) return;
+  const parked = Object.create(null);
+  for (const [key, draft] of entries(journal.parked)) {
+    if (!isObject(draft)) continue;
+    remap(draft);
+    const chapter = draftFields.map(field => draft[field]?.chapter).find(value => value > 0) ?? Number(key);
+    if (!parked[chapter]) parked[chapter] = draft;
+    else mergeLegacyDrafts(parked[chapter], draft);
+  }
+  const chapter = (journal.round || journal.receipt)?.chapter;
+  if (parked[chapter]) {
+    const active = { round: journal.round, receipt: journal.receipt,
+      interruptedRound: journal.savedRoundBeforeReview, interruptedReceipt: journal.savedReceiptBeforeReview };
+    mergeLegacyDrafts(active, parked[chapter]);
+    Object.assign(journal, { round: active.round, receipt: active.receipt,
+      savedRoundBeforeReview: active.interruptedRound, savedReceiptBeforeReview: active.interruptedReceipt });
+    delete parked[chapter];
+  }
+  journal.parked = parked;
+}
+
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
 const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
 const volumeWord = (edition, id) => edition?.ids.get(id) || edition?.retired?.get(id);
@@ -191,15 +257,14 @@ function draftWords(draft, book, byBook, recovered) {
   return words;
 }
 
-function importRound(round, book, byBook, byStation, historic) {
+function importRound(round, book, byBook, byStation) {
   const steps = list(round.queue);
   const total = round.total ?? round.count;
   const resolved = round.resolved ?? round.done;
   const chapter = round.chapter;
   const review = round.reviewing ?? round.review;
   const station = review ? null : chapter;
-  const destination = historic[book]?.legacy[chapter] || chapter;
-  const group = byStation.get(book)?.get(destination);
+  const group = byStation.get(book)?.get(chapter);
   if (!steps.length || !Number.isSafeInteger(total) || !Number.isSafeInteger(resolved) ||
       resolved < 0 || resolved >= total || typeof review !== 'boolean' || (!review && !group)) return null;
 
@@ -278,14 +343,13 @@ function importRound(round, book, byBook, byStation, historic) {
   };
 }
 
-function validateDraft(draft, book, byBook, byStation, historic) {
+function validateDraft(draft, book, byBook, byStation) {
   if (!isObject(draft)) return;
   for (const field of draftFields) {
     const value = draft[field];
     if (!isObject(value)) continue;
     const chapter = value.chapter;
-    const destination = historic[book]?.legacy[chapter] || chapter;
-    if (!Number.isSafeInteger(chapter) || !byStation.get(book)?.has(destination)) {
+    if (!Number.isSafeInteger(chapter) || !byStation.get(book)?.has(chapter)) {
       throw new Error('站点不存在');
     }
     const round = field.toLowerCase().includes('round');
@@ -342,13 +406,12 @@ function archivedTicket(book, archive, byBook, byStation) {
   };
 }
 
-function importReceipt(receipt, book, byBook, byStation, historic, study) {
+function importReceipt(receipt, book, byBook, byStation, study) {
   const issuedAt = timestamp(receipt.issuedMillis) || timestamp(receipt.issued);
   const finishedOn = day(receipt.issued) || day(receipt.issuedMillis);
   const review = receipt.reviewing ?? receipt.review;
   const { chapter, count } = receipt;
-  const destination = historic[book]?.legacy[chapter] || chapter;
-  const group = byStation.get(book)?.get(destination);
+  const group = byStation.get(book)?.get(chapter);
   const legacy = !review && Object.hasOwn(receipt, 'legacyTitle');
   const legacyTicket = legacy ? archivedTicket(book, receipt, byBook, byStation) : undefined;
   if (!finishedOn || typeof review !== 'boolean' || !Number.isSafeInteger(count) || count < 1 ||
@@ -587,10 +650,11 @@ export async function decodeAndroidBackup(archive) {
 
   const historic = layout !== currentStationLayout ? await json('data/station-layout.json') : {};
   for (const [book, journal] of journals) {
-    validateDraft(journal, book, byBook, byStation, historic);
-    validateDraft(journal?.pausedReview, book, byBook, byStation, historic);
+    if (layout !== currentStationLayout && isObject(journal)) migrateLegacyDrafts(journal, ticketStations.get(book), historic[book]);
+    validateDraft(journal, book, byBook, byStation);
+    validateDraft(journal?.pausedReview, book, byBook, byStation);
     for (const [, draft] of entries(journal?.parked)) {
-      validateDraft(draft, book, byBook, byStation, historic);
+      validateDraft(draft, book, byBook, byStation);
     }
   }
   const visitWord = (term, book, chapter, pictured = false) => {
@@ -723,8 +787,8 @@ export async function decodeAndroidBackup(archive) {
   const convert = (book, round, receipt, valid = () => true) => {
     const source = isObject(round) ? round : receipt;
     if (!isObject(source)) return null;
-    const draft = source === round ? importRound(round, book, byBook, byStation, historic)
-      : importReceipt(receipt, book, byBook, byStation, historic, study);
+    const draft = source === round ? importRound(round, book, byBook, byStation)
+      : importReceipt(receipt, book, byBook, byStation, study);
     if (!draft || !valid(draft)) return null;
     importedDrafts.add(source);
     return draft;
@@ -740,8 +804,7 @@ export async function decodeAndroidBackup(archive) {
       .map(([key, draft]) => {
         const chapter = Number(key);
         if (!Number.isSafeInteger(chapter) || chapter <= 0 || String(chapter) !== key) return null;
-        const active = convert(book, draft?.round, draft?.receipt, value => draftChapter(value) ===
-          (value.dailyReview ? historic[book]?.legacy[chapter] || chapter : chapter));
+        const active = convert(book, draft?.round, draft?.receipt, value => draftChapter(value) === chapter);
         if (active?.dailyReview) {
           const interrupted = convert(book, draft.interruptedRound, draft.interruptedReceipt);
           if (interrupted) active.interruptedDraft = interrupted;
@@ -824,18 +887,17 @@ export async function decodeAndroidBackup(archive) {
     notices.push('部分练习或结算');
   }
   if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
-  return {
-    data: {
-      version: 1, book: edition, stationLayout: layout, guideComplete: true,
-      saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
-      androidCustom: customSource.length ? { order: customSource.map(word => word.id), retired } : undefined,
-      earlierCounts: library.earlierCounts,
-      reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
-      checkInWords, checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
-      festivalRemainder: library.festivalRemainder,
-      ...currentDrafts, bookDrafts,
-      settings: preferences(library, payload.preferences, pictures)
-    },
-    notices
+  const data = {
+    version: 1, book: edition, stationLayout: layout, guideComplete: true,
+    saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
+    androidCustom: customSource.length ? { order: customSource.map(word => word.id), retired } : undefined,
+    earlierCounts: library.earlierCounts,
+    reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
+    checkInWords, checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
+    festivalRemainder: library.festivalRemainder,
+    ...currentDrafts, bookDrafts,
+    settings: preferences(library, payload.preferences, pictures)
   };
+  await upgradeStationLayout(data, { migrateDrafts: false });
+  return { data, notices };
 }
