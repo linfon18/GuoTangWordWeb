@@ -48,6 +48,7 @@ let wordShelf;
 let wordCatalog;
 let openTicket;
 let stopAlbum;
+let albumReturn;
 let stopTicketList;
 let ticketListScroll;
 let stopTicketPocket;
@@ -184,6 +185,14 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   const previousMonth = page === 'journal' && arg === 'days' && monthDirection &&
     !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
     ? main.querySelector('.month-pages > .month-grid')?.cloneNode(true) : null;
+  const albumRoute = page === 'journal' && arg === 'album';
+  const returningAlbum = page === 'journal' && !arg && main.querySelector('.album-view') ? albumReturn : undefined;
+  if (albumRoute) {
+    const rail = main.querySelector('.journal-albums');
+    if (rail) albumReturn = { left: rail.scrollLeft, top: window.scrollY };
+  } else {
+    albumReturn = undefined;
+  }
   const openingPocket = page === 'journal' && arg === 'tickets' && !extra && Boolean(main.querySelector('.journal-pocket'));
   const closingPocket = page === 'journal' && !arg && Boolean(main.querySelector('.ticket-cabinet'));
   if (openingPocket) pocketScroll = window.scrollY;
@@ -330,6 +339,10 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       markup = journalHome(catalog, await atlas(), pocket.markup);
       setup = () => {
         drawJournalCovers(main);
+        if (returningAlbum) {
+          main.querySelector('.journal-albums').scrollLeft = returningAlbum.left;
+          window.scrollTo({ top: returningAlbum.top, behavior: 'instant' });
+        }
         stopTicketPocket = setupTicketPocket(main, pocket.faces);
         if (closingPocket) {
           restorePocketScroll(main, pocketScroll);

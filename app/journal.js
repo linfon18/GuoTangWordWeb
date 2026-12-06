@@ -50,7 +50,7 @@ export function journalHome(catalog, atlas, pocket) {
       <div class="journal-week-days">${days}</div>
       <div class="journal-week-foot">${checkIn}</div>
     </section>
-    <div class="journal-albums" aria-label="旅行集章册">${albums}</div>
+    <div class="journal-albums" role="group" aria-label="旅行集章册">${albums}</div>
     ${pocket}
   </div>`;
 }
@@ -68,7 +68,7 @@ export function drawJournalCovers(root) {
     if (!context) continue;
     context.scale(ratio, ratio);
     context.lineWidth = .55;
-    context.strokeStyle = '#ffffff26';
+    context.strokeStyle = '#ffe4a024';
     for (let index = 0; index < 5; index++) {
       const radius = (.39 + index * .085) * 116;
       context.beginPath();

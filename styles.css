@@ -1113,24 +1113,34 @@ html[data-theme="dark"] .journal-week {
 .journal-check-in-print .icon { display: block; width: 9px; height: 9px; margin: 1px 0 0 auto; }
 .journal-albums { display: flex; gap: 11px; padding: 3px 1px 6px; overflow-x: auto; scrollbar-width: none; }
 .journal-album {
-  position: relative; isolation: isolate; flex: 0 0 116px; height: 164px; padding: 5px 7px 5px 5px;
+  position: relative; isolation: isolate; flex: 0 0 116px; height: 164px; padding: 5px 7px 10px 5px;
   overflow: hidden; border-radius: 6px; text-align: center; color: #f7d69b;
-  background: linear-gradient(90deg, transparent 5%, #0003 5% 10%, transparent 10%) var(--album);
-  box-shadow: 0 2px 4px #0003;
+  background: linear-gradient(90deg, transparent 5%, #00000030 5% 10%, transparent 10%) var(--album);
+  box-shadow: 0 3px 5px #0003;
 }
 .journal-album-stock { position: absolute; z-index: -1; inset: 0; width: 116px; height: 164px; }
+.journal-album::before {
+  content: ""; position: absolute; inset: 0 auto 4px 0; width: 10px; pointer-events: none;
+  background: linear-gradient(90deg, #00000090, #00000018 28%, #ffffff5b 46%, #00000035 62%, transparent);
+}
 .journal-album::after {
-  content: ""; position: absolute; z-index: -1; inset: 4px 0 4px auto; width: 3px;
-  border-radius: 1px; background: repeating-linear-gradient(90deg, #f7e9cc 0 1px, #b6a589 1px 2px);
+  content: ""; position: absolute; inset: auto 0 0; height: 6px; pointer-events: none;
+  border-radius: 3px;
+  background:
+    linear-gradient(#faf5e8, #faf5e8) 3px 1px / calc(100% - 5px) 1px no-repeat,
+    linear-gradient(#afaa9d, #afaa9d) 3px 2.2px / calc(100% - 5px) .65px no-repeat,
+    linear-gradient(#e7dfcb, #e7dfcb) center top / calc(100% - 2px) 4.2px no-repeat,
+    var(--album);
 }
 .journal-album-label {
   display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
-  border: 1px solid #f7d69b80; border-radius: 2px; font-size: 12px; font-weight: 700; line-height: 1.22;
+  padding: 5px 4px; border: 1px solid #8a754e88; border-radius: 2px;
+  font-size: 12px; font-weight: 700; line-height: 1.22;
 }
 .journal-album-label strong { margin-top: 3px; font-size: 16px; }
 .journal-album-label small { font-size: 10px; }
 .journal-album-label small:last-child { margin-top: 8px; font-size: 11px; }
-.journal-album-mark { display: block; width: 36px; height: 36px; margin-top: 6px; }
+.journal-album-mark { display: block; width: 40px; height: 36px; margin-top: 6px; object-fit: contain; }
 .journal-calendar {
   --calendar-paper: #fffdfa;
   --calendar-studied: #e7f0fc;
