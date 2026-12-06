@@ -1,4 +1,4 @@
-import { createAlbumCurl } from './album-curl.js';
+import { createAlbumCurl, drawAlbumPaper } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { tapFeedback } from './sound.js';
@@ -42,6 +42,9 @@ export function setupAlbum(root, book, design, stations) {
   const filters = Array.from(view.querySelectorAll('[data-album="filter"]'));
   const controller = new AbortController();
   const { signal } = controller;
+  const paperObserver = new ResizeObserver(entries => {
+    for (const { target } of entries) drawAlbumPaper(target);
+  });
   const code = design?.code || book.id.toUpperCase();
   const color = albumColor(design).slice(1);
   const ink = [0, 2, 4].map(offset => parseInt(color.slice(offset, offset + 2), 16));
@@ -98,11 +101,12 @@ export function setupAlbum(root, book, design, stations) {
     const sheet = document.createElement('section');
     sheet.className = 'album-leaf';
     sheet.dataset.count = rows.length;
+    sheet.dataset.edition = book.id;
     sheet.classList.toggle('mirrored', mirrored);
-    sheet.classList.toggle('primary', book.id === 'primary');
     sheet.classList.toggle('three-offset', index % 3 === 0);
-    sheet.innerHTML = `<small class="album-sheet-index">${esc(code)} &nbsp; / &nbsp; ${number(index + 1)}</small>
-      ${rows.map((row, index) => {
+    sheet.innerHTML = `<div class="album-inner"><canvas class="album-paper" aria-hidden="true"></canvas>
+      <small class="album-sheet-index">${esc(code)}   /   ${number(index + 1)}</small>
+      ${rows.length ? rows.map((row, index) => {
         const stamp = stamped(row);
         const date = new Date(state.stations[wordKey(book.id, row.id)]);
         const label = stamp ? `${code} · ${number(row.id)}` : number(row.id);
@@ -112,7 +116,7 @@ export function setupAlbum(root, book, design, stations) {
           <div class="album-caption">${stamp ? '<canvas aria-hidden="true"></canvas>' : ''}<strong>${esc(label)}</strong>
             <h2>${esc(row.title)}</h2><small>${stamp ? (Number.isFinite(date.valueOf()) ? dateKey(date).replaceAll('-', '.') : '') : '待盖章'}</small></div>
         </article>`;
-      }).join('') || '<p class="album-empty">还没有收集到印章</p>'}`;
+      }).join('') : '<p class="album-empty">还没有收集到印章</p>'}</div>`;
     Promise.all(rows.map(async row => {
       const info = await station(row);
       return { info, word: await pictureWord(row, info) };
@@ -134,14 +138,23 @@ export function setupAlbum(root, book, design, stations) {
       decorateImages(sheet);
       sheet.dispatchEvent(new Event('album-content'));
     });
+    paperObserver.observe(sheet.firstElementChild);
     return sheet;
+  }
+
+  function discardSheet(sheet) {
+    paperObserver.unobserve(sheet.firstElementChild);
+    releaseImages(sheet);
+    const paper = sheet.querySelector('.album-paper');
+    paper.width = paper.height = 0;
+    sheet.remove();
   }
 
   function showPage(index) {
     endTurn(false);
-    for (const sheet of pager.children) releaseImages(sheet);
+    for (const sheet of Array.from(pager.children)) discardSheet(sheet);
     page = index;
-    pager.replaceChildren(createSheet(page));
+    pager.append(createSheet(page));
     syncPageNumber();
   }
 
@@ -167,8 +180,7 @@ export function setupAlbum(root, book, design, stations) {
     curl?.stop();
     const keep = commit ? other : current;
     const discard = commit ? current : other;
-    releaseImages(discard);
-    discard.remove();
+    discardSheet(discard);
     keep.inert = false;
     if (commit) page = target;
     syncPageNumber();
@@ -362,7 +374,8 @@ export function setupAlbum(root, book, design, stations) {
   return () => {
     controller.abort();
     endTurn(false);
-    for (const sheet of pager.children) releaseImages(sheet);
+    for (const sheet of Array.from(pager.children)) discardSheet(sheet);
+    paperObserver.disconnect();
     if (dialog.open && dialog.dataset.view === dialogType) dialog.close();
   };
 }

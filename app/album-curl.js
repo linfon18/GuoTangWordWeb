@@ -1,5 +1,66 @@
 const strips = 96;
 
+function paintPaper(context, edition, ink, width, height) {
+  const horizontal = y => { context.moveTo(0, y); context.lineTo(width, y); };
+  const vertical = x => { context.moveTo(x, 0); context.lineTo(x, height); };
+  context.save();
+  context.strokeStyle = ink;
+  context.globalAlpha = 33 / 255;
+  context.lineWidth = .68;
+  context.beginPath();
+  if (edition === 'primary') {
+    for (let y = 22; y < height; y += 56) {
+      for (let offset = 0; offset < 32; offset += 8) horizontal(y + offset);
+    }
+  } else if (['junior', 'cet6', 'ielts'].includes(edition)) {
+    for (let offset = 0; offset < 70; offset += 10) {
+      context.moveTo(.62 * width + offset, 0);
+      context.bezierCurveTo(.51 * width + offset, .17 * height, .85 * width, .10 * height + offset, width, .23 * height + offset);
+      context.moveTo(0, .77 * height + offset);
+      context.quadraticCurveTo(.28 * width - offset, .78 * height + offset, .43 * width - offset, height);
+    }
+  } else if (['postgrad', 'tem8', 'senior'].includes(edition)) {
+    for (let y = 18; y < height; y += 17) horizontal(y);
+    vertical(16);
+  } else {
+    for (let y = 8; y < height; y += 14) horizontal(y);
+    for (let x = 8; x < width; x += 14) vertical(x);
+  }
+  context.stroke();
+  if (edition === 'primary') {
+    context.beginPath();
+    vertical(19);
+    context.globalAlpha = 1;
+    context.strokeStyle = '#d84e422b';
+    context.lineWidth = 1;
+    context.stroke();
+  }
+  context.beginPath();
+  context.moveTo(.12 * width, .42 * height);
+  context.bezierCurveTo(.25 * width, .82 * height, .63 * width, .20 * height, .72 * width, .55 * height);
+  context.quadraticCurveTo(.81 * width, .72 * height, .93 * width, .72 * height);
+  context.strokeStyle = ink;
+  context.globalAlpha = 71 / 255;
+  context.lineWidth = 1.4;
+  context.setLineDash([2, 5]);
+  context.stroke();
+  context.restore();
+}
+
+export function drawAlbumPaper(inner) {
+  const canvas = inner.querySelector('.album-paper');
+  const width = inner.clientWidth;
+  const height = inner.clientHeight;
+  if (!width || !height) return;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  context.scale(canvas.width / width, canvas.height / height);
+  paintPaper(context, inner.parentElement.dataset.edition, getComputedStyle(inner).color, width, height);
+}
+
 function project(x, fold, radius) {
   const distance = x - fold;
   if (distance <= 0) return x;
@@ -61,9 +122,9 @@ function paintPhoto(context, photo, origin, ink) {
     context.filter = 'none';
   }
   if (photo.matches('button')) {
-    context.translate(0, -height / 2);
+    context.translate(0, -height / 2 - 1);
     context.rotate(5 * Math.PI / 180);
-    context.globalAlpha = .81;
+    context.globalAlpha = 207 / 255;
     context.fillStyle = ink;
     context.fillRect(-21.5, -4, 43, 8);
     context.globalAlpha = 1;
@@ -76,7 +137,7 @@ function paintPhoto(context, photo, origin, ink) {
       context.lineTo(x + 8, 4);
     }
     context.lineWidth = 2;
-    context.strokeStyle = '#fff8';
+    context.strokeStyle = '#ffffff80';
     context.stroke();
   }
   context.restore();
@@ -92,18 +153,15 @@ function snapshot(sheet, bitmap, width, height) {
   const paper = getComputedStyle(sheet);
   context.fillStyle = paper.backgroundColor;
   context.fillRect(0, 0, width, height);
-  context.fillStyle = paper.color;
-  context.globalAlpha = .13;
-  for (let y = 23; y < height; y += 24) context.fillRect(0, y, width, 1);
-  context.globalAlpha = 1;
-  if (sheet.classList.contains('primary')) {
-    context.fillStyle = getComputedStyle(sheet, '::before').borderLeftColor;
-    context.fillRect(19, 0, 1, height);
-  }
+  context.save();
+  context.translate(0, -sheet.scrollTop);
+  paintPaper(context, sheet.dataset.edition, paper.color, width, sheet.firstElementChild.clientHeight);
+  context.restore();
   for (const photo of sheet.querySelectorAll('.album-photo')) paintPhoto(context, photo, origin, paper.color);
   for (const stamp of sheet.querySelectorAll('.album-caption canvas')) {
     const { left, top, width, height } = stamp.getBoundingClientRect();
-    context.drawImage(stamp, left - origin.left, top - origin.top, width, height);
+    const size = Math.min(width, height);
+    context.drawImage(stamp, left - origin.left + (width - size) / 2, top - origin.top + (height - size) / 2, size, size);
   }
   for (const element of sheet.querySelectorAll('.album-sheet-index, .album-caption :is(strong, h2, small), .album-empty')) {
     paintText(context, element, origin);
@@ -185,11 +243,13 @@ export function createAlbumCurl(pager, sheet, forwards) {
   };
   sheet.addEventListener('album-content', refresh);
   sheet.addEventListener('load', refresh, true);
+  sheet.addEventListener('scroll', refresh);
   return {
     render,
     stop() {
       sheet.removeEventListener('album-content', refresh);
       sheet.removeEventListener('load', refresh, true);
+      sheet.removeEventListener('scroll', refresh);
       sheet.classList.remove('album-leaf-curling');
       surface.remove();
       surface.width = surface.height = bitmap.width = bitmap.height = 0;

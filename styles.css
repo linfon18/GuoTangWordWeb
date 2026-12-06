@@ -1260,13 +1260,13 @@ html[data-theme="dark"] .journal-week {
 .album-emblem canvas { display: block; width: 19px; height: 19px; }
 .album-volume {
   display: grid; grid-template-rows: auto minmax(315px, 1fr) auto; min-height: max(419px, calc(100dvh - 188px));
-  overflow: hidden; padding: 0 3px 0 6px; background: var(--album); color: #fff; border-radius: 8px;
+  overflow: hidden; padding: 0 3px 0 6px; background: var(--album); color: #fff; border-radius: 13px;
 }
 .album-heading {
   min-height: 62px; display: grid; grid-template-columns: 41px minmax(0, 1fr) max-content;
   align-items: center; gap: 8px; padding: 9px 10px;
 }
-.album-heading canvas { display: block; width: 41px; height: 41px; }
+.album-heading canvas { display: block; width: 41px; height: 44px; object-fit: contain; }
 .album-heading span { display: block; color: #f7d69b; font-size: 12px; font-weight: 700; }
 .album-heading h1 { margin: 0; font-size: 20px; line-height: 1.15; overflow-wrap: anywhere; }
 .album-heading > strong { font-size: 13px; }
@@ -1281,23 +1281,22 @@ html[data-theme="dark"] .journal-week {
 .album-curl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-leaf-curling { visibility: hidden; }
 .album-leaf {
-  position: absolute; inset: 0; overflow: hidden;
-  background: repeating-linear-gradient(transparent 0 23px, color-mix(in srgb, var(--album) 13%, transparent) 23px 24px) #faf4e7;
+  position: absolute; inset: 0; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain;
+  background: #faf4e7;
   color: var(--album);
 }
+.album-inner { position: relative; height: 100%; }
 :root[data-theme="dark"] .album-leaf { background-color: #e9dfca; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] .album-leaf { background-color: #e9dfca; }
 }
-.album-leaf.primary::before {
-  position: absolute; content: ""; left: 19px; top: 0; bottom: 0; border-left: 1px solid #d88a7770;
-}
-.album-sheet-index { position: absolute; top: 6px; left: 13px; font: 700 11px monospace; }
+.album-paper { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.album-sheet-index { position: absolute; top: 6px; left: 13px; font: 700 11px monospace; white-space: pre; }
 .album-empty { position: absolute; inset: 0; display: grid; place-content: center; font-size: 17px; color: #726f69; }
 .album-clipping {
   position: absolute; top: var(--clipping-y, 49%); left: var(--clipping-x, 50%); transform: translate(-50%, -50%);
   width: var(--clipping-width, 87%); height: var(--clipping-height, 66%); padding: 10px 12px;
-  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: 6px;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.3fr); align-items: center;
   container-type: size;
 }
 .album-clipping.picture-first { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
@@ -1314,20 +1313,20 @@ html[data-theme="dark"] .journal-week {
 .album-leaf.mirrored .album-clipping { left: calc(100% - var(--clipping-x, 50%)); }
 .album-photo, .album-caption { grid-row: 1; min-width: 0; }
 .album-photo {
-  position: relative; display: block; width: 100%; width: min(100%, 150cqh); justify-self: center;
-  height: auto; max-height: min(100%, 191px); aspect-ratio: 3 / 2;
+  position: relative; display: block; width: 100%;
+  height: max(1px, min(calc(100cqh - 5px), calc(37.681159cqw + 6px)));
   grid-column: 2; padding: 3px; border: 0; background: #fff; transform: rotate(var(--photo-angle, -5deg));
   box-shadow: 0 2px 4px #0003;
 }
 .album-photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .album-clipping:not(.stamped) img { filter: grayscale(1); }
 .album-clipping.stamped .album-photo::before {
-  position: absolute; content: ""; z-index: 1; width: 43px; height: 8px; top: -4px; left: calc(50% - 21.5px);
-  background: repeating-linear-gradient(135deg, transparent 0 5px, #fff8 5px 7px), color-mix(in srgb, var(--album) 81%, transparent);
+  position: absolute; content: ""; z-index: 1; width: 43px; height: 8px; top: -5px; left: calc(50% - 21.5px);
+  background: repeating-linear-gradient(45deg, transparent 0 2.95px, #ffffff80 2.95px 4.95px), color-mix(in srgb, var(--album) 81.18%, transparent);
   transform: rotate(5deg);
 }
 .album-caption { display: grid; place-content: center; justify-items: center; grid-column: 1; text-align: center; line-height: 1.15; }
-.album-caption canvas { width: 54px; height: 54px; }
+.album-caption canvas { width: min(61px, 100%); height: 54px; object-fit: contain; }
 .album-caption strong { font: 700 24px/1.05 monospace; color: #74716a; }
 .album-caption h2 { margin: 0; color: #726f69; font: 700 14px/1.2 Georgia, "Songti SC", SimSun, serif; overflow-wrap: anywhere; }
 .album-caption small { margin-top: 2px; color: #88847a; font-size: 11px; font-weight: 700; }
@@ -1352,7 +1351,7 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
 .album-page-choices label:focus-within { background: var(--mint); }
 .album-page-choices input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--leaf); cursor: pointer; }
 .album-picture-choices .phonetic { color: var(--muted); font-size: 12px; }
-@media (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px) {
   .album-leaf[data-count="3"] .album-caption canvas { width: 36px; height: 36px; }
 }
 @media (orientation: landscape) and (max-height: 560px) {
@@ -1365,10 +1364,15 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
   .album-heading > strong { grid-column: 2; }
   .album-pagination { grid-area: 2 / 1; grid-template-columns: 41px minmax(0, 1fr) 41px; }
   .album-pager { grid-area: 1 / 2 / 3 / 3; }
+  .album-photo { width: min(100%, calc((100cqh - 5px) * 1.5)); justify-self: center; }
 }
 @media (orientation: portrait) {
-  body[data-view="album"] main { padding: calc(5px + env(safe-area-inset-top)) 12px calc(76px + env(safe-area-inset-bottom)); }
-  body[data-view="album"] .album-volume { min-height: max(419px, calc(100dvh - 142px - env(safe-area-inset-top) - env(safe-area-inset-bottom))); }
+  body[data-page="journal"][data-view="album"] main { padding: calc(5px + env(safe-area-inset-top)) 12px calc(76px + env(safe-area-inset-bottom)); }
+  body[data-view="album"] .album-volume {
+    grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0;
+    height: max(250px, calc(100dvh - 133px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+  .album-inner { min-height: 315px; }
   dialog[data-view="album-picture"] {
     width: min(100%, 560px); margin: auto auto 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
     border-radius: 8px 8px 0 0;
