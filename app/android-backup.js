@@ -392,10 +392,13 @@ export async function decodeAndroidBackup(archive) {
     const word = findTerm(term, record.origin) || { book: record.origin, id: `imported-${term}`, term };
     if (!term) throw new Error('安卓存档含有空的熟悉度词条');
     const key = ensureRecord(word);
+    const due = day(record.due);
     Object.assign(records[key], {
       origin: record.origin,
       light: record.light,
-      due: day(record.due) || null,
+      due: due || null,
+      androidDue: due && typeof record.due === 'number' ? record.due : undefined,
+      androidLevel: Number.isInteger(record.level) && record.level >= 0 && record.level <= 100 ? record.level : undefined,
       updated: timestamp(record.updatedAt),
       previewOnly: record.previewOnly === true,
       manuallyMastered: typeof record.manuallyMastered === 'boolean' ? record.manuallyMastered : undefined,
