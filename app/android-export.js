@@ -329,7 +329,7 @@ async function makeArchive(state, editions) {
       const { book } = word;
       if (!historyChapters.has(book)) {
         const chapters = new Map();
-        for (const row of await readGroups(book)) {
+        for (const row of await groups(book, { includeRemoved: true }).catch(() => [])) {
           for (const id of row.words) {
             const nativeID = idFor(book, id);
             if (!chapters.has(nativeID)) chapters.set(nativeID, row.id);

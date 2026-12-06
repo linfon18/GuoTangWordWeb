@@ -1,4 +1,4 @@
-import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
+import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID } from './data.js';
 import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 
@@ -589,10 +589,10 @@ export async function decodeAndroidBackup(archive) {
   const visitWord = (term, book, chapter) => {
     const original = Number(chapter);
     const station = historic[book]?.legacy[original] ?? original;
-    const row = byStation.get(book)?.get(station);
-    const ids = byBook.get(book)?.ids;
+    const row = ticketStations.get(book)?.get(station);
+    const volume = byBook.get(book);
     for (const id of row?.words || []) {
-      const word = ids?.get(id);
+      const word = ticketWord(volume, id);
       if (word && familiarityKey(word) === term) return word;
     }
     return findTermInBook(term, book);
@@ -745,9 +745,41 @@ export async function decodeAndroidBackup(archive) {
   }
   const currentDrafts = bookDrafts[edition];
   delete bookDrafts[edition];
+  const unresolved = new Set();
+  for (const words of importedHistory.values()) {
+    for (const [term, word] of words) {
+      if (!word) unresolved.add(term);
+    }
+  }
+  const fallbacks = new Map();
+  for (const book of new Set([edition, ...catalog])) {
+    if (!unresolved.size) break;
+    if (byBook.has(book)) {
+      for (const term of unresolved) {
+        const word = findTermInBook(term, book);
+        if (!word) continue;
+        fallbacks.set(term, word);
+        unresolved.delete(term);
+      }
+      continue;
+    }
+    const index = (await json('data/mastery-index.json').catch(() => ({})))[book];
+    const locations = index ? await baseGroups(book).catch(() => []) : [];
+    const files = new Set();
+    for (const [position, row] of locations.entries()) {
+      if (!index[row.id]?.some(term => unresolved.has(term))) continue;
+      const paths = row.shards ? row.shards.map(shard => `data/books/${book}/${shard}.json`) : [groupPath(book, position)];
+      for (const path of paths) files.add(path);
+    }
+    const pages = await Promise.all([...files].map(path => json(path).catch(() => [])));
+    for (const word of pages.flat().concat(bookChanges[book]?.extras || [])) {
+      const term = familiarityKey(word);
+      if (unresolved.delete(term)) fallbacks.set(term, { ...word, book });
+    }
+  }
   for (const [date, words] of importedHistory) {
     days[date] = [...words].map(([term, word]) =>
-      ensureRecord(word || findTerm(term, edition) || { id: `imported-${term}`, term, book: edition }));
+      ensureRecord(word || fallbacks.get(term) || { id: `imported-${term}`, term, book: edition }));
   }
   if (journals.some(([, journal]) => draftSources(journal).some(source =>
     draftFields.some(field => source[field] && !importedDrafts.has(source[field]))))) {

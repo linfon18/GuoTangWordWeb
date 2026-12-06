@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v159';
+const shell = 'fructose-shell-v160';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
