@@ -326,6 +326,7 @@ function importRound(round, book, byBook, byStation) {
   const receiptWords = original.length >= total ? original.map(({ book, id, recovered }) => ({ book, id, recovered })) : undefined;
   return {
     book, station, type: review ? 'review' : onCard ? 'learn' : 'quiz', dailyReview: review,
+    applyDailyReviewLimit: review ? round.dailyReview === true : undefined,
     reviewChapter: review ? group?.id : undefined,
     modern: round.modern === true,
     stationPractice: round.stationPractice === true,

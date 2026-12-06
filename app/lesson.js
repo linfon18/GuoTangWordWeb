@@ -453,7 +453,8 @@ function finishLesson(lesson) {
 
 export function reconcileLesson(lesson) {
   if (!lesson || lesson.finishedOn || lesson.wordCount == null) return lesson;
-  const done = lesson.dailyReview ? reviewedToday() : new Set();
+  const applyDailyReviewLimit = lesson.dailyReview && lesson.applyDailyReviewLimit !== false;
+  const done = applyDailyReviewLimit ? reviewedToday() : new Set();
   const remaining = state.settings.goal - done.size;
   const seen = new Set();
   const dropped = new Set();
@@ -465,7 +466,7 @@ export function reconcileLesson(lesson) {
     seen.add(key);
     const removed = state.bookChanges[word.book]?.removed.includes(word.id) ||
       (word.book === 'custom' && retired.has(word.sourceId || word.id));
-    const reviewed = lesson.dailyReview && (done.has(familiarityKey(word)) || accepted >= remaining);
+    const reviewed = applyDailyReviewLimit && (done.has(familiarityKey(word)) || accepted >= remaining);
     const record = familiarity(word);
     const audit = lesson.type === 'review' && lesson.auditKeys?.includes(key) &&
       state.settings.auditBlue === true && !record?.manuallyMastered;

@@ -144,7 +144,8 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
   }
   const chapter = reviewing ? reviewStation(ownerRows, draft).id : station;
   return {
-    chapter, reviewing, modern: draft.modern !== false, dailyReview: reviewing, stationPractice: draft.stationPractice ?? isStation,
+    chapter, reviewing, modern: draft.modern !== false,
+    dailyReview: reviewing && draft.applyDailyReviewLimit !== false, stationPractice: draft.stationPractice ?? isStation,
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
     auditIDs: auditIDs.size ? [...auditIDs] : undefined,
     selectedID, spelling: ['spell', 'dictation'].includes(queue[0].kind) ? draft.spelling : undefined,
