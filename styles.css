@@ -218,8 +218,8 @@ blockquote .icon-btn { position: absolute; top: 7px; right: 5px; }
 [data-widget-frame="0"] .widget-preview-content { padding: 11px; }
 [data-widget-frame="0"] .widget-preview-word { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 0; padding: 7px; border-radius: 5px; color: #242322; background: #fff3d8; transform: rotate(-3deg); }
 [data-widget-frame="0"] .widget-preview-copy strong { font: 700 23px/1.1 Georgia, serif; }
-[data-widget-frame="0"] .widget-preview-caption, [data-widget-frame="2"] .widget-preview-caption { color: #285867; }
-[data-widget-frame="1"] .widget-preview-word { display: block; }
+[data-widget-frame="2"] .widget-preview-caption { color: #285867; white-space: pre; }
+[data-widget-frame="1"] .widget-preview-word { display: block; padding: 0; border: 0; border-radius: 6px; color: inherit; background: none; }
 [data-widget-frame="1"] .widget-preview-art { position: absolute; inset: 0; border-radius: 6px; }
 [data-widget-frame="1"] .widget-preview-copy { height: 100%; justify-content: flex-end; align-items: center; padding: 6px; background: linear-gradient(transparent 37%, #000c); }
 [data-widget-frame="1"] .widget-preview-copy > * { max-width: 100%; }
@@ -232,12 +232,12 @@ blockquote .icon-btn { position: absolute; top: 7px; right: 5px; }
 :is([data-widget-frame="3"], [data-widget-frame="6"]) .widget-preview-word { display: block; }
 :is([data-widget-frame="3"], [data-widget-frame="6"]) .widget-preview-art { position: absolute; inset: 0; }
 :is([data-widget-frame="3"], [data-widget-frame="6"]) .widget-preview-copy { height: 100%; padding: 9px 28% 9px 13px; background: linear-gradient(90deg, #000d, #0009 44%, transparent); }
-[data-widget-frame="4"] .widget-preview-content { padding: 31px 0 0; }
-[data-widget-frame="4"] .widget-preview-word { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 49fr) minmax(0, 51fr); gap: 0; }
+[data-widget-frame="4"] .widget-preview-content { padding: 0; }
+[data-widget-frame="4"] .widget-preview-word { grid-template-columns: minmax(0, 1fr); grid-template-rows: 31px minmax(0, 49fr) minmax(0, 51fr); gap: 0; }
+.widget-preview-field { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 14px; font-size: 15px; }
+.widget-preview-field [lang="en"] { color: #ffd799; font-size: 10px; }
 [data-widget-frame="4"] .widget-preview-copy { border-top: 1px solid #a79366; padding: 6px 16px; }
 [data-widget-frame="4"] .widget-preview-copy strong { font-size: 32px; }
-[data-widget-frame="4"] .widget-preview-caption { position: absolute; top: 0; }
-[data-widget-frame="4"] .widget-preview-copy strong { margin-top: 12px; }
 [data-widget-frame="5"] .widget-preview-content { border-block: 5px dotted #f9db9e; margin: 5px 11px 3px; padding: 3px 0; }
 .widget-preview-empty { display: grid; gap: 7px; align-content: center; height: 100%; padding: 8px; text-align: center; }
 .widget-preview-empty strong { font-size: 18px; }

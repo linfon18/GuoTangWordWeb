@@ -285,26 +285,34 @@ function widgetWord(word, index, side, phonetics, book, chapterByWord) {
   const artKey = (word.art || word.id) === 'junior-13' ? 'junior-13-horns' : word.art || word.id;
   const back = index === 1 && side === 1;
   const showMeaning = index !== 1 && !(index === 3 && side === 1);
-  const chapter = chapterByWord.get(word.id);
-  return `<div class="widget-preview-word">
+  const title = index === 3 ? book.label : index === 2 ? 'AIR MAIL    ➤' : widgetLabels[index];
+  const tag = index === 1 ? 'button' : 'div';
+  const flip = index === 1 ? ` type="button" data-widget-control="flip" data-widget-index="1"
+      aria-label="${back ? '点击卡片看单词' : '点击卡片翻看释义'}"` : '';
+  const dictionary = index === 4;
+  const chapter = String(chapterByWord.get(word.id) || 0).padStart(2, '0');
+  return `<${tag} class="widget-preview-word"${flip}>
+    ${dictionary ? `<div class="widget-preview-field"><span>${title}</span><span lang="en">FIELD NOTES / ${chapter}</span></div>` : ''}
     ${artKey ? art(artKey, 'widget-preview-art') : ''}
-    <div class="widget-preview-copy">
-      <span class="widget-preview-caption">${esc(index === 3 ? book.label : widgetLabels[index])}${index === 4 && chapter ? ` · 第 ${chapter} 站` : ''}</span>
+    <span class="widget-preview-copy">
+      ${index !== 0 && !dictionary ? `<span class="widget-preview-caption">${esc(title)}</span>` : ''}
       <strong lang="${back ? 'zh' : 'en'}">${esc(back ? word.meaning : word.term)}</strong>
+      ${back ? `<span lang="en">${esc(word.term)}</span>` : ''}
       ${ipa && !back ? `<span class="widget-preview-phonetic" lang="en">/${esc(ipa)}/</span>` : ''}
       ${showMeaning ? `<span data-widget-meaning>${esc(index === 2 ? [word.pos, word.meaning].filter(Boolean).join(' ') : word.meaning)}</span>` : ''}
-      ${[2, 3, 4].includes(index) ? `<small lang="en">${esc(word.example || '')}</small><small>${esc(word.translation || '')}</small>` : ''}
-    </div>
-  </div>`;
+      ${[2, 3, 4].includes(index) && word.example ? `<small lang="en">${esc(word.example)}</small>` : ''}
+      ${[2, 3, 4].includes(index) && showMeaning && word.translation ? `<small data-widget-translation>${esc(word.translation)}</small>` : ''}
+    </span>
+  </${tag}>`;
 }
 
-function widgetLesson(lesson, side) {
+function widgetLesson(lesson, index, side) {
   const reading = lesson?.readings?.[side];
   if (!reading) return '<div class="widget-preview-empty"><strong>暂无课程内容</strong></div>';
   return `<div class="widget-preview-word">
     ${reading.art ? art(reading.art, 'widget-preview-art') : ''}
     <div class="widget-preview-copy">
-      <span class="widget-preview-caption">${esc(reading.tab || lesson.key)}</span>
+      <span class="widget-preview-caption">${widgetLabels[index]}</span>
       <strong lang="en">${esc(reading.term || lesson.key)}</strong>
       <span>${esc(reading.meaning)}</span>
       <small lang="en">${esc(reading.example)}</small>
@@ -370,7 +378,7 @@ async function widgetGalleryView(book) {
     let body;
     let controls = '';
     if (card.kind === 'lesson') {
-      body = widgetLesson(item, side);
+      body = widgetLesson(item, index, side);
       controls = (item?.readings || []).slice(0, 3).map((reading, tab) =>
         `<button ${buttonAttrs('tab')} data-widget-side="${tab}" aria-pressed="${tab === side}">${esc(reading.tab)}</button>`).join('');
     } else if (card.kind === 'ticket') {
@@ -384,7 +392,7 @@ async function widgetGalleryView(book) {
     } else {
       body = widgetWord(item, index, side, phonetics, book, chapterByWord);
       if (item && index === 1) controls = `<button ${buttonAttrs('flip')}>${side ? '看单词' : '翻看释义'} ${icon('rotate-ccw')}</button>`;
-      if (item && index === 3) controls = `<button ${buttonAttrs('flip')}>${side ? '显示释义' : '隐藏释义'}</button>`;
+      if (item && index === 3) controls = `<button ${buttonAttrs('flip')} aria-label="${side ? '显示释义' : '隐藏释义'}">${side ? '显示' : '隐藏'}</button>`;
     }
     return `<div class="widget-preview-content" data-widget-content="${index}">${body}</div>
       ${controls ? `<div class="widget-preview-controls">${controls}</div>` : ''}`;
