@@ -1143,19 +1143,20 @@ html[data-theme="dark"] .journal-week {
 .journal-album-mark { display: block; width: 40px; height: 36px; margin-top: 6px; object-fit: contain; }
 .journal-calendar {
   --calendar-paper: #fffdfa;
-  --calendar-studied: #e7f0fc;
-  --calendar-selected: #205792;
+  --calendar-studied: #e7f4ff;
+  --calendar-selected: #195495;
   --calendar-selected-ink: #fff;
+  --calendar-weekend: #b22c3a;
   width: min(100%, 620px); margin-inline: auto;
 }
 :root[data-theme="dark"] .journal-calendar {
-  --calendar-paper: #24262c; --calendar-studied: #283e58;
-  --calendar-selected: #9ec7fb; --calendar-selected-ink: #152435;
+  --calendar-paper: #2a2e35; --calendar-studied: #1e344a;
+  --calendar-selected: #89c6ff; --calendar-selected-ink: #000; --calendar-weekend: #ff9aa4;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .journal-calendar {
-    --calendar-paper: #24262c; --calendar-studied: #283e58;
-    --calendar-selected: #9ec7fb; --calendar-selected-ink: #152435;
+    --calendar-paper: #2a2e35; --calendar-studied: #1e344a;
+    --calendar-selected: #89c6ff; --calendar-selected-ink: #000; --calendar-weekend: #ff9aa4;
   }
 }
 .calendar {
@@ -1163,23 +1164,22 @@ html[data-theme="dark"] .journal-week {
   box-shadow: 0 3px 8px #0002; background: var(--calendar-paper);
 }
 .calendar-head {
-  padding: 3px 13px 8px; border-bottom: 3px solid #ff9b2c; color: #fff;
-  background: linear-gradient(135deg, #a4232e, #e0452e 57%, #ba2926);
+  padding: 3px 13px; border-bottom: 3px solid #ff9b2c; color: #fff;
+  background: linear-gradient(to bottom right, #a4232e, #e0452e, #ba2926);
 }
-.calendar-rings { height: 18px; display: flex; align-items: center; justify-content: space-around; }
-.calendar-rings i { width: 8px; height: 14px; border: 2px solid #fff8; border-radius: 5px; background: #601a2b; }
-.calendar-heading { display: flex; align-items: center; gap: 7px; }
+.calendar-rings { height: 18px; display: flex; justify-content: space-between; padding-inline: 1px; }
+.calendar-rings canvas { display: block; width: 14px; height: 18px; }
+.calendar-heading { display: flex; align-items: center; }
 .calendar-pick {
   flex: 1; min-width: 0; display: grid; justify-items: start; gap: 1px;
   border: 0; background: none; padding: 0; text-align: start; color: inherit;
 }
 .calendar-pick:focus-visible, .calendar-arrows .icon-btn:focus-visible { outline-color: #fff; }
-.calendar-pick small { display: flex; gap: 4px; align-items: center; font-size: 13px; font-weight: 700; }
-.calendar-pick .icon { width: 13px; height: 13px; }
+.calendar-pick small { font-size: 13px; font-weight: 700; }
 .calendar-pick strong { font-size: 34px; line-height: 1.14; }
 .calendar-reaction { width: 48px; height: 48px; object-fit: contain; transform: rotate(-7deg); }
 .calendar-arrows {
-  display: flex; border: 1px solid #fff5; border-radius: 22px; background: #0003;
+  display: flex; border-radius: 22px; background: #0003; box-shadow: inset 0 0 0 1px #ffffff50;
 }
 .calendar-arrows .icon-btn { width: 39px; height: 40px; border: 0; background: transparent; color: inherit; }
 .month-pages { position: relative; }
@@ -1193,11 +1193,11 @@ html[data-theme="dark"] .journal-week {
   content: ""; position: absolute; inset: 0 0 auto; height: 38px; opacity: var(--tear-sheen, 0);
   background: linear-gradient(169deg, #0006, #fffb 10px, #fff0 36px);
 }
-.month-grid .weekday, .month-grid .day { display: grid; place-content: center; text-align: center; }
+.month-grid .weekday, .month-grid .day { display: grid; place-content: center; text-align: center; font-weight: 700; }
 .month-grid .weekday { color: var(--muted); font-size: 13px; }
-.month-grid .weekday:nth-child(6), .month-grid .weekday:nth-child(7) { color: #d65a55; }
+.month-grid .weekday:nth-child(6), .month-grid .weekday:nth-child(7) { color: var(--calendar-weekend); }
 .month-grid .day { min-width: 0; border-radius: 10px; line-height: 1.1; font-size: 16px; }
-.month-grid .day small { margin-top: 2px; font-size: 12px; }
+.month-grid .day small { font-size: inherit; }
 .month-grid .day.studied { background: var(--calendar-studied); font-size: 14px; }
 .month-grid .day[aria-current="date"] { background: var(--calendar-selected); color: var(--calendar-selected-ink); }
 .month-grid .day:focus-visible { outline-offset: -2px; }

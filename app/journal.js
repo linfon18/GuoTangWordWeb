@@ -1,9 +1,10 @@
-import { dateKey, playerAvatar, state, streak, studyDayCount } from './store.js';
+import { dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
 import { portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
+const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
 
 function journalCheckIn(label, day, count, origin) {
   const date = new Date(`${day}T12:00:00`);
@@ -81,6 +82,35 @@ export function drawJournalCovers(root) {
   }
 }
 
+export function drawCalendarRings(root) {
+  const ratio = Math.min(devicePixelRatio || 1, 3);
+  for (const ring of root.querySelectorAll('.calendar-rings canvas')) {
+    ring.width = Math.round(14 * ratio);
+    ring.height = Math.round(18 * ratio);
+    const context = ring.getContext('2d');
+    if (!context) continue;
+    context.scale(ring.width / 14, ring.height / 18);
+    context.fillStyle = '#662323';
+    context.beginPath();
+    context.ellipse(10, 13.5, 4, 3.5, 0, 0, Math.PI * 2);
+    context.fill();
+    const metal = context.createLinearGradient(2, 1, 11, 16);
+    metal.addColorStop(0, '#fff3cf');
+    metal.addColorStop(.5, '#f5c168');
+    metal.addColorStop(1, '#bb7432');
+    context.strokeStyle = metal;
+    context.lineWidth = 4;
+    context.lineCap = 'round';
+    context.beginPath();
+    context.ellipse(7, 11, 5, 9, 0, 188 * Math.PI / 180, 334 * Math.PI / 180);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(11.5, 7);
+    context.lineTo(11.5, 13);
+    context.stroke();
+  }
+}
+
 function calendarView(selection) {
   const today = dateKey();
   const input = selection || calendarSelection || today;
@@ -127,7 +157,13 @@ function calendarView(selection) {
   }).join('');
   const count = studyDayCount(key);
   const records = state.days[key] || [];
-  const words = records.map(id => state.records[id]).filter(Boolean);
+  const words = records.map(id => state.records[id]).filter(word => typeof word?.term === 'string')
+    .map(word => ({ word, sortKey: familiarityKey(word).toLowerCase() }))
+    .sort((first, second) => {
+      if (first.sortKey === second.sortKey) return 0;
+      return first.sortKey < second.sortKey ? -1 : 1;
+    })
+    .map(({ word }) => word);
   const missing = records.filter(id => !state.records[id]).map(term => `<p>${esc(term)}</p>`).join('');
   const recordList = records.length
     ? `${words.length ? wordRows(words) : ''}${missing}`
@@ -137,10 +173,10 @@ function calendarView(selection) {
       <a href="#journal" class="icon-btn" aria-label="旅行手帐" title="返回">${icon('arrow-left')}</a><h1>学习日历</h1>
     </header>
     <section class="calendar">
-      <div class="calendar-head"><div class="calendar-rings" aria-hidden="true">${'<i></i>'.repeat(4)}</div>
+      <div class="calendar-head"><div class="calendar-rings" aria-hidden="true">${'<canvas></canvas>'.repeat(8)}</div>
         <div class="calendar-heading">
           <button type="button" class="calendar-pick" data-action="calendar-pick/${key.slice(0, 7)}-01" aria-label="选择日期">
-            <small>${year} 年 ${icon('chevron-down')}</small><strong>${month + 1}月</strong>
+            <small>${year} 年 ﹀</small><strong>${monthNames[month]}</strong>
           </button>
           ${art('reaction-good', 'calendar-reaction')}
           <div class="calendar-arrows">${turn(-1, '上个月', 'chevron-left')}${turn(1, '下个月', 'chevron-right')}</div>

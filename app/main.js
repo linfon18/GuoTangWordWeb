@@ -10,7 +10,7 @@ import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
+import { drawCalendarRings, drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -391,7 +391,10 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         drawTicketMark(main, detail.glyph);
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
-    } else if (page === 'journal') markup = journalView(arg, extra);
+    } else if (page === 'journal') {
+      markup = journalView(arg, extra);
+      if (arg === 'days') setup = () => drawCalendarRings(main);
+    }
     else if (page === 'settings') {
       const savedBooks = await offlineBooks().catch(() => []);
       const needsVoice = savedBooks.length > 0 && (await missingOfflineVoice().catch(() => [])).length > 0;
