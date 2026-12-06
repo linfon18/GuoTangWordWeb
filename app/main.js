@@ -1829,7 +1829,7 @@ document.addEventListener('click', event => {
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
       if (action === 'finish') {
         playCue(control.classList.contains('check-in-return') ? 'paper-turn' : 'paper-open');
-      } else if (action === 'start' && control.id === 'station-start') {
+      } else if (action === 'review-start' || (action === 'start' && control.id === 'station-start')) {
         playCue('paper-turn');
       } else {
         playCue(control.matches('.map-today-action, .atlas-continue') ||
