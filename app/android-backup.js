@@ -72,8 +72,18 @@ function nativeLayout(payload, archive) {
 }
 
 function preferences(library, settings, pictures) {
+  if (!['system', 'light', 'dark'].includes(settings.appearance) ||
+      ![0.85, 1, 1.15].includes(settings.rate)) {
+    throw new Error('外观或语速设置无效');
+  }
+  for (const key of ['autoread', 'sentences', 'effects', 'haptics', 'reduce']) {
+    if (typeof settings[key] !== 'boolean') throw new Error('安卓存档偏好设置无效');
+  }
+  if (settings.phonetics != null && typeof settings.phonetics !== 'boolean') {
+    throw new Error('音标设置无效');
+  }
   const result = {
-    theme: ['system', 'light', 'dark'].includes(settings.appearance) ? settings.appearance : 'system',
+    theme: settings.appearance,
     rate: normalizeReadingRate(settings.rate),
     autoplay: settings.autoread !== false,
     sentences: settings.sentences !== false,
@@ -91,7 +101,9 @@ function preferences(library, settings, pictures) {
 }
 
 function personalWord(word, book, pictures) {
-  if (!isObject(word) || typeof word.id !== 'string' || typeof word.term !== 'string' || !word.id || !word.term.trim()) {
+  const fields = ['id', 'term', 'pos', 'meaning', 'cue', 'symbol', 'actor', 'example', 'translation',
+    'review', 'reviewTranslation'];
+  if (!isObject(word) || fields.some(key => typeof word[key] !== 'string') || !word.id || !word.term.trim()) {
     throw new Error('安卓存档含有无效的个人词条');
   }
   const value = { id: word.id, term: word.term.trim(), book, ...wordNotes(word) };
