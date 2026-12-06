@@ -165,6 +165,94 @@ export function guideView(catalog, covers, step, chosen, replay, word, station, 
     </footer></div>`;
 }
 
+export function captureGuideDeparture(root, flight, onFinish) {
+  const page = root.querySelector('.guide-page');
+  if (!page?.animate || state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'guide-flight';
+  overlay.setAttribute('aria-hidden', 'true');
+  const snapshot = document.createElement('div');
+  snapshot.className = 'guide-flight-page';
+  snapshot.inert = true;
+  const copy = page.cloneNode(true);
+  for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
+  const canvases = page.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((canvas, index) => {
+    const source = canvases[index];
+    if (source.width && source.height) canvas.getContext('2d')?.drawImage(source, 0, 0);
+  });
+  snapshot.append(copy);
+  const mist = document.createElement('div');
+  mist.className = 'guide-flight-mist';
+  const plane = document.createElement('div');
+  plane.className = 'guide-flight-plane';
+  plane.innerHTML = `<svg viewBox="-1.04 -.82 2.08 1.64">
+    <path fill="#0f5d80" stroke="#0f5d80" stroke-width=".06" stroke-linejoin="round"
+      d="M-1 .25 .95 -.56 .28 .76 -.16 .4Z"/>
+    <path fill="#96e1f1" d="M-.83 .22 .87 -.5 -.12 .34Z"/>
+  </svg>`;
+  if (flight) overlay.append(mist);
+  overlay.append(snapshot);
+  if (flight) overlay.append(plane);
+  const layout = root.closest('.layout');
+  if (layout) layout.inert = true;
+  document.body.append(overlay);
+  copy.querySelector('.guide-scroll').scrollTop = page.querySelector('.guide-scroll').scrollTop;
+
+  const listeners = new AbortController();
+  const animations = [];
+  let timer;
+  let started = false;
+  const stop = () => {
+    clearTimeout(timer);
+    listeners.abort();
+    for (const animation of animations) animation.cancel();
+    overlay.remove();
+    if (layout) layout.inert = false;
+    onFinish();
+  };
+  function animate() {
+    if (started || listeners.signal.aborted) return;
+    started = true;
+    clearTimeout(timer);
+    listeners.abort();
+    const timing = { duration: flight ? 1360 : 360, easing: 'cubic-bezier(.25,.12,.25,1)', fill: 'both' };
+    if (flight) {
+      const smooth = value => {
+        const t = Math.max(0, Math.min(1, value));
+        return t * t * (3 - 2 * t);
+      };
+      const pages = [];
+      const clouds = [];
+      const planes = [];
+      for (let frame = 0; frame <= 40; frame++) {
+        const progress = frame / 40;
+        const fold = smooth(progress / .34);
+        const rise = smooth((progress - .19) / .81);
+        pages.push({ opacity: 1 - fold, transform: `rotate(${-7 * fold}deg) scale(${1 - .48 * fold})` });
+        clouds.push({ transform: `translateY(${2 - 123 * rise}dvh)` });
+        planes.push({
+          opacity: fold,
+          transform: `translate(${23 * rise}vw, ${-70 * rise}dvh) rotate(${-13 - 12 * progress}deg) scale(${1 + fold - .4375 * rise})`
+        });
+      }
+      animations.push(snapshot.animate(pages, timing), mist.animate(clouds, timing), plane.animate(planes, timing));
+    } else animations.push(snapshot.animate([{ opacity: 1 }, { opacity: 0 }], timing));
+    animations[0].onfinish = stop;
+  }
+  return {
+    play(terrain) {
+      if (!terrain || terrain.naturalWidth) animate();
+      else {
+        terrain.addEventListener('load', animate, { once: true, signal: listeners.signal });
+        terrain.addEventListener('error', animate, { once: true, signal: listeners.signal });
+        timer = setTimeout(animate, 1800);
+      }
+    },
+    stop
+  };
+}
+
 export function setupGuide(root, catalog, step, chosen, word, previousStep, collection = []) {
   const motion = !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const page = root.querySelector('.guide-page');

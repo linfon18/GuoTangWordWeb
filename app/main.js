@@ -16,7 +16,7 @@ import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
-import { guideView, setupGuide } from './guide.js';
+import { captureGuideDeparture, guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
@@ -43,6 +43,7 @@ const guideSessionKey = 'fructose-guide';
 let guideSession = readGuideSession();
 let visibleGuideStep;
 let stopGuide;
+let guideDeparture;
 let updateStationProgress;
 let wordShelf;
 let wordCatalog;
@@ -174,6 +175,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   const [page, arg, extra, category] = route();
+  const departingGuide = page === 'map' && document.body.dataset.page === 'guide' ? guideDeparture : null;
+  if (!departingGuide) guideDeparture?.stop();
   if (page !== 'guide') {
     if (guideSession) saveGuideSession(null);
     visibleGuideStep = undefined;
@@ -489,13 +492,13 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     }
     if (keepScroll !== true && (openingPocket || closingPocket)) window.scrollTo({ top: 0, behavior: 'instant' });
     syncStudyKeyboard();
-    if (page !== 'guide') visibleGuideStep = undefined;
     decorateImages(main);
     if (page === 'study') showMilestone(state.resume);
     else clearMilestone();
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
     if (version === renderVersion) {
+      departingGuide?.play(main.querySelector('.atlas-art'));
       if (openingAlbum && albumSurface) {
         stopBookTurn = turnBook(openingAlbum, albumSurface, true, null, () => { stopBookTurn = undefined; });
       } else if (returningAlbum && albumSurface) {
@@ -524,6 +527,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     await apply();
   } catch (error) {
     if (version !== renderVersion) return;
+    departingGuide?.stop();
     releaseImages(main);
     main.innerHTML = empty('wifi-off', navigator.onLine ? '暂时打不开这个页面' : '此页尚未下载到设备',
       `${button('重试', 'reload', 'rotate-ccw')}${link('回到地图', 'map', 'map')}`);
@@ -1261,6 +1265,7 @@ async function act(element) {
       selectBook(guideSession?.book || state.book);
       state.guideComplete = true;
       save();
+      guideDeparture = captureGuideDeparture(main, element.classList.contains('guide-next'), () => { guideDeparture = undefined; });
     }
     saveGuideSession(null);
     go(action === 'guide-close' ? 'settings' : 'map');
@@ -1956,6 +1961,7 @@ window.addEventListener('hashchange', () => {
   render(false, null, monthDirection);
 });
 window.addEventListener('pagehide', clearArrival);
+window.addEventListener('pagehide', () => guideDeparture?.stop());
 window.addEventListener('pagehide', () => stopCalendarTurn?.());
 window.addEventListener('pagehide', event => {
   if (!event.persisted) stopBookDirectory?.();
