@@ -313,6 +313,19 @@ async function makeArchive(state, editions) {
     return optionIDCache.get(book);
   };
   const historyChapters = new Map();
+  const chapterFor = async (book, id) => {
+    if (!historyChapters.has(book)) {
+      const chapters = new Map();
+      for (const row of await groups(book, { includeRemoved: true }).catch(() => [])) {
+        for (const id of row.words) {
+          const nativeID = idFor(book, id);
+          if (!chapters.has(nativeID)) chapters.set(nativeID, row.id);
+        }
+      }
+      historyChapters.set(book, chapters);
+    }
+    return historyChapters.get(book).get(id) ?? 0;
+  };
   const days = {};
   const visits = {};
   const lastDay = dateKey();
@@ -327,18 +340,8 @@ async function makeArchive(state, editions) {
         continue;
       }
       const { book } = word;
-      if (!historyChapters.has(book)) {
-        const chapters = new Map();
-        for (const row of await groups(book, { includeRemoved: true }).catch(() => [])) {
-          for (const id of row.words) {
-            const nativeID = idFor(book, id);
-            if (!chapters.has(nativeID)) chapters.set(nativeID, row.id);
-          }
-        }
-        historyChapters.set(book, chapters);
-      }
       const id = idFor(book, word.id);
-      const chapter = historyChapters.get(book).get(id) ?? 0;
+      const chapter = await chapterFor(book, id);
       const term = familiarityKey(word);
       const visitKey = wordKey(book, chapter);
       if (!byStation.has(visitKey)) byStation.set(visitKey, { bookID: book, chapter, terms: new Set() });
@@ -351,10 +354,18 @@ async function makeArchive(state, editions) {
     }
     visits[day] = [...byStation.values()].map(visit => ({ ...visit, terms: [...visit.terms] }));
     days[day] = [...new Set([...visits[day].flatMap(visit => visit.terms), ...textOnly])];
+    for (const key of state.checkInWords?.[day] || []) {
+      const word = state.records[key];
+      if (!word?.art || !ok(word.book)) continue;
+      const term = familiarityKey(word);
+      if (!days[day].includes(term)) continue;
+      const chapter = await chapterFor(word.book, idFor(word.book, word.id));
+      visits[day].push({ bookID: word.book, chapter, terms: [term] });
+    }
   }
   const portableDayPictures = selections => Object.fromEntries(Object.entries(selections).map(([day, id]) => {
     if (!id.startsWith('personal-')) return [day, id];
-    const word = (state.days[day] || []).map(key => state.records[key])
+    const word = [...(state.days[day] || []), ...(state.checkInWords?.[day] || [])].map(key => state.records[key])
       .find(word => word?.book === 'custom' && personalWordID(word) === id);
     return [day, idFor('custom', word?.sourceId || word?.id || id)];
   }));

@@ -492,14 +492,16 @@ export async function decodeAndroidBackup(archive) {
   function indexBook(book, words) {
     const ids = new Map();
     const terms = new Map();
+    const picturedTerms = new Map();
     for (const word of words) {
       const term = familiarityKey(word);
       const value = { ...word, book };
       ids.set(word.id, value);
       if (!terms.has(term)) terms.set(term, value);
+      if (word.art && !picturedTerms.has(term)) picturedTerms.set(term, value);
       if (!byTerm.has(term)) byTerm.set(term, value);
     }
-    byBook.set(book, { ids, terms });
+    byBook.set(book, { ids, terms, picturedTerms });
   }
 
   for (const book of origins) {
@@ -520,6 +522,7 @@ export async function decodeAndroidBackup(archive) {
   const customVolume = byBook.get('custom');
   customVolume.retired = new Map(retired.map(word => [word.id, word]));
   const retiredTerms = new Map(retired.map(word => [familiarityKey(word), word]));
+  const retiredPictures = new Map(retired.filter(word => word.art).map(word => [familiarityKey(word), word]));
   for (const word of customSource) {
     if (removed.has(word.id)) continue;
     const original = [...byBook.values()].map(({ ids }) => ids.get(word.id)).find(value => value?.book !== 'custom');
@@ -537,8 +540,8 @@ export async function decodeAndroidBackup(archive) {
   byStation.set('custom', customRows);
   ticketStations.set('custom', customTicketRows);
 
-  const findTermInBook = (term, book) => byBook.get(book)?.terms.get(term) ||
-    (book === 'custom' ? retiredTerms.get(term) : undefined);
+  const findTermInBook = (term, book, pictured = false) => byBook.get(book)?.[pictured ? 'picturedTerms' : 'terms'].get(term) ||
+    (book === 'custom' ? (pictured ? retiredPictures : retiredTerms).get(term) : undefined);
   const findTerm = (term, book) => findTermInBook(term, book) || byTerm.get(term);
   const ensureRecord = word => {
     const key = wordKey(word.book, word.id);
@@ -586,24 +589,27 @@ export async function decodeAndroidBackup(archive) {
       validateDraft(draft, book, byBook, byStation, historic);
     }
   }
-  const visitWord = (term, book, chapter) => {
+  const visitWord = (term, book, chapter, pictured = false) => {
     const original = Number(chapter);
     const station = historic[book]?.legacy[original] ?? original;
     const row = ticketStations.get(book)?.get(station);
     const volume = byBook.get(book);
     for (const id of row?.words || []) {
       const word = ticketWord(volume, id);
-      if (word && familiarityKey(word) === term) return word;
+      if (word && (!pictured || word.art) && familiarityKey(word) === term) return word;
     }
-    return findTermInBook(term, book);
+    return findTermInBook(term, book, pictured);
   };
   const importedHistory = new Map();
-  const study = (value, term, word) => {
+  const study = (value, term, word, picture = word?.art ? word : undefined) => {
     const date = day(value);
     if (!date || typeof term !== 'string' || !term) return;
     if (!importedHistory.has(date)) importedHistory.set(date, new Map());
     const seen = importedHistory.get(date);
-    if (!seen.get(term)) seen.set(term, word);
+    if (!seen.has(term)) seen.set(term, {});
+    const entry = seen.get(term);
+    entry.word ||= word;
+    entry.picture ||= picture;
   };
   for (const [date, terms] of entries(library.days)) {
     for (const term of list(terms)) study(date, term);
@@ -620,13 +626,18 @@ export async function decodeAndroidBackup(archive) {
     const seen = importedHistory.get(day(date));
     for (const visit of list(visits)) {
       for (const term of list(visit?.terms)) {
-        if (!hasSharedDays || seen?.has(term)) study(date, term, visitWord(term, visit.bookID, visit.chapter));
+        if (hasSharedDays && !seen?.has(term)) continue;
+        const word = visitWord(term, visit.bookID, visit.chapter);
+        const picture = word?.art ? word : visitWord(term, visit.bookID, visit.chapter, true);
+        study(date, term, word, picture);
       }
     }
   }
   for (const book of catalog) {
     for (const [date, terms] of entries(journalsByBook.get(book)?.dayEdits)) {
-      for (const [term] of entries(terms)) study(date, term, findTermInBook(term, book));
+      for (const [term] of entries(terms)) {
+        study(date, term, findTermInBook(term, book), findTermInBook(term, book, true));
+      }
     }
   }
 
@@ -746,14 +757,17 @@ export async function decodeAndroidBackup(archive) {
   const currentDrafts = bookDrafts[edition];
   delete bookDrafts[edition];
   const unresolved = new Set();
+  const unpictured = new Set();
   for (const words of importedHistory.values()) {
-    for (const [term, word] of words) {
+    for (const [term, { word, picture }] of words) {
       if (!word) unresolved.add(term);
+      if (!picture) unpictured.add(term);
     }
   }
   const fallbacks = new Map();
+  const pictureFallbacks = new Map();
   for (const book of new Set([edition, ...catalog])) {
-    if (!unresolved.size) break;
+    if (!unresolved.size && !unpictured.size) break;
     if (byBook.has(book)) {
       for (const term of unresolved) {
         const word = findTermInBook(term, book);
@@ -761,13 +775,19 @@ export async function decodeAndroidBackup(archive) {
         fallbacks.set(term, word);
         unresolved.delete(term);
       }
+      for (const term of unpictured) {
+        const picture = findTermInBook(term, book, true);
+        if (!picture) continue;
+        pictureFallbacks.set(term, picture);
+        unpictured.delete(term);
+      }
       continue;
     }
     const index = (await json('data/mastery-index.json').catch(() => ({})))[book];
     const locations = index ? await baseGroups(book).catch(() => []) : [];
     const files = new Set();
     for (const [position, row] of locations.entries()) {
-      if (!index[row.id]?.some(term => unresolved.has(term))) continue;
+      if (!index[row.id]?.some(term => unresolved.has(term) || unpictured.has(term))) continue;
       const paths = row.shards ? row.shards.map(shard => `data/books/${book}/${shard}.json`) : [groupPath(book, position)];
       for (const path of paths) files.add(path);
     }
@@ -775,11 +795,20 @@ export async function decodeAndroidBackup(archive) {
     for (const word of pages.flat().concat(bookChanges[book]?.extras || [])) {
       const term = familiarityKey(word);
       if (unresolved.delete(term)) fallbacks.set(term, { ...word, book });
+      if (word.art && unpictured.delete(term)) pictureFallbacks.set(term, { ...word, book });
     }
   }
+  const checkInWords = Object.create(null);
   for (const [date, words] of importedHistory) {
-    days[date] = [...words].map(([term, word]) =>
-      ensureRecord(word || fallbacks.get(term) || { id: `imported-${term}`, term, book: edition }));
+    days[date] = [...words].map(([term, entry]) => {
+      const word = entry.word || fallbacks.get(term) || { id: `imported-${term}`, term, book: edition };
+      const key = ensureRecord(word);
+      const picture = entry.picture || pictureFallbacks.get(term);
+      if (picture && wordKey(picture.book, picture.id) !== key) {
+        (checkInWords[date] ||= []).push(ensureRecord(picture));
+      }
+      return key;
+    });
   }
   if (journals.some(([, journal]) => draftSources(journal).some(source =>
     draftFields.some(field => source[field] && !importedDrafts.has(source[field]))))) {
@@ -793,7 +822,7 @@ export async function decodeAndroidBackup(archive) {
       androidCustom: customSource.length ? { order: customSource.map(word => word.id), retired } : undefined,
       earlierCounts: library.earlierCounts,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
-      checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
+      checkInWords, checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,
       festivalRemainder: library.festivalRemainder,
       ...currentDrafts, bookDrafts,
       settings: preferences(library, payload.preferences, pictures)

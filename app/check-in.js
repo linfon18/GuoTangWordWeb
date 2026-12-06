@@ -1,5 +1,5 @@
 import { decorateImages, json, personalWordID, wordPhonetic } from './data.js';
-import { dateKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
+import { dateKey, familiarityKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
 import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
 export function checkInView(day, settlement = false, origin = 'calendar') {
@@ -7,7 +7,12 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
   const count = studyDayCount(day);
   const consecutive = streak(new Date(`${day}T12:00:00`));
   const records = entries.map(key => state.records[key]).filter(Boolean);
-  const choices = records.filter(word => word.art && word.id).sort((a, b) => {
+  const pictured = new Map(records.filter(word => word.art && word.id).map(word => [familiarityKey(word), word]));
+  for (const key of state.checkInWords?.[day] || []) {
+    const word = state.records[key];
+    if (word?.art && word.id) pictured.set(familiarityKey(word), word);
+  }
+  const choices = [...pictured.values()].sort((a, b) => {
     const first = a.term.toLowerCase();
     const second = b.term.toLowerCase();
     return first < second ? -1 : first > second ? 1 : 0;

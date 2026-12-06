@@ -21,6 +21,7 @@ const defaults = () => ({
   bookChanges: {},
   pictures: {},
   checkInPictures: {},
+  checkInWords: {},
   firstStudyWords: {},
   hasSettled: false,
   festivalRemainder: 0,
@@ -132,6 +133,11 @@ export function decodeBackup(text) {
     for (const [day, id] of Object.entries(value[field])) {
       if (/^\d{4}-\d{2}-\d{2}$/.test(day) && typeof id === 'string') result[field][day] = id;
     }
+  }
+  for (const [day, keys] of Object.entries(value.checkInWords || {})) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(keys)) continue;
+    const pictures = keys.filter(key => typeof key === 'string' && Object.hasOwn(result.records, key) && result.records[key]?.art);
+    if (pictures.length) result.checkInWords[day] = pictures;
   }
   if (validObject(value.earlierCounts)) {
     for (const [day, count] of Object.entries(value.earlierCounts)) {
