@@ -39,7 +39,7 @@ function roundRect(x, y, width, height, radius) {
   return path;
 }
 
-function drawMarker(canvas) {
+export function drawStationMarker(canvas) {
   const { number, marker } = canvas.dataset;
   const { width, height } = canvas;
   const ctx = canvas.getContext('2d');
@@ -133,14 +133,14 @@ function drawMarker(canvas) {
 export function drawStationMarkers(root) {
   const markers = root.querySelectorAll('canvas[data-marker]');
   if (!('IntersectionObserver' in window)) {
-    markers.forEach(drawMarker);
+    markers.forEach(drawStationMarker);
     return;
   }
   const observer = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
       if (!isIntersecting) continue;
       observer.unobserve(target);
-      drawMarker(target);
+      drawStationMarker(target);
     }
   }, { rootMargin: '120px' });
   markers.forEach(marker => observer.observe(marker));

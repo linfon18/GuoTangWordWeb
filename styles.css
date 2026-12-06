@@ -694,15 +694,30 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 .guide-demo-listen { flex-shrink: 0; min-height: 36px; padding-inline: 9px; background: #e8f2ff; border: 0; color: #195390; font-size: 14px; }
 .guide-demo-saved { padding-bottom: 0; margin-top: 4px; }
 .guide-demo-saved[data-saved="true"] span { color: #195495; }
-.guide-review-banner, .guide-review-map { position: relative; overflow: hidden; height: 128px; border-radius: 12px; background: #f3f4f4; }
+.guide-review-banner, .guide-review-map { position: relative; overflow: hidden; height: 128px; border-radius: 19px; background: #f2f3f4; }
+.guide-review-banner { box-shadow: 0 3px 7px #0002; }
 .guide-review-map { height: 190px; border-radius: 15px; }
 .guide-review-banner img, .guide-review-map img { width: 100%; height: 100%; object-fit: cover; }
 .guide-review-route { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-linecap: round; }
 .guide-review-route path:first-child { stroke: white; stroke-width: 5px; }
-.guide-review-route path:last-child { stroke: #665f53; stroke-width: 2px; stroke-dasharray: 2 6; }
-.guide-review-stop { position: absolute; left: 56%; top: 49%; translate: -50% -50%; display: grid; place-items: center; width: 40px; height: 40px; border: 2px solid white; border-radius: 50%; background: #ffba62; font-weight: 700; box-shadow: 0 2px 6px #0003; }
-.guide-review-map .btn { position: absolute; bottom: 12px; left: 12px; background: white; }
-.guide-review-banner > div { position: absolute; inset: auto 0 0; color: white; padding: 12px; background: #19191bc9; }
+.guide-review-route path:last-child { stroke: #005d90ba; stroke-width: 2px; stroke-dasharray: 2 6; }
+.guide-review-stop { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 54px; height: 44px; }
+.guide-review-map .btn {
+  position: absolute; bottom: 12px; left: 12px; width: 119px; height: 44px; padding: 0;
+  justify-content: center; gap: 7px; border: 0; border-radius: 22px; color: #19191b; font-size: 17px;
+  background: #f9fdff9c; backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px #ffffff45, 0 2px 6px #0003;
+}
+.guide-review-map .btn .icon { width: 24px; height: 24px; }
+.guide-review-banner > div {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: end; gap: 3px;
+  color: white; padding: 15px 16px; background: linear-gradient(transparent, #00000016, #000000bd);
+}
+.guide-review-banner strong { font-size: 25px; line-height: 30px; }
+.guide-review-banner small { font-size: 15px; line-height: 20px; }
+.guide-demo-row.guide-review-word { min-height: 44px; padding-block: 0; gap: 0; }
+.guide-review-word .guide-lamp { width: 40px; }
+.guide-review-word strong { font-size: 18px; }
+.guide-review-word > span:last-child { font-size: 15px; }
 .guide-review-banner small, .guide-backup-row small { display: block; }
 .guide-question-label { color: var(--muted); font-weight: 700; }
 .guide-question-word { display: block; font-size: 34px; }

@@ -1,6 +1,7 @@
 import { state } from './store.js';
 import { playCue, speak } from './sound.js';
 import { terrain } from './travel.js';
+import { drawStationMarker } from './station-marker.js';
 import { decorateImages } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
 import { drawTicketMark, setupTicketPocket, ticketFace } from './tickets.js';
@@ -55,11 +56,12 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <svg class="guide-review-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path d="M27 100 Q30 59 56 49 Q77 29 78 0" vector-effect="non-scaling-stroke" />
         <path d="M27 100 Q30 59 56 49 Q77 29 78 0" vector-effect="non-scaling-stroke" />
-      </svg><span class="guide-review-stop" aria-hidden="true">1</span>
+      </svg><canvas class="guide-review-stop" width="54" height="44" data-marker="active" data-number="1" aria-hidden="true"></canvas>
       <button type="button" class="btn" data-guide-beat="1">${icon('rotate-ccw')}复习模式</button></div>`;
     else if (beat === 1) content = `<div class="guide-review-banner">${art('guide-ticket')}
       <div><strong>今日重逢</strong><small>1 个待复习词</small></div></div>
-      <div class="guide-demo-row"><span class="guide-lamp" role="img" aria-label="模糊">${lampFace('yellow')}</span><strong lang="en">ticket</strong><span>车票</span></div>
+      <div class="guide-demo-row guide-review-word"><span class="guide-lamp" role="img" aria-label="模糊">${lampFace('yellow')}</span>
+        <strong lang="en">${esc(word?.term || 'ticket')}</strong><span>${esc(word?.meaning || '车票')}</span></div>
       <button type="button" class="btn guide-demo-action" data-guide-beat="2">开始复习</button>`;
     else content = `<p class="guide-question-label">看单词，选词义</p><strong class="guide-question-word" lang="en">ticket</strong>
       <div class="guide-demo-options" data-checked="${beat === 4}">${['钥匙', '车票'].map((label, index) => {
@@ -424,6 +426,8 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pulse(control);
   };
   const paint = () => {
+    const marker = panel.querySelector('.guide-review-stop');
+    if (marker) drawStationMarker(marker);
     for (const canvas of panel.querySelectorAll('.guide-stamp')) {
       const glyph = canvas.dataset.stamp;
       drawStamp(canvas, glyph, {
@@ -554,7 +558,11 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     manual = true;
     if (control.dataset.guideWrong != null) wrong = control.dataset.guideWrong === 'true';
     const beat = Number(control.dataset.guideBeat);
-    playCue(step === 2 ? `lamp-${lights[beat][0]}` : step === 3 ? (beat ? 'bookmark-in' : 'bookmark-out') : 'choice-tap');
+    let cue = 'choice-tap';
+    if (step === 2) cue = `lamp-${lights[beat][0]}`;
+    else if (step === 3) cue = beat ? 'bookmark-in' : 'bookmark-out';
+    else if (control.closest('.guide-review-map')) cue = 'paper-open';
+    playCue(cue);
     show(beat);
     if (step >= 4) panel.querySelector('[data-guide-beat]:not(:disabled)')?.focus({ preventScroll: true });
   });

@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v174';
+const shell = 'fructose-shell-v175';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -15,6 +15,7 @@ const files = [
   'data/books/junior/0.json', 'data/books/junior/14.json', 'data/books/primary/0.json',
   ...['primary', 'junior', 'senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `data/books/${id}/index.json`),
   ...['senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8'].map(id => `assets/Art/jacket-${id}.webp`),
+  ...['senior', 'cet4', 'cet6', 'ielts', 'toefl', 'postgrad', '01', 'tem8', 'custom'].map(id => `assets/Art/route-${id}.webp`),
   ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage', 'thank-custom',
     'sponsor-postbox', 'sponsor-bindery', 'junior-01', 'school-greenhouse', 'school-a5ad89565607', 'school-f683740cded6',
     'school-116f54c41d04', 'school-e5d5b971139e', 'school-9e78b43ea00e', 'school-525eca1d5089'].map(id => `assets/Art/${id}.webp`),
