@@ -1,7 +1,7 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
 import { allWords, baseGroups, completeWordNotes, groups, personalWordID, reviewStation, wordsAt } from './data.js';
 import { answerSelection, prepareLessonOptions, recallQueue } from './lesson.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes } from './store.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, recoveredWordKeys, undatedStamp, wordKey, wordNotes } from './store.js';
 
 function timestamp(value) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
@@ -19,6 +19,15 @@ function portableArchivedTicket(ticket, idFor) {
   };
 }
 
+function portableMisses(draft, nativeIDs) {
+  const missed = new Set();
+  for (const key of recoveredWordKeys(draft)) {
+    const id = nativeIDs.get(key);
+    if (id) missed.add(id);
+  }
+  return [...missed];
+}
+
 async function portableReceipt(draft, state, idFor, supported, readGroups) {
   if (!draft?.finishedOn || draft.returnTo || !supported.has(draft.book)) return null;
   if (draft.legacyTicket) {
@@ -28,12 +37,12 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
     };
   }
   if (draft.legacyStation) return null;
-  const { book, station, dailyReview, attempts } = draft;
+  const { book, station, dailyReview } = draft;
   if (!dailyReview && (!Number.isSafeInteger(station) || station < 1)) return null;
   const issued = timestamp(draft.issuedAt) || timestamp(draft.finishedOn);
   if (!issued) return null;
   const wordIDs = new Set();
-  const recovered = new Set();
+  const nativeIDs = new Map();
   const reviewEditions = Object.create(null);
   for (const word of draft.receiptWords || draft.queue) {
     if (!word.id || !supported.has(word.book) || (!dailyReview && word.book !== book)) return null;
@@ -41,15 +50,16 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
     if (wordIDs.has(id) && reviewEditions[id] !== word.book) return null;
     wordIDs.add(id);
     reviewEditions[id] = word.book;
-    if (word.recovered || attempts?.[wordKey(word.book, word.id)]) recovered.add(id);
+    nativeIDs.set(wordKey(word.book, word.id), id);
   }
   const count = draft.wordCount ?? wordIDs.size;
   if (!wordIDs.size || !Number.isSafeInteger(count) || count < 1) return null;
   const chapter = dailyReview ? reviewStation(await readGroups(book), draft)?.id : station;
   if (!chapter) return null;
+  const recovered = portableMisses(draft, nativeIDs);
   return {
     issued, chapter, reviewing: Boolean(dailyReview), count,
-    wordIDs: [...wordIDs], recovered: [...recovered], reviewEditions, pictureWordID: draft.receiptPicture?.id,
+    wordIDs: [...wordIDs], recovered, reviewEditions, pictureWordID: draft.receiptPicture?.id,
     stampActor: !dailyReview && ['G', 'P', 'S'].includes(draft.stampActor) ? draft.stampActor : undefined,
     earnedStamp: draft.earnedStamp === true,
     impressed: !dailyReview && (draft.impressed ?? Boolean(station && state.stations[wordKey(book, station)])),
@@ -89,7 +99,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
   const reviewing = Boolean(dailyReview);
   const reviewEditions = Object.create(null);
   const wordIDs = new Set();
-  const missed = new Set();
+  const nativeIDs = new Map();
   const auditIDs = new Set();
   const auditKeys = new Set(draft.auditKeys);
   for (const word of draft.receiptWords || original) {
@@ -98,8 +108,9 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     if (wordIDs.has(id) && reviewEditions[id] !== word.book) return null;
     wordIDs.add(id);
     reviewEditions[id] = word.book;
-    if (word.recovered || draft.attempts?.[wordKey(word.book, word.id)]) missed.add(id);
-    if (auditKeys.has(wordKey(word.book, word.id))) auditIDs.add(id);
+    const key = wordKey(word.book, word.id);
+    nativeIDs.set(key, id);
+    if (auditKeys.has(key)) auditIDs.add(id);
   }
   const resolved = (draft.priorResolved || 0) + Object.keys(draft.results || {}).length;
   if (new Set(steps.map(word => wordKey(word.book, word.id))).size !== draft.wordCount - resolved) return null;
@@ -151,10 +162,11 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     queue.push({ id, kind, options });
   }
   const chapter = reviewing ? reviewStation(ownerRows, draft).id : station;
+  const missed = portableMisses(draft, nativeIDs);
   return {
     chapter, reviewing, modern: draft.modern !== false,
     dailyReview: reviewing && draft.applyDailyReviewLimit !== false, stationPractice: draft.stationPractice ?? isStation,
-    total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
+    total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed, reviewEditions, queue,
     auditIDs: auditIDs.size ? [...auditIDs] : undefined,
     selectedID, spelling: ['spell', 'dictation'].includes(queue[0].kind) ? draft.spelling : undefined,
     answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,

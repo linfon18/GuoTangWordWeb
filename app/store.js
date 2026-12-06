@@ -301,6 +301,17 @@ export function wordKey(book, id) {
   return `${book}/${id}`;
 }
 
+export function recoveredWordKeys(draft) {
+  const keys = new Set();
+  for (const [key, missed] of Object.entries(draft?.attempts || {})) {
+    if (missed) keys.add(key);
+  }
+  for (const word of draft?.receiptWords || []) {
+    if (word.recovered) keys.add(wordKey(word.book, word.id));
+  }
+  return keys;
+}
+
 export function wordNotes(word) {
   const notes = {};
   if (Array.isArray(word.aliases)) notes.aliases = word.aliases.filter(alias => typeof alias === 'string');

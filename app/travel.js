@@ -1,4 +1,4 @@
-import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
+import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, recoveredWordKeys, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, lampFace, paperBookmark, link, title, empty, search, number, main, onSearch } from './ui.js';
 import { drawStationMarkers } from './station-marker.js';
@@ -75,6 +75,7 @@ export function collectTickets(book, stations, terms, receipt) {
   const awards = [];
   const date = new Date();
   const pictureWord = book === 'custom' ? receipt?.receiptPicture?.customID : receipt?.receiptPicture?.id;
+  const recoveredKeys = recoveredWordKeys(receipt);
   for (const row of stations) {
     const key = stageKey(book, row.id);
     const mastered = row.count > 0 && masteredCount(book, row, terms) === row.count;
@@ -92,8 +93,8 @@ export function collectTickets(book, stations, terms, receipt) {
     if (ticket) {
       state.tickets[key] = { book, id: row.id, title: row.title, name: row.ticket, art: row.art, date: date.toISOString() };
       if (pictureWord && row.words.includes(pictureWord)) state.tickets[key].pictureWord = pictureWord;
-      const recovered = row.words.filter(id => (receipt?.attempts?.[wordKey(book, id)] ||
-        receipt?.receiptWords?.some(word => word.book === book && word.id === id && word.recovered)));
+      const byKey = new Map(row.words.map(id => [wordKey(book, id), id]));
+      const recovered = [...recoveredKeys].map(key => byKey.get(key)).filter(Boolean);
       if (recovered.length) state.tickets[key].recovered = recovered;
     }
     awards.push({ book, row, ticket, stamp });

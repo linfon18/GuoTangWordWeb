@@ -249,14 +249,28 @@ const displayID = (book, word) => word && (book === 'custom' ? personalWordID(wo
 const volumeWord = (edition, id) => edition?.ids.get(id) || edition?.retired?.get(id);
 const ticketWordID = (book, edition, id) => edition.retired?.has(id) ? id : displayID(book, edition.ids.get(id));
 
+function draftWord(draft, book, byBook, id) {
+  const source = Object.hasOwn(draft.reviewEditions || {}, id) ? draft.reviewEditions[id] : book;
+  const word = volumeWord(byBook.get(source), id);
+  if (word) return { book: source, id: displayID(source, word), word };
+}
+
 function draftWords(draft, book, byBook, recovered) {
   const words = [];
   for (const id of new Set(list(draft.wordIDs))) {
-    const source = draft.reviewEditions?.[id] ?? book;
-    const word = volumeWord(byBook.get(source), id);
-    if (word) words.push({ book: source, id: displayID(source, word), word, recovered: recovered.has(id) });
+    const entry = draftWord(draft, book, byBook, id);
+    if (entry) words.push({ ...entry, recovered: recovered.has(id) });
   }
   return words;
+}
+
+function draftAttempts(draft, book, byBook, missed) {
+  const attempts = {};
+  for (const id of missed) {
+    const entry = draftWord(draft, book, byBook, id);
+    if (entry) attempts[wordKey(entry.book, entry.id)] = 1;
+  }
+  return attempts;
 }
 
 function importRound(round, book, byBook, byStation) {
@@ -279,7 +293,7 @@ function importRound(round, book, byBook, byStation) {
   }
   const queue = [];
   const missed = new Set(list(round.missed));
-  const attempts = {};
+  const attempts = draftAttempts(round, book, byBook, missed);
   let selection;
   let selectionID;
   for (const step of steps) {
@@ -289,7 +303,6 @@ function importRound(round, book, byBook, byStation) {
     if (!source) return null;
     const word = displayWord(source);
     const question = { ...word, questionKind: step.kind, meaning: word.meaning || '' };
-    if (missed.has(step.id)) attempts[wordKey(word.book, word.id)] = 1;
     if (['meaning', 'listen', 'context'].includes(step.kind)) {
       const options = list(step.options);
       if (options.some(id => typeof id !== 'string' || !volumeWord(volume, id))) {
@@ -435,6 +448,7 @@ function importReceipt(receipt, book, byBook, byStation, study) {
     book, station: review ? null : legacy ? legacyTicket.id : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
+    attempts: draftAttempts(receipt, book, byBook, recovered),
     wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed),
     finishedOn, issuedAt, receiptWords, receiptPicture,
     legacyTicket,
