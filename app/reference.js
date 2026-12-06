@@ -251,8 +251,7 @@ export async function wordDetail(word, book, canReview = false, { paper = false 
     ${iconButton('听例句', `speak/${id}/example`, 'volume-2')}</blockquote>` : ''}
     ${word.review ? `<blockquote><p lang="en">${esc(word.review)}</p><small>${esc(word.reviewTranslation)}</small>
     ${iconButton('听复习句', `speak/${id}/review`, 'volume-2')}</blockquote>` : ''}
-    ${notes}<div class="actions">${button(bookmarkLabel(bookmarked), `save/${id}`, 'bookmark')}
-    ${button('复习这个词', `review-word/${id}`, 'rotate-ccw')}</div></div>`);
+    ${notes}<div class="actions">${button(bookmarkLabel(bookmarked), `save/${id}`, 'bookmark')}</div></div>`);
   decorateImages(dialog);
 }
 

@@ -1494,6 +1494,7 @@ async function act(element) {
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
+    if (action === 'review-word' && route()[0] !== 'review') return;
     const calendarWord = Boolean(element.closest('.calendar-word'));
     if (action === 'word') {
       const paper = portraitMap.matches || calendarWord || ['book', 'review', 'station'].includes(route()[0]);
@@ -1524,15 +1525,9 @@ async function act(element) {
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
-      if (route()[0] === 'review') {
-        const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
-        await closeWordCard();
-        return startDailyReview(candidate ? [candidate] : [], true);
-      }
-      pauseDailyReview();
-      newLesson(state.book, null, [{ ...word, book: id }], 'review');
-      dialog.close();
-      go('study');
+      const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
+      await closeWordCard();
+      return startDailyReview(candidate ? [candidate] : [], true);
     } else {
       removeBookmark(word);
       save();

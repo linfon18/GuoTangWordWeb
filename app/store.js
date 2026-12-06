@@ -54,6 +54,10 @@ function readDraft(value) {
   } else if (!shelfRoute.test(value.returnTo)) {
     delete value.returnTo;
   }
+  if (value.type === 'review' && !value.dailyReview) {
+    value.dailyReview = true;
+    value.applyDailyReviewLimit = false;
+  }
   return value;
 }
 
