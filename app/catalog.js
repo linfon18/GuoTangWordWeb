@@ -2,7 +2,7 @@ import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordCardAr
 import { playCue, stopAudio } from './sound.js';
 import { bookmarkedTerms, familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { art, bookmarkLabel, button, enc, esc, icon, iconButton } from './ui.js';
+import { art, bookmarkLabel, button, enc, esc, icon, iconButton, lampFace } from './ui.js';
 
 const filters = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
 export const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
@@ -42,12 +42,6 @@ export function catalogView() {
       <button type="button" class="icon-btn" aria-label="下一词" title="下一词" disabled>${icon('chevron-right')}</button>
     </footer>
   </section>`;
-}
-
-function lampFace(color) {
-  const mouth = { red: 'M9 16 Q12 11 15 16', yellow: 'M9 14 H15', blue: 'M9 14 Q12 18 15 14' };
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6.5"/>
-    <circle cx="8" cy="10" r="1"/><circle cx="16" cy="10" r="1"/><path d="${mouth[color]}"/></svg>`;
 }
 
 export function setupCatalog(page, books) {

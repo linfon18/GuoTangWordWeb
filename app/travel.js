@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
-import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, link, title, empty, search, number, main, onSearch } from './ui.js';
+import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, lampFace, link, title, empty, search, number, main, onSearch } from './ui.js';
 import { drawStationMarkers } from './station-marker.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -364,16 +364,15 @@ export function bookView(book, stations, atlas) {
   </section>`;
 }
 
-export function wordRows(words, book, { remove = false, initialLight } = {}) {
+export function wordRows(words, book, { remove = false } = {}) {
   if (!words.length) return empty('book-open', '没有找到符合条件的单词');
   const bookmarks = remove ? null : bookmarkedTerms();
   return `<div class="word-list">${words.map(word => {
     const id = `${book || word.book}/${enc(word.id)}`;
-    const light = familiarity(word, book || word.book)?.light || initialLight;
     const saved = bookmarks?.has(familiarityKey(word));
     return `<article class="word-row">
       <button class="word-open" type="button" data-action="word/${id}"><strong lang="en">${esc(word.term)}</strong><span>${esc(word.pos)} ${esc(word.meaning)}</span></button>
-      ${lightPicker(word, book || word.book, light)}
+      ${lightPicker(word, book || word.book)}
       ${iconButton('听单词', `speak/${id}/term`, 'volume-2')}
       ${remove ? iconButton('从个人词书移除', `remove/${id}`, 'trash-2') : iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark',
         `aria-pressed="${saved}"`)}
@@ -384,14 +383,11 @@ export function wordRows(words, book, { remove = false, initialLight } = {}) {
 export function lightPicker(word, book, light = familiarity(word, book)?.light, station = false) {
   const id = `${book}/${enc(word.id)}`;
   const states = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
-  if (station && !light) light = 'red';
-  const [next] = states[(states.findIndex(([color]) => color === light) + 1) % states.length];
-  const label = states.find(([color]) => color === light)?.[1] || '未学习';
-  const glyph = station ? `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6.5"/>
-    <circle cx="8" cy="10" r="1"/><circle cx="16" cy="10" r="1"/>
-    <path d="${{ red: 'M9 16 Q12 11 15 16', yellow: 'M9 14 H15', blue: 'M9 14 Q12 18 15 14' }[light]}"/></svg>` : '<span></span>';
-  return `<button type="button" class="word-light${station ? ' station-light' : ''}" data-light="${light || 'none'}" data-action="light/${id}/${next}"
-    title="${label} · 切换熟悉度" aria-label="${esc(word.term)}：${label}，切换熟悉度">${glyph}</button>`;
+  const index = Math.max(0, states.findIndex(([color]) => color === light));
+  const [color, label] = states[index];
+  const [next] = states[(index + 1) % states.length];
+  return `<button type="button" class="word-light${station ? ' station-light' : ''}" data-light="${color}" data-action="light/${id}/${next}"
+    title="${label} · 切换熟悉度" aria-label="${esc(word.term)}：${label}，切换熟悉度">${lampFace(color)}</button>`;
 }
 
 export function stationProgress(book, { group, words, collection }, terms) {

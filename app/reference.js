@@ -184,9 +184,7 @@ export async function setupReference(mode, book, showWords) {
     const more = results.length > limit ? `<button class="btn secondary" id="load-more">再显示 ${Math.min(40, results.length - limit)} 词</button>` : '';
     const list = results.slice(0, limit);
     const modeBook = mode === 'dictionary' || mode === 'curriculum' ? mode : activeBook;
-    region.innerHTML = list.length ? `${wordRows(list, modeBook, {
-      remove: mode === 'custom', initialLight: mode === 'words' ? 'red' : undefined
-    })}${more}`
+    region.innerHTML = list.length ? `${wordRows(list, modeBook, { remove: mode === 'custom' })}${more}`
       : empty(mode === 'custom' ? 'bookmark' : 'search', mode === 'custom' && !query ? '还没有收藏的单词' : '没有找到符合条件的单词');
     region.querySelector('#load-more')?.addEventListener('click', () => { limit += 40; update(); });
   }
