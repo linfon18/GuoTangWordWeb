@@ -59,7 +59,7 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
 
 const choiceKinds = new Set(['context', 'meaning', 'listen']);
 
-async function portableRound(draft, progress, idFor, readGroups, readVocabulary, readOptionIDs) {
+async function portableRound(draft, progress, idFor, readGroups, readVocabulary, readWordIDs) {
   if (!Number.isSafeInteger(draft?.wordCount) || draft.wordCount < 1 || draft.finishedOn ||
     draft.legacyStation || draft.returnTo) return null;
   const { book, station, dailyReview, position, phase } = draft;
@@ -105,9 +105,8 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
   for (const word of steps) {
     const id = idFor(word.book, word.id);
     const kind = word.questionKind;
-    const rows = word.book === book ? ownerRows : await readGroups(word.book);
-    const row = rows.find(row => row.words.includes(word.id));
-    if (!row || !wordIDs.has(id) || reviewEditions[id] !== word.book) return null;
+    const knownIDs = await readWordIDs(word.book);
+    if (!knownIDs.has(id) || !wordIDs.has(id) || reviewEditions[id] !== word.book) return null;
     if (!choiceKinds.has(kind)) {
       if (!['learn', 'dictation', 'spell'].includes(kind)) return null;
       queue.push({ id, kind });
@@ -117,7 +116,6 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     const answered = queue.length === 0 && exportDraft.answer;
     if (count > 0 && count <= 4 && (count === 4 || answered) && word.questionOptionRefs?.length === count) {
       const options = word.questionOptionRefs.map(ref => ref?.id && idFor(word.book, ref.id));
-      const knownIDs = await readOptionIDs(word.book);
       const validOptions = options.filter(option => knownIDs.has(option));
       if ((answered || validOptions.length === count) && validOptions.includes(id) &&
           new Set(validOptions).size === validOptions.length) {
@@ -171,7 +169,8 @@ async function makeArchive(state, editions) {
   const ok = book => supported.has(book);
   const journal = book => journals[book] ||= { cards: Object.create(null), stickers: [], saved: [], difficult: [] };
   const seenCustom = new Map();
-  const idFor = (book, id) => book === 'custom' ? seenCustom.get(id)?.id || id : id;
+  const retiredCustomIDs = new Map();
+  const idFor = (book, id) => book === 'custom' ? seenCustom.get(id)?.id || retiredCustomIDs.get(id) || id : id;
   const mapPicture = key => {
     if (!key?.startsWith('drawing-')) return key;
     if (!isPicture(state.pictures[key])) return undefined;
@@ -206,6 +205,7 @@ async function makeArchive(state, editions) {
   for (const word of state.androidCustom?.retired || []) {
     if (customByID.has(word.id)) continue;
     customByID.set(word.id, word);
+    retiredCustomIDs.set(personalWordID(word), word.id);
     retired.push(word.id);
   }
   if (customByID.size) {
@@ -302,16 +302,17 @@ async function makeArchive(state, editions) {
     if (!rowCache.has(book)) rowCache.set(book, groups(book).catch(() => []));
     return rowCache.get(book);
   };
-  const optionIDCache = new Map();
-  const readOptionIDs = book => {
-    if (!optionIDCache.has(book)) {
-      const rows = book === 'custom' ? Promise.resolve([]) : baseGroups(book);
-      optionIDCache.set(book, rows.then(groups => new Set([
+  const wordIDCache = new Map();
+  const readWordIDs = book => {
+    if (!ok(book)) return Promise.resolve(new Set());
+    if (!wordIDCache.has(book)) {
+      const rows = book === 'custom' ? Promise.resolve([]) : baseGroups(book).catch(() => []);
+      wordIDCache.set(book, rows.then(groups => new Set([
         ...groups.flatMap(row => row.words),
         ...(changes[book]?.extras || []).map(word => word.id)
       ])));
     }
-    return optionIDCache.get(book);
+    return wordIDCache.get(book);
   };
   const historyChapters = new Map();
   const chapterFor = async (book, id) => {
@@ -385,10 +386,10 @@ async function makeArchive(state, editions) {
   for (const [book, drafts] of [[edition, state], ...Object.entries(state.bookDrafts)]) {
     const convert = async draft => {
       if (!draft) return null;
-      if (ok(book) && draft.book === book && (book !== 'custom' || seenCustom.size)) {
+      if (ok(book) && draft.book === book && (book !== 'custom' || customByID.size)) {
         const key = draft.finishedOn ? 'receipt' : 'round';
         const portable = draft.finishedOn ? await portableReceipt(draft, state, idFor, supported, readGroups)
-          : await portableRound(draft, state, idFor, readGroups, readVocabulary, readOptionIDs);
+          : await portableRound(draft, state, idFor, readGroups, readVocabulary, readWordIDs);
         if (portable) return { key, portable };
       }
       omittedDrafts++;

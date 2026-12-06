@@ -106,7 +106,9 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
   }
   if (!candidates.length) candidates = lesson.queue.filter(candidate => candidate.book === word.book);
   if (book === 'custom') {
-    candidates = [...candidates, ...lesson.queue.filter(candidate => candidate.book === 'custom')];
+    const retired = new Set(progress.androidCustom?.retired.map(candidate => candidate.id));
+    candidates = [...candidates, ...lesson.queue.filter(candidate => candidate.book === 'custom')]
+      .filter(candidate => !retired.has(candidate.sourceId || candidate.id));
   }
 
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
@@ -442,12 +444,14 @@ export function reconcileLesson(lesson) {
   const remaining = state.settings.goal - done.size;
   const seen = new Set();
   const dropped = new Set();
+  const retired = new Set(state.androidCustom?.retired.map(word => word.id));
   let accepted = 0;
   for (const word of lesson.queue.slice(lesson.position)) {
     const key = wordKey(word.book, word.id);
     if (seen.has(key)) continue;
     seen.add(key);
-    const removed = state.bookChanges[word.book]?.removed.includes(word.id);
+    const removed = state.bookChanges[word.book]?.removed.includes(word.id) ||
+      (word.book === 'custom' && retired.has(word.sourceId || word.id));
     const reviewed = lesson.dailyReview && (done.has(familiarityKey(word)) || accepted >= remaining);
     const record = familiarity(word);
     const audit = lesson.type === 'review' && lesson.auditKeys?.includes(key) &&

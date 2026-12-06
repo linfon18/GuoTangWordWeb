@@ -178,14 +178,14 @@ const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
   'receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
 const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
-const ticketWord = (edition, id) => edition.ids.get(id) || edition.retired?.get(id);
+const volumeWord = (edition, id) => edition?.ids.get(id) || edition?.retired?.get(id);
 const ticketWordID = (book, edition, id) => edition.retired?.has(id) ? id : displayID(book, edition.ids.get(id));
 
 function draftWords(draft, book, byBook, recovered) {
   const words = [];
   for (const id of new Set(list(draft.wordIDs))) {
     const source = draft.reviewEditions?.[id] ?? book;
-    const word = byBook.get(source)?.ids.get(id);
+    const word = volumeWord(byBook.get(source), id);
     if (word) words.push({ book: source, id: displayID(source, word), word, recovered: recovered.has(id) });
   }
   return words;
@@ -207,7 +207,7 @@ function importRound(round, book, byBook, byStation, historic) {
   const displayWord = word => word.book === 'custom' ? { ...word, id: personalWordID(word), sourceId: word.id } : word;
   const auditKeys = new Set();
   for (const id of list(round.auditIDs)) {
-    const word = byBook.get(wordBook(id))?.ids.get(id);
+    const word = volumeWord(byBook.get(wordBook(id)), id);
     if (word) auditKeys.add(wordKey(word.book, displayID(word.book, word)));
   }
   const queue = [];
@@ -218,8 +218,8 @@ function importRound(round, book, byBook, byStation, historic) {
   let selectionID;
   for (const step of steps) {
     if (!questionKinds.has(step?.kind)) return null;
-    const ids = byBook.get(wordBook(step.id))?.ids;
-    const source = ids?.get(step.id);
+    const volume = byBook.get(wordBook(step.id));
+    const source = volumeWord(volume, step.id);
     if (!source) return null;
     const word = displayWord(source);
     const question = { ...word, questionKind: step.kind, meaning: word.meaning || '' };
@@ -229,15 +229,15 @@ function importRound(round, book, byBook, byStation, historic) {
       recognized++;
     } else if (['meaning', 'listen', 'context'].includes(step.kind)) {
       const options = list(step.options);
-      if (options.some(id => typeof id !== 'string' || !ids.has(id))) {
+      if (options.some(id => typeof id !== 'string' || !volumeWord(volume, id))) {
         throw new Error('找不到题目选项');
       }
       const field = step.kind === 'context' ? 'term' : 'meaning';
-      const choices = options.map(id => ids.get(id)).filter(option => option?.[field]?.trim()).map(displayWord);
+      const choices = options.map(id => volumeWord(volume, id)).filter(option => option?.[field]?.trim()).map(displayWord);
       question.questionOptions = choices.map(option => option[field].trim());
       question.questionOptionRefs = choices.map(option => ({ id: option.id, key: familiarityKey(option) }));
       if (!queue.length) {
-        const selected = ids.get(round.selectedID ?? round.selected);
+        const selected = volumeWord(volume, round.selectedID ?? round.selected);
         const option = selected && choices.find(option => option.id === displayWord(selected).id);
         selection = option?.[field].trim();
         selectionID = option?.id;
@@ -309,10 +309,10 @@ function validateDraft(draft, book, byBook, byStation, historic) {
       if (!questionKinds.has(step?.kind)) throw new Error('未知的题型');
       if (typeof step.id !== 'string') throw new Error('找不到进行中的单词');
       const sourceBook = value.reviewEditions?.[step.id] ?? book;
-      const words = byBook.get(sourceBook)?.ids;
-      if (!words?.has(step.id)) throw new Error('找不到进行中的单词');
+      const volume = byBook.get(sourceBook);
+      if (!volumeWord(volume, step.id)) throw new Error('找不到进行中的单词');
       for (const id of list(step.options)) {
-        if (typeof id !== 'string' || !words.has(id)) throw new Error('找不到题目选项');
+        if (typeof id !== 'string' || !volumeWord(volume, id)) throw new Error('找不到题目选项');
       }
     }
   }
@@ -324,11 +324,11 @@ function archivedTicket(book, archive, byBook, byStation) {
   const edition = byBook.get(book);
   const wordIDs = list(archive.wordIDs).filter(id => typeof id === 'string');
   const recovered = list(archive.recovered).filter(id => typeof id === 'string');
-  const known = wordIDs.filter(id => ticketWord(edition, id));
+  const known = wordIDs.filter(id => volumeWord(edition, id));
   const destination = [...byStation.get(book).values()].find(row => row.words.includes(known[0]))?.id;
   const pictureWordID = typeof archive.pictureWordID === 'string' ? archive.pictureWordID : undefined;
-  const picture = ticketWord(edition, pictureWordID);
-  const first = ticketWord(edition, wordIDs[0]);
+  const picture = volumeWord(edition, pictureWordID);
+  const first = volumeWord(edition, wordIDs[0]);
   const issued = timestamp(archive.issuedMillis) || timestamp(archive.issued);
   const filed = timestamp(archive.filed) || issued;
   return {
@@ -599,7 +599,7 @@ export async function decodeAndroidBackup(archive) {
     const row = ticketStations.get(book)?.get(station);
     const volume = byBook.get(book);
     for (const id of row?.words || []) {
-      const word = ticketWord(volume, id);
+      const word = volumeWord(volume, id);
       if (word && familiarityKey(word) === term && (!pictured || illustration(word))) return word;
     }
     return findTermInBook(term, book, pictured);
@@ -653,18 +653,18 @@ export async function decodeAndroidBackup(archive) {
     const volume = byBook.get(book);
     const { ids } = volume;
     for (const id of list(journal.encountered)) {
-      const word = ticketWord(volume, id);
+      const word = volumeWord(volume, id);
       if (word) records[ensureRecord({ ...word, id: ticketWordID(book, volume, id) })].encountered = true;
     }
     const difficult = new Set(list(journal.difficult));
     for (const [id, card] of entries(journal.cards)) {
-      const word = ticketWord(volume, id);
+      const word = volumeWord(volume, id);
       if (!word || !Number.isInteger(card?.level) || typeof card.due !== 'number' || !day(card.due)) continue;
       const key = ensureRecord({ ...word, id: ticketWordID(book, volume, id) });
       records[key].legacyCard = { level: card.level, due: card.due, difficult: difficult.has(id) };
     }
     for (const id of difficult) {
-      const word = ticketWord(volume, id);
+      const word = volumeWord(volume, id);
       if (!word) continue;
       const key = ensureRecord({ ...word, id: ticketWordID(book, volume, id) });
       records[key].legacyCard ??= null;
@@ -697,8 +697,8 @@ export async function decodeAndroidBackup(archive) {
       if (!stickers.has(id)) continue;
       const mapped = historic[book]?.legacy[number] || number;
       const row = (ticketStations.get(book) || byStation.get(book)).get(mapped);
-      const pictureID = ticketWord(volume, journal.ticketPictures?.[id]) ? journal.ticketPictures[id] : row?.words[0];
-      const word = ticketWord(volume, pictureID);
+      const pictureID = volumeWord(volume, journal.ticketPictures?.[id]) ? journal.ticketPictures[id] : row?.words[0];
+      const word = volumeWord(volume, pictureID);
       const pin = pins.indexOf(`${book}/stop-${number}`);
       tickets[key] = {
         book, id: number, title: row?.title, name: row?.ticket || '旅行票根',
