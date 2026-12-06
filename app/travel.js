@@ -408,7 +408,7 @@ export function stationProgress(book, { group, words, collection }, terms) {
 }
 
 export function stationView(book, details, terms, phonetics) {
-  const { group, words, index } = details;
+  const { group, words, index, bannerArt } = details;
   const bookmarks = bookmarkedTerms();
   const { known, label, open, mastered, disabled, collected } = stationProgress(book.id, details, terms);
   const fallback = book.id === '01' ? `01-${String(Math.min(index * 5 + 1, 25)).padStart(2, '0')}` : maps[book.id];
@@ -419,7 +419,7 @@ export function stationView(book, details, terms, phonetics) {
       <span>${esc(book.label)}</span>
     </header>
     <section class="station-paper-banner">
-      ${art(words[0]?.art || group.art || fallback, '', '', true)}
+      ${art(bannerArt || group.art || fallback, '', '', true)}
       <div><strong>第 ${esc(group.id)} 站</strong><h1>${esc(group.title)}</h1></div>
     </section>
     <section class="station-paper-list">
@@ -445,5 +445,11 @@ export function stationView(book, details, terms, phonetics) {
 }
 
 export async function stationLookup(book, id) {
-  return wordsAt(book.id, id, await groups(book.id));
+  const [visible, original] = await Promise.all([
+    groups(book.id), groups(book.id, { includeRemoved: true })
+  ]);
+  const details = await wordsAt(book.id, id, visible);
+  const originalGroup = original.find(group => group.id === details.group.id);
+  const first = details.byId.get(originalGroup?.words[0]);
+  return { ...details, bannerArt: first?.art };
 }
