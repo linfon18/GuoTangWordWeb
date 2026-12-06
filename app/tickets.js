@@ -192,6 +192,11 @@ export function ticketPocket(books) {
   };
 }
 
+export function guideTicketWidth(available) {
+  const requested = Math.min(285, Math.max(120, Math.floor((document.documentElement.clientWidth - 76) * .88)));
+  return Math.max(1, Math.min(requested, available));
+}
+
 export function setupTicketPocket(root, faces, { guide = false } = {}) {
   const fan = root.querySelector('.journal-pocket-fan');
   const slots = [...fan.querySelectorAll('[data-ticket-slot]')];
@@ -199,7 +204,7 @@ export function setupTicketPocket(root, faces, { guide = false } = {}) {
   function layout() {
     const available = fan.clientWidth - 18;
     const width = guide
-      ? Math.min(285, Math.max(120, Math.round((document.documentElement.clientWidth - 76) * 0.88)))
+      ? guideTicketWidth(fan.clientWidth)
       : Math.max(1, Math.min(178, Math.round(available / (slots.length >= 3 ? 1.89 : 1.48))));
     const height = Math.round((guide ? width / 1.97 : 173 * width / 340));
     const stride = guide

@@ -4,7 +4,7 @@ import { terrain } from './travel.js';
 import { drawStationMarker } from './station-marker.js';
 import { catalogMeaning, decorateImages, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
-import { drawTicketMark, setupTicketPocket, ticketFace } from './tickets.js';
+import { drawTicketMark, guideTicketWidth, setupTicketPocket, ticketFace } from './tickets.js';
 import { captureTicketScene, flyTickets } from './ticket-flight.js';
 import { art, button, esc, icon, lampFace } from './ui.js';
 
@@ -129,26 +129,14 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
         <p>${esc(entries[0].group.title)} · 已盖章</p></div>
       <button type="button" class="btn guide-demo-action" data-guide-beat="${beatAction}">收进手帐</button>`;
     const opened = beat === 3;
-    const height = Math.max(1, tickets.length) * (Math.round(Math.min(285, Math.max(120, (window.innerWidth - 76) * 0.88)) / 1.97) + 8);
-    const width = Math.min(285, Math.max(120, (window.innerWidth - 76) * 0.88));
-    const ticketHeight = Math.round(width / 1.97);
-    const stride = (ticketHeight + 8);
-    const available = Math.max(1, window.innerWidth - 40);
-    const spread = Math.min(width * 0.42, Math.max(0, available - width) / Math.max(1, tickets.length - 1));
-    const slots = tickets.map((ticket, index) => {
-      const left = Math.round((window.innerWidth - width) / 2 + (index - (tickets.length - 1) / 2) * spread);
-      return `<div class="journal-ticket-slot guide-ticket-slot" data-ticket-slot="${esc(ticket.key)}"
-        data-angle="${[-7, 2, 8][index]}" style="left:${left}px;top:${Math.round(92 - ticketHeight / 2)}px;
-          width:${width}px;height:${ticketHeight}px;--ticket-scale:${width / 340}">
-        ${ticketFace({ ...ticket, full: true, paper: true })}</div>`;
-    }).join('');
-    const drawer = tickets.map((ticket, index) => `<div class="guide-ticket-print" data-ticket-print="${esc(ticket.key)}"
-      style="top:${index * stride}px;width:${width}px;height:${ticketHeight}px">
+    const slots = tickets.map((ticket, index) => `<div class="journal-ticket-slot guide-ticket-slot"
+      data-ticket-slot="${esc(ticket.key)}" data-angle="${[-7, 2, 8][index]}">
+      ${ticketFace({ ...ticket, full: true, paper: true })}</div>`).join('');
+    const drawer = tickets.map(ticket => `<div class="guide-ticket-print" data-ticket-print="${esc(ticket.key)}">
       ${ticketFace({ ...ticket, full: true, paper: true })}</div>`).join('');
     return `${heading('旅行手帐', 'books')}
       <p class="guide-ticket-filed">${icon('check')} 已收进手帐${opened ? '　收回票根' : ''}</p>
-      <div class="guide-ticket-viewport" data-open="${opened}"
-        style="--ticket-stack-height:${height}px;height:${opened ? height : 148}px">
+      <div class="guide-ticket-viewport" data-open="${opened}">
         <div class="journal-pocket guide-ticket-pocket" ${opened ? 'aria-hidden="true"' : ''}>
           <div class="journal-pocket-fan" aria-hidden="true">${slots}</div>
           <div class="journal-pocket-tab">${icon('luggage')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div>
@@ -481,7 +469,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   const layoutGuideTickets = () => {
     const viewport = panel.querySelector('.guide-ticket-viewport');
     if (!viewport) return;
-    const width = Math.min(285, Math.max(120, (document.documentElement.clientWidth - 76) * 0.88));
+    const width = guideTicketWidth(Math.floor(viewport.getBoundingClientRect().width));
     const cardHeight = Math.round(width / 1.97);
     const stride = cardHeight + 8;
     const cards = [...viewport.querySelectorAll('.guide-ticket-print')];
@@ -505,13 +493,23 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pocketAnimations = [];
     pocketAnimation?.cancel();
     const height = Number.parseFloat(viewport.style.getPropertyValue('--ticket-stack-height')) || 148;
+    const timing = { duration, easing: 'cubic-bezier(.24,.07,.51,1)' };
     pocketAnimation = viewport.animate([
       { height: `${from ? height : 148}px` }, { height: `${to ? height : 148}px` }
-    ], { duration, easing: 'cubic-bezier(.24,.07,.51,1)', fill: 'both' });
-    pocketAnimations.push(pocketAnimation, pocket.animate([{ opacity: from ? 0 : 1 }, { opacity: to ? 0 : 1 }],
-      { duration: duration * .53, delay: duration * .1, easing: 'ease-in-out', fill: 'both' }));
-    pocketAnimations.push(drawer.animate([{ opacity: from ? 1 : 0 }, { opacity: to ? 1 : 0 }],
-      { duration: duration * .4, delay: duration * .2, easing: 'ease-in-out', fill: 'both' }));
+    ], timing);
+    const fade = (element, start, end, first, last) => {
+      if (!opening) [start, end] = [1 - end, 1 - start];
+      const animation = element.animate([
+        { opacity: first, offset: 0 },
+        { opacity: first, offset: start, easing: 'cubic-bezier(.333333,0,.666667,1)' },
+        { opacity: last, offset: end },
+        { opacity: last, offset: 1 }
+      ].map(frame => ({ ...frame, visibility: 'visible' })), timing);
+      pocketAnimations.push(animation);
+    };
+    pocketAnimations.push(pocketAnimation);
+    fade(pocket, .1, .53, 1 - from, 1 - to);
+    fade(drawer, .2, .6, from, to);
   };
   const show = beat => {
     clearPoint();
@@ -548,29 +546,20 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pocketAnimations.forEach(animation => animation.cancel());
     pocketAnimations = [];
     panel.innerHTML = demo(step, book, beat, word, wrong, collection);
+    layoutGuideTickets();
     paint();
     if (step === 5 && beat === 1 && motion) {
       panel.querySelector('.guide-ticket-award-check')?.animate([{ scale: '1.65' }, { scale: '1' }],
         { duration: 320, easing: 'cubic-bezier(.333333,1.266667,.666667,1)' });
     }
-    if (step === 5 && beat >= 2 && (beat === 2 || beat === 3)) {
+    if (pocketChange && motion) {
       const opening = beat === 3;
-      const after = panel.querySelector('.guide-ticket-viewport');
-      if (after) {
-        const from = opening ? 0 : 1;
-        const to = opening ? 1 : 0;
-        after.querySelector('.guide-ticket-pocket').style.opacity = String(pocketChange && motion ? 1 - from : 1 - to);
-        after.querySelector('.guide-ticket-drawer').style.opacity = String(pocketChange && motion ? from : to);
+      if (before) {
+        flightCleanup = flyTickets(panel, before, opening, () => { flightCleanup = undefined; },
+          { duration: opening ? 1050 : 860 });
       }
-      if (pocketChange) {
-        const finished = () => { flightCleanup = undefined; };
-        if (before && motion) {
-          flightCleanup = flyTickets(panel, before, opening, finished, { duration: opening ? 1050 : 860 });
-        }
-        animatePocket(opening ? 0 : 1, opening ? 1 : 0, opening);
-      }
+      animatePocket(opening ? 0 : 1, opening ? 1 : 0, opening);
     }
-    layoutGuideTickets();
   };
   paint();
   panel.addEventListener('click', event => {
