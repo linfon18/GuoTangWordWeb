@@ -2,7 +2,7 @@ import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
-import { lightPicker } from './travel.js';
+import { lightPicker, portraitMap } from './travel.js';
 import { art, bookmarkLabel, button, dialog, drawArt, empty, enc, esc, icon, iconButton, link, loadArt, showDialog } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
@@ -262,7 +262,7 @@ export async function ticketList(books, requestedCategory) {
     </article>`;
   };
   const section = (title, items, inPocket = false) => items.length
-    ? `<section class="cabinet-section">${!category && title ? `<h2>${inPocket ? `${icon('inbox')} ` : ''}${esc(title)}</h2>` : ''}<div>${items.map(face => row(face, inPocket)).join('')}</div></section>`
+    ? `<section class="cabinet-section${inPocket ? ' cabinet-featured' : ''}">${!category && title ? `<h2>${inPocket ? `${icon('inbox')} ` : ''}${esc(title)}</h2>` : ''}<div>${items.map(face => row(face, inPocket)).join('')}</div></section>`
     : '';
   let content = section(collected.some(([, ticket]) => ticket.pinned) ? '首页票根' : '最近收藏', featured.map(faceFor), true);
   content += section('其余收藏', earned.map(faceFor));
@@ -289,16 +289,20 @@ export async function ticketList(books, requestedCategory) {
         <nav class="cabinet-categories" aria-label="票根分类">${categories.map(([id, label]) =>
           `<a href="#${esc(ticketListRoute(id))}"${id === category ? ' aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>
       </header>
-      ${content || '<p>这本词书还没有站点。</p>'}
+      ${content || '<p class="cabinet-empty">这本词书还没有站点。</p>'}
     </section>`
   };
 }
 
-export function setupTicketList(root, faces, rememberScroll) {
+export function setupTicketList(root, faces, { rememberScroll, pocketPreview }) {
   const cabinet = root.querySelector('.ticket-cabinet');
   const rows = root.querySelectorAll('.cabinet-row');
   const hydrated = new Set();
+  const animations = new Set();
+  let revealObserver;
+  let revealTimer;
   let active = true;
+  if (pocketPreview) cabinet.dataset.pocketPreview = '';
   async function paint(row) {
     hydrated.add(row);
     const face = faces[row.dataset.face];
@@ -324,18 +328,54 @@ export function setupTicketList(root, faces, rememberScroll) {
     else paint(row);
   }
   const selected = root.querySelector('.cabinet-categories [aria-current]');
-  if (selected) selected.parentElement.scrollLeft = Math.max(0, selected.offsetLeft - selected.parentElement.offsetLeft - 30);
+  if (selected) selected.parentElement.scrollLeft = Math.max(0, selected.offsetLeft - 30);
   const onOpen = event => {
     if (event.target.closest('.cabinet-row a')) rememberScroll();
   };
   cabinet.addEventListener('click', onOpen);
-  return () => {
+  function reveal(fromPocket = false) {
+    if (!active) return;
+    if (state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        !cabinet.animate || !('IntersectionObserver' in window)) {
+      delete cabinet.dataset.pocketPreview;
+      return;
+    }
+    const deadline = performance.now() + 360;
+    const back = cabinet.querySelector('.cabinet-back');
+    const top = portraitMap.matches ? Math.max(0, back.getBoundingClientRect().bottom) : 0;
+    revealObserver = new IntersectionObserver(entries => {
+      if (!active) return;
+      for (const entry of entries) {
+        if (!entry.isIntersecting || entry.time > deadline) continue;
+        revealObserver.unobserve(entry.target);
+        const animation = entry.target.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 280, easing: 'cubic-bezier(.22, .68, .25, 1)'
+        });
+        animations.add(animation);
+        animation.finished.then(() => animations.delete(animation), () => animations.delete(animation));
+      }
+      delete cabinet.dataset.pocketPreview;
+    }, { rootMargin: `-${top}px 0px 0px` });
+    for (const item of cabinet.querySelectorAll('.cabinet-section > h2, .cabinet-row, .cabinet-empty')) {
+      if (!fromPocket || !item.closest('.cabinet-featured')) revealObserver.observe(item);
+    }
+    revealTimer = setTimeout(() => {
+      revealObserver.disconnect();
+      delete cabinet.dataset.pocketPreview;
+    }, 360);
+  }
+  function stop() {
     active = false;
+    clearTimeout(revealTimer);
+    revealObserver?.disconnect();
+    for (const animation of animations) animation.cancel();
+    animations.clear();
     observer?.disconnect();
     cabinet.removeEventListener('click', onOpen);
     for (const row of hydrated) releaseImages(row);
     hydrated.clear();
-  };
+  }
+  return { reveal, stop };
 }
 
 function thanksView(key, ticket, returnRoute) {

@@ -223,6 +223,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     const selected = catalog.find(book => book.id === arg) || active;
     let markup;
     let setup;
+    let revealTicketList;
     if (page === 'guide') {
       const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
       const choice = guideBook || state.book;
@@ -346,9 +347,12 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const list = await ticketList(catalog, extra);
       markup = list.markup;
       setup = () => {
-        stopTicketList = setupTicketList(main, list.faces, () => {
-          ticketListScroll = { category: extra, y: window.scrollY };
+        const view = setupTicketList(main, list.faces, {
+          pocketPreview: openingPocket && Boolean(ticketScene),
+          rememberScroll: () => { ticketListScroll = { category: extra, y: window.scrollY }; }
         });
+        stopTicketList = view.stop;
+        revealTicketList = view.reveal;
         if (ticketListScroll && ticketListScroll.category === extra) {
           window.scrollTo({ top: ticketListScroll.y, behavior: 'instant' });
         }
@@ -444,8 +448,14 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     else clearMilestone();
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
-    if (ticketScene && version === renderVersion) {
-      stopTicketFlight = flyTickets(main, ticketScene, openingPocket, () => { stopTicketFlight = undefined; });
+    if (version === renderVersion) {
+      if (ticketScene) {
+        stopTicketFlight = flyTickets(main, ticketScene, openingPocket, () => {
+          stopTicketFlight = undefined;
+          if (version === renderVersion) revealTicketList?.(true);
+        });
+      }
+      if (!stopTicketFlight) revealTicketList?.();
     }
     if (['map', 'station', 'review', 'study'].includes(page) && version === renderVersion && state.resume) {
       const lesson = state.resume;

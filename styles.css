@@ -2026,6 +2026,7 @@ dialog:is([data-view="check-in-picker"], [data-view="ticket-picker"])::backdrop 
 .cabinet-categories [aria-current] { background: var(--ink); color: var(--panel); }
 .cabinet-section > h2 { margin: 13px 0 8px; font-size: 17px; }
 .cabinet-section:has([data-ticket-print]) > h2 { color: var(--muted); font-size: 15px; }
+.ticket-cabinet[data-pocket-preview] > .cabinet-section:not(.cabinet-featured) { visibility: hidden; }
 .cabinet-section + .cabinet-section > div:first-child { margin-top: 13px; }
 .cabinet-section > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; }
 .cabinet-row { min-width: 0; }
