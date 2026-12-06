@@ -45,8 +45,6 @@ function print(canvas, { day, count, consecutive }, illustration, { image, actor
   context.setTransform(3, 0, 0, 3, 0, 0);
   context.fillStyle = '#fff';
   context.fillRect(0, 0, 360, 450);
-  context.fillStyle = '#224537';
-  context.fillRect(0, 0, 360, 268);
   drawArt(context, illustration, 0, 0, 360, 268);
   const shade = context.createLinearGradient(0, 0, 0, 268);
   shade.addColorStop(0, '#00000085');
@@ -99,7 +97,7 @@ function print(canvas, { day, count, consecutive }, illustration, { image, actor
   context.clip();
   drawArt(context, image, -24, -24, 48, 48);
   context.restore();
-  context.strokeStyle = actor === 'portrait-G' ? '#ba4a17' : actor === 'portrait-P' ? '#19191b' : '#00619f';
+  context.strokeStyle = actor.endsWith('-G') ? '#ba4a17' : actor.includes('-P') ? '#19191b' : '#00619f';
   for (const [radius, weight, dash] of [[29.5, 2, []], [26.5, 1, [2, 2]]]) {
     context.lineWidth = weight;
     context.setLineDash(dash);
@@ -136,11 +134,13 @@ export async function setupCheckIn(data) {
   async function render() {
     const current = ++version;
     const key = selected()?.art;
+    canvas.printFile = null;
     controls.forEach(control => { control.disabled = true; });
     const illustration = key ? await loadArt(key, true).catch(() => null) : null;
     const [background, portrait] = await Promise.all([illustration || counter, avatar]);
     if (current !== version || !canvas.isConnected) return;
     print(canvas, data, background, portrait);
+    if (!background || !portrait.image) return;
     const blob = await new Promise(resolve => canvas.toBlob(resolve));
     if (current !== version || !canvas.isConnected || !blob) return;
     canvas.printFile = new File([blob], `果糖签到卡-${data.day}.png`, { type: 'image/png' });

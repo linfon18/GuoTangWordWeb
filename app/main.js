@@ -1595,12 +1595,18 @@ async function act(element) {
   } else if (action === 'save-check-in' || action === 'share-check-in') {
     const file = main.querySelector('.check-in-print canvas')?.printFile;
     if (!file) return;
-    const share = { files: [file] };
-    if (action === 'share-check-in' && navigator.canShare?.(share)) {
-      try { await navigator.share(share); } catch (error) {
-        if (error.name !== 'AbortError') download(file.name, file);
+    if (action === 'share-check-in') {
+      const share = { title: '分享签到卡', files: [file] };
+      try {
+        if (navigator.share && navigator.canShare?.(share)) {
+          await navigator.share(share);
+          return;
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') return;
       }
-    } else download(file.name, file);
+    }
+    download(file.name, file);
   } else if (action === 'backup' || action === 'share-backup') {
     const file = archiveFile();
     const share = { files: [file] };
