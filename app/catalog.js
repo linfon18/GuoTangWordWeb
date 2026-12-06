@@ -1,4 +1,4 @@
-import { allWords, decorateImages, json, releaseImages, reviewArtKey, wordCardArt, wordPhonetic } from './data.js';
+import { allWords, catalogMeaning, decorateImages, json, releaseImages, reviewArtKey, wordCardArt, wordPhonetic } from './data.js';
 import { playCue, stopAudio } from './sound.js';
 import { bookmarkedTerms, familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
@@ -72,11 +72,7 @@ export function setupCatalog(page, books) {
   const reduce = state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const actionID = word => `${word.book}/${enc(word.id)}`;
   const isSaved = word => bookmarkedTerms().has(familiarityKey(word));
-  const full = word => {
-    const basic = `${word.pos || ''} ${word.meaning || ''}`.trim();
-    const extra = word.id.startsWith('user-') ? '' : meanings[word.term];
-    return extra && extra !== basic ? [basic, extra].filter(Boolean).join('\n') : basic;
-  };
+  const full = word => catalogMeaning(word, meanings);
 
   function ensureCard(position) {
     const item = results[position];

@@ -31,6 +31,12 @@ export function wordPhonetic(table, word) {
   return '';
 }
 
+export function catalogMeaning(word, meanings) {
+  const basic = `${word.pos || ''} ${word.meaning || ''}`.trim();
+  const extra = word.id.startsWith('user-') ? '' : meanings[word.term];
+  return extra && extra !== basic ? [basic, extra].filter(Boolean).join('\n') : basic;
+}
+
 export function groupPath(book, index) {
   return `data/books/${book}/${Math.floor(index / 20)}.json`;
 }

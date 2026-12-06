@@ -2,7 +2,7 @@ import { state } from './store.js';
 import { playCue, speak } from './sound.js';
 import { terrain } from './travel.js';
 import { drawStationMarker } from './station-marker.js';
-import { decorateImages } from './data.js';
+import { catalogMeaning, decorateImages, json, wordPhonetic } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
 import { drawTicketMark, setupTicketPocket, ticketFace } from './tickets.js';
 import { captureTicketScene, flyTickets } from './ticket-flight.js';
@@ -32,6 +32,17 @@ function backupRow(title, glyph, beat, note = '', disabled = false) {
     ${icon(glyph)}<span><strong>${title}</strong>${note ? `<small>${note}</small>` : ''}</span>${icon('chevron-right')}</button>`;
 }
 
+export async function loadGuideWord(details) {
+  const [words, meanings, phonetics] = await Promise.all([
+    json('data/books/junior/14.json').catch(() => []),
+    details ? json('data/meanings.json').catch(() => ({})) : {},
+    details && state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
+  ]);
+  const word = words.find(item => item.id === 'school-14069429150a');
+  if (!word) return null;
+  return { ...word, catalogMeaning: catalogMeaning(word, meanings), phonetic: wordPhonetic(phonetics, word) };
+}
+
 function demo(step, book, beat, word, wrong = false, collection = []) {
   if (step === 2) return `${heading('本站单词', 'map')}<div class="guide-demo-row">
     <button type="button" class="guide-lamp" data-guide-beat="${(beat + 1) % 3}" aria-label="切换熟悉度">${lampFace(lights[beat][0])}</button>
@@ -41,11 +52,13 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
     <p class="guide-demo-status" data-light="${beat}">${lightHelp[beat]}</p>`;
   if (step === 3) return `${heading('总词录', 'list')}<div class="guide-demo-word">
     ${art('guide-ticket', 'guide-demo-art')}
-    <div class="guide-demo-copy"><div class="guide-demo-row"><strong lang="en">ticket</strong>
+    <div class="guide-demo-copy"><div class="guide-demo-row">
+      <div class="guide-demo-word-title"><strong lang="en">${esc(word?.term || 'ticket')}</strong>
+        ${word?.phonetic ? `<small lang="en">/${esc(word.phonetic)}/</small>` : ''}</div>
       <span class="guide-lamp" role="img" aria-label="模糊">${lampFace('yellow')}</span>
       <button type="button" class="icon-btn" data-guide-beat="${beat ? 0 : 1}" aria-label="${beat ? '取消示范书签' : '试着收藏 ticket'}"
         aria-pressed="${Boolean(beat)}">${icon('bookmark')}</button></div>
-      <div class="guide-demo-notes"><strong>${esc(word ? `${word.pos} ${word.meaning}` : '车票')}</strong>
+      <div class="guide-demo-notes"><strong>${esc(word?.catalogMeaning || '车票')}</strong>
         <button type="button" class="btn guide-demo-listen" data-guide-audio="term">${icon('volume-2')}听发音</button></div>
     </div></div>
     <div class="guide-demo-row guide-demo-saved" data-saved="${Boolean(beat)}">${icon('library-big')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
