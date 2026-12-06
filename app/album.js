@@ -248,12 +248,30 @@ export function setupAlbum(root, book, design, stations) {
     const choices = info?.words.filter(candidate => candidate.art) || [];
     open('picture', row.title, `<div class="album-preview">
       ${art(word.art || row.art || `jacket-${book.id}`, '', '', true)}
-      <h3><span lang="en">${esc(word.term)}</span>${ipa ? ` <small>/${esc(ipa)}/</small>` : ''}</h3>
-      <p>${esc(word.meaning)}</p>
-      <button type="button" class="btn primary" data-album="change">更换本站插画</button>
+      <div class="album-preview-copy">
+        <h3><span lang="en">${esc(word.term)}</span>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</h3>
+        <p>${esc(word.meaning)}</p>
+        <button type="button" class="btn primary" data-album="change">更换本站插画</button>
+      </div>
     </div>`);
-    dialog.querySelector('[data-album="change"]').onclick = () => {
-      restorePreview = () => openPicture(row, word, info, phonetics);
+    const back = dialog.querySelector('header button');
+    back.setAttribute('aria-label', '返回');
+    back.title = '返回';
+    back.innerHTML = icon('arrow-left');
+    dialog.scrollTop = 0;
+    const change = dialog.querySelector('[data-album="change"]');
+    change.onclick = () => {
+      const scroll = dialog.scrollTop;
+      const picture = dialog.querySelector('.album-preview img');
+      const { naturalWidth, naturalHeight } = picture;
+      restorePreview = () => {
+        openPicture(row, word, info, phonetics);
+        if (naturalWidth && naturalHeight) {
+          dialog.querySelector('.album-preview img').style.aspectRatio = `auto ${naturalWidth} / ${naturalHeight}`;
+        }
+        dialog.querySelector('[data-album="change"]').focus({ preventScroll: true });
+        dialog.scrollTop = scroll;
+      };
       open('picker', '本站插画', `<div class="album-picture-choices check-in-art-grid">${choices.map((candidate, index) => {
         const selected = candidate.id === word.id;
         const phonetic = wordPhonetic(phonetics, candidate);
