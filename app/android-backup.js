@@ -107,8 +107,11 @@ function personalWord(word, book, pictures) {
     throw new Error('安卓存档含有无效的个人词条');
   }
   const value = { id: word.id, term: word.term.trim(), book, ...wordNotes(word) };
-  for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context', 'cue', 'symbol']) {
+  for (const key of ['pos', 'meaning', 'example', 'translation', 'review', 'reviewTranslation', 'context', 'cue', 'symbol', 'exercise']) {
     if (typeof word[key] === 'string') value[key] = word[key];
+  }
+  for (const key of ['spellings', 'distractors']) {
+    if (Array.isArray(word[key])) value[key] = word[key].filter(item => typeof item === 'string');
   }
   if (typeof word.art === 'string' && (Object.hasOwn(pictures, word.art) ||
       (/^[a-z0-9_/-]+$/i.test(word.art) && !word.art.startsWith('drawing-')))) value.art = word.art;

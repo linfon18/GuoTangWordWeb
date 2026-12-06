@@ -189,6 +189,7 @@ async function makeArchive(state, editions) {
     actor: word.actor || 'G', example: word.example || '', translation: word.translation || '',
     review: word.review || word.example || '', reviewTranslation: word.reviewTranslation || word.translation || '',
     context: word.context, art: mapPicture(word.art), caseSensitiveSpelling: word.caseSensitiveSpelling,
+    exercise: word.exercise, spellings: word.spellings, distractors: word.distractors,
     ...wordNotes(word)
   });
 

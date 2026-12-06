@@ -111,6 +111,7 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
 
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
   byId.set(word.id, word);
+  const bySourceId = book === 'custom' ? new Map(candidates.map(candidate => [candidate.sourceId, candidate])) : null;
   const previous = refs ? refs.map(option => byId.get(option?.id)) : saved?.map(label =>
     label === correct ? word : candidates.find(candidate => value(candidate) === label && available(ref(candidate))));
   const previousRefs = previous?.map(candidate => candidate && ref(candidate));
@@ -132,7 +133,7 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
     options.push({ label, ref: source });
   };
   previous?.forEach(add);
-  for (const id of word.distractors || []) add(byId.get(id));
+  for (const id of word.distractors || []) add(byId.get(id) ?? bySourceId?.get(id));
   const start = Math.floor(Math.random() * candidates.length);
   for (let index = 0; index < candidates.length && options.length < 4; index++) {
     add(candidates[(start + index) % candidates.length]);
