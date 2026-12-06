@@ -56,6 +56,7 @@ let stopMap;
 let stopBookDirectory;
 let stopBookTurn;
 let stopWidgetGallery;
+let settingsOrigin = '#map';
 let shelfReturn;
 let pocketScroll;
 let voicedLesson;
@@ -363,7 +364,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     else if (page === 'settings') {
       const savedBooks = await offlineBooks().catch(() => []);
       const needsVoice = savedBooks.length > 0 && (await missingOfflineVoice().catch(() => [])).length > 0;
-      markup = settingsView(savedBooks, active, needsVoice);
+      markup = settingsView(savedBooks, active, needsVoice, settingsOrigin);
       setup = () => drawHarbor(main.querySelector('.settings-harbor canvas'), state.settings.theme);
     }
     else if (page === 'transfer') {
@@ -413,7 +414,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       <strong>${esc(nav.find(([, , , pages]) => pages.includes(page))?.[1] || '果糖单词')}</strong></div>
       <div><a href="#tools" title="旅行手册" aria-label="旅行手册" class="icon-btn">${icon('compass')}</a>
       <a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
-      <a href="#settings" title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
+      <a href="#settings" data-settings-entry title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(Array.from(state.settings.name || '果')[0])}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
@@ -1738,6 +1739,10 @@ document.addEventListener('click', event => {
     return;
   }
   if (control && !control.disabled) {
+    if (control.hasAttribute('data-settings-entry') && location.hash !== '#settings' &&
+        event.button === 0 && !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      settingsOrigin = location.hash || '#map';
+    }
     if (control.dataset.monthTurn && event.button === 0 && !event.defaultPrevented &&
         !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       calendarTurn = { target: control.hash, direction: Number(control.dataset.monthTurn) };

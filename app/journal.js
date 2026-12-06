@@ -40,7 +40,7 @@ export function journalHome(catalog, atlas, pocket) {
   }).join('');
   return `<div class="journal-home">
     <header class="journal-heading"><h1>旅行手帐</h1>
-      <a href="#settings" class="icon-btn" aria-label="设置" title="设置">${icon('settings')}</a></header>
+      <a href="#settings" data-settings-entry class="icon-btn" aria-label="设置" title="设置">${icon('settings')}</a></header>
     <button type="button" class="journal-shop" data-action="journal-shop">${art('01-07')}
       <strong>果糖杂货铺</strong>${icon('arrow-right')}</button>
     <button type="button" class="journal-thanks" data-action="journal-thanks"><strong>赞助果糖单词</strong><span>选一张感谢票 ${icon('arrow-right')}</span></button>
@@ -253,14 +253,14 @@ function settingsAppearance() {
 export const feedbackEmail = 'linfon18@loft.games';
 const feedbackMailto = `mailto:${feedbackEmail}?subject=${enc('果糖单词 · 问题反馈')}`;
 
-export function settingsView(offline, book, needsVoice) {
+export function settingsView(offline, book, needsVoice, origin) {
   const { rate, autoplay, sentences, effects, haptics, reduceMotion, goal, phonetics } = state.settings;
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
   const section = (group, label, glyph, markup) =>
     `<section class="settings-${group}"><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
   return `<div class="settings-paper">
-    <header class="check-in-header"><a href="#journal" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
+    <header class="check-in-header"><a href="${esc(origin)}" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
     ${settingsPassport()}
     <div class="settings-sheet">
       ${section('appearance', '外观', 'sun', settingsAppearance())}
