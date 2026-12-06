@@ -278,7 +278,6 @@ function importRound(round, book, byBook, byStation) {
   const queue = [];
   const missed = new Set(list(round.missed));
   const attempts = {};
-  let recognized = 0;
   let selection;
   let selectionID;
   for (const step of steps) {
@@ -289,10 +288,7 @@ function importRound(round, book, byBook, byStation) {
     const word = displayWord(source);
     const question = { ...word, questionKind: step.kind, meaning: word.meaning || '' };
     if (missed.has(step.id)) attempts[wordKey(word.book, word.id)] = 1;
-    if (step.kind === 'learn') {
-      if (review || recognized !== queue.length) return null;
-      recognized++;
-    } else if (['meaning', 'listen', 'context'].includes(step.kind)) {
+    if (['meaning', 'listen', 'context'].includes(step.kind)) {
       const options = list(step.options);
       if (options.some(id => typeof id !== 'string' || !volumeWord(volume, id))) {
         throw new Error('找不到题目选项');
@@ -310,13 +306,14 @@ function importRound(round, book, byBook, byStation) {
     }
     queue.push(question);
   }
-  if (recognized > total || recognized === queue.length) return null;
+  if (queue.at(-1)?.questionKind === 'learn') return null;
+  const onCard = queue[0].questionKind === 'learn';
   const pending = new Set(steps.map(step => step.id));
   if (pending.size !== total - resolved) return null;
   const wrongBefore = [...missed].filter(id => !pending.has(id)).length;
   const correct = round.answer?.correct ?? round.correct;
   const value = round.answer?.typed ?? round.given;
-  const answer = !recognized && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
+  const answer = !onCard && typeof correct === 'boolean' && typeof value === 'string' ? { correct, value } : null;
   if (answer && !['spell', 'dictation'].includes(queue[0].questionKind)) {
     answer.selection = selection ?? null;
     if (selectionID != null) answer.selectionID = selectionID;
@@ -326,14 +323,13 @@ function importRound(round, book, byBook, byStation) {
   const original = draftWords(round, book, byBook, missed);
   const receiptWords = original.length >= total ? original.map(({ book, id, recovered }) => ({ book, id, recovered })) : undefined;
   return {
-    book, station, type: review ? 'review' : recognized ? 'learn' : 'quiz', dailyReview: review,
+    book, station, type: review ? 'review' : onCard ? 'learn' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
     stationPractice: round.stationPractice === true,
     title: group?.title, ticket: review ? '' : group.ticket, art: review ? undefined : group.art,
-    phase: recognized ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
+    phase: onCard ? 'card' : 'quiz', position: 0, queue, wordCount: total, results: {}, attempts,
     priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
     auditKeys: auditKeys.size ? [...auditKeys] : undefined,
-    recognized: recognized || undefined, cardOffset: recognized ? total - recognized : undefined,
     answer, selection: answer ? undefined : selection, selectionID: answer ? undefined : selectionID,
     spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,

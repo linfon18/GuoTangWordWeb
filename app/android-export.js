@@ -71,11 +71,9 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
   const original = draft.queue;
   const pending = original.slice(position);
   let steps = pending;
-  if (phase === 'card') {
-    const recognized = draft.recognized || original.length;
-    const cards = original.slice(position, recognized).map(word => ({ ...word, questionKind: 'learn' }));
-    const exercises = original[0]?.questionKind === 'learn' ? original.slice(recognized) : recallQueue(original);
-    steps = [...cards, ...exercises];
+  if (phase === 'card' && pending[0]?.questionKind !== 'learn') {
+    const cards = pending.map(word => ({ ...word, questionKind: 'learn' }));
+    steps = [...cards, ...recallQueue(original)];
   }
   if (!steps.length) return null;
   const exportDraft = { ...draft, queue: steps, position: 0 };

@@ -306,7 +306,10 @@ export async function lessonView(lesson, sentence) {
         ` : ''}</div>`;
   }
   const count = lesson.wordCount ?? lesson.queue.length - Object.keys(lesson.attempts).length;
-  const progress = quiz ? total : lesson.position + (lesson.cardOffset || 0);
+  const pendingCards = !quiz && word.questionKind === 'learn'
+    ? lesson.queue.slice(lesson.position).filter(step => step.questionKind === 'learn').length
+    : 0;
+  const progress = quiz ? total : pendingCards ? count - pendingCards : lesson.position;
   const holes = Math.max(1, Math.min(5, count));
   const strip = Array.from({ length: holes }, (_, i) => {
     const fill = Math.min(1, Math.max(0, progress * holes / Math.max(1, count) - i));
@@ -477,12 +480,13 @@ export function reconcileLesson(lesson) {
     if (lesson.streakBeforeAnswer != null) updated.streak = lesson.streakBeforeAnswer;
     for (const field of ['answer', 'selection', 'selectionID', 'spelling', 'revealed', 'streakBeforeAnswer']) delete updated[field];
   }
-  if (lesson.phase === 'card') {
+  if (lesson.queue.some(word => word.questionKind === 'learn')) {
+    updated.phase = queue[position]?.questionKind === 'learn' ? 'card' : 'quiz';
+  } else if (lesson.phase === 'card') {
     const cards = lesson.recognized ?? lesson.queue.length;
     updated.recognized = lesson.queue.slice(0, cards).filter(keep).length;
     if (position >= updated.recognized) {
-      const imported = lesson.queue[0]?.questionKind === 'learn';
-      updated.queue = imported ? queue.slice(updated.recognized) : recallQueue(queue);
+      updated.queue = recallQueue(queue);
       updated.phase = 'quiz';
       updated.position = 0;
     }
@@ -518,7 +522,7 @@ function advance(lesson, correct) {
   lesson.answer = null;
   delete lesson.streakBeforeAnswer;
   lesson.revealed = false;
-  if (lesson.type === 'learn' && lesson.position >= lesson.recognized) lesson.phase = 'quiz';
+  lesson.phase = lesson.queue[lesson.position]?.questionKind === 'learn' ? 'card' : 'quiz';
   if (lesson.position === lesson.queue.length) finishLesson(lesson);
   save();
 }
@@ -528,22 +532,25 @@ export function nextCard() {
   if (lesson?.phase !== 'card') return;
   const word = lesson.queue[lesson.position];
   if (word) encounter(word, word.book || lesson.book);
-  lesson.recognized ||= lesson.queue.length;
   lesson.position++;
-  if (lesson.position >= lesson.recognized) return enterQuiz();
+  if (word?.questionKind === 'learn') {
+    lesson.phase = lesson.queue[lesson.position]?.questionKind === 'learn' ? 'card' : 'quiz';
+  } else if (lesson.position >= lesson.queue.length) return enterQuiz();
   save();
 }
 
 export function enterQuiz() {
   const lesson = state.resume;
   if (lesson?.phase !== 'card') return;
-  const word = lesson.position < (lesson.recognized ?? lesson.queue.length) ? lesson.queue[lesson.position] : null;
+  const word = lesson.queue[lesson.position];
   if (word) encounter(word, word.book || lesson.book);
-  if (lesson.wordCount != null) {
-    lesson.queue = lesson.queue[0]?.questionKind === 'learn' ? lesson.queue.slice(lesson.recognized) : recallQueue(lesson.queue);
+  if (word?.questionKind === 'learn') {
+    while (lesson.queue[lesson.position]?.questionKind === 'learn') lesson.position++;
+  } else {
+    if (lesson.wordCount != null) lesson.queue = recallQueue(lesson.queue);
+    lesson.position = 0;
   }
   lesson.phase = 'quiz';
-  lesson.position = 0;
   save();
 }
 
