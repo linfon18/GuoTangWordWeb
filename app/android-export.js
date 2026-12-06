@@ -24,7 +24,7 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
   if (draft.legacyTicket) {
     return {
       ...portableArchivedTicket(draft.legacyTicket, idFor), count: draft.wordCount,
-      earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+      ...receiptFestival(draft)
     };
   }
   if (draft.legacyStation) return null;
@@ -53,7 +53,15 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
     stampActor: !dailyReview && ['G', 'P', 'S'].includes(draft.stampActor) ? draft.stampActor : undefined,
     earnedStamp: draft.earnedStamp === true,
     impressed: !dailyReview && (draft.impressed ?? Boolean(station && state.stations[wordKey(book, station)])),
-    earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+    ...receiptFestival(draft)
+  };
+}
+
+function receiptFestival(draft) {
+  return {
+    earnedFestival: draft.earnedFestival === true,
+    festivalPlayed: draft.festivalPlayed === true,
+    celebrated: draft.celebrated === true ? true : undefined
   };
 }
 
@@ -151,7 +159,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     selectedID, spelling: ['spell', 'dictation'].includes(queue[0].kind) ? draft.spelling : undefined,
     answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,
     consecutive: draft.streakBeforeAnswer ?? Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
-    earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true
+    earnedFestival: draft.earnedFestival, festivalPlayed: draft.festivalPlayed
   };
 }
 

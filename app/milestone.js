@@ -10,8 +10,10 @@ export function clearMilestone() {
 }
 
 export function showMilestone(lesson) {
-  if (!lesson?.festivalPending) return;
-  delete lesson.festivalPending;
+  if (!lesson?.earnedFestival || lesson.festivalPlayed || lesson.celebrated) return;
+  lesson.festivalPlayed = true;
+  if (lesson.finishedOn) lesson.celebrated = true;
+  else delete lesson.earnedFestival;
   save();
   clearMilestone();
   playCue('milestone-25');

@@ -337,7 +337,8 @@ function importRound(round, book, byBook, byStation) {
     answer, selection: answer ? undefined : selection, selectionID: answer ? undefined : selectionID,
     spelling: ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,
-    festivalPending: round.earnedFestival === true && !round.festivalPlayed,
+    earnedFestival: round.earnedFestival === true,
+    festivalPlayed: round.festivalPlayed === true,
     streakBeforeAnswer: answer ? consecutive : undefined,
     streak: answer?.correct === false ? 0 : consecutive + Number(answer?.correct === true)
   };
@@ -439,7 +440,9 @@ function importReceipt(receipt, book, byBook, byStation, study) {
     legacyTicket,
     earnedStamp: receipt.earnedStamp === true, impressed: !review && receipt.impressed === true,
     stampActor: !review && ['G', 'P', 'S'].includes(receipt.stampActor) ? receipt.stampActor : undefined,
-    festivalPending: (receipt.earnedFestival ?? count >= 25) && !receipt.festivalPlayed && !receipt.celebrated
+    earnedFestival: receipt.earnedFestival ?? count >= 25,
+    festivalPlayed: receipt.festivalPlayed === true,
+    celebrated: receipt.celebrated === true
   };
 }
 

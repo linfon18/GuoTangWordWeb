@@ -48,6 +48,13 @@ export function normalizeReadingRate(value) {
 
 function readDraft(value) {
   if (!value?.type || !Array.isArray(value.queue)) return null;
+  if (Object.hasOwn(value, 'festivalPending')) {
+    if (value.festivalPending === true) {
+      value.earnedFestival = true;
+      value.festivalPlayed = false;
+    }
+    delete value.festivalPending;
+  }
   const shelfRoute = /^words\/(?:primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)(?:\/(?:catalog|tools|map))?$/;
   if (value.type === 'review' && shelfRoute.test(value.returnTo)) {
     value.dailyReview = true;

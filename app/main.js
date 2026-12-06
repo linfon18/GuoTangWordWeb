@@ -1932,6 +1932,7 @@ dialog.addEventListener('close', () => {
 });
 window.addEventListener('pagehide', () => {
   stopBookTurn?.();
+  clearMilestone();
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   stopTicketPocket?.();

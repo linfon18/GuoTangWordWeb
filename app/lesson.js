@@ -427,7 +427,11 @@ function finishWord(lesson, word, correct, picture) {
   const key = wordKey(word.book, word.id);
   lesson.results[key] = correct;
   state.festivalRemainder = (state.festivalRemainder + 1) % 25;
-  if (state.festivalRemainder === 0) lesson.festivalPending = true;
+  if (state.festivalRemainder === 0) {
+    lesson.earnedFestival = true;
+    lesson.festivalPlayed = false;
+    delete lesson.celebrated;
+  }
   const previous = familiarity(word);
   const day = dateKey();
   const term = familiarityKey(word);
