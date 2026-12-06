@@ -1338,12 +1338,19 @@ html[data-theme="dark"] .journal-week {
 .album-preview h3 { margin-top: 12px; font-size: 24px; overflow-wrap: anywhere; }
 .album-preview h3 small { color: var(--muted); font-size: 15px; font-weight: 400; }
 .album-preview .btn { width: 100%; }
-.album-page-choices { display: grid; gap: 7px; }
-.album-page-choices button {
-  min-height: 42px; padding: 5px; border: 1px solid var(--stroke); border-radius: 6px; background: var(--panel);
-  color: var(--ink); overflow-wrap: anywhere;
+dialog[data-view="album-pages"][open] {
+  display: flex; flex-direction: column; width: min(calc(100% - 48px), 400px);
+  padding: 0; overflow: hidden;
 }
-.album-page-choices [aria-current] { background: var(--mint); border-color: var(--leaf); }
+dialog[data-view="album-pages"] > header { flex: none; margin: 0; padding: 16px 24px 8px; }
+dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
+.album-page-choices { min-height: 0; padding-block: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.album-page-choices label {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  min-height: 48px; padding-inline: 24px; cursor: pointer;
+}
+.album-page-choices label:focus-within { background: var(--mint); }
+.album-page-choices input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--leaf); cursor: pointer; }
 .album-picture-choices .phonetic { color: var(--muted); font-size: 12px; }
 @media (max-height: 560px) {
   .album-leaf[data-count="3"] .album-caption canvas { width: 36px; height: 36px; }

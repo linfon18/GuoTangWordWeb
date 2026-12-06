@@ -296,14 +296,22 @@ export function setupAlbum(root, book, design, stations) {
       buildPages();
       showPage(0);
     } else if (action === 'pages') {
-      open('pages', '选择页码', `<div class="album-page-choices">${pages.map((_, index) =>
-        `<button type="button" data-page-number="${index}" ${index === page ? 'aria-current="page"' : ''}>第 ${index + 1} 页</button>`).join('')}</div>`);
-      dialog.querySelector('.album-page-choices').onclick = selection => {
-        const control = selection.target.closest('[data-page-number]');
-        if (!control) return;
+      open('pages', '选择页码', `<div class="album-page-choices" role="radiogroup" aria-labelledby="album-dialog-title">
+        ${pages.map((_, index) => `<label><span>第 ${index + 1} 页</span>
+          <input type="radio" name="album-page" value="${index}" ${index === page ? 'checked' : ''}></label>`).join('')}
+      </div>`);
+      dialog.querySelector('header button').remove();
+      const choices = dialog.querySelector('.album-page-choices');
+      const selected = choices.querySelector(':checked');
+      selected.focus({ preventScroll: true });
+      selected.closest('label').scrollIntoView({ block: 'nearest' });
+      const select = event => {
+        const control = event.target;
+        if (!dialog.open || !(control instanceof HTMLInputElement)) return;
         dialog.close();
-        go(Number(control.dataset.pageNumber));
+        go(Number(control.value));
       };
+      choices.onclick = choices.onchange = select;
     }
   }, { signal });
   pager.addEventListener('pointerdown', event => {
