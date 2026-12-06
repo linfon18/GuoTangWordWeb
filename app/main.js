@@ -16,7 +16,7 @@ import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
-import { captureGuideDeparture, captureGuideStep, guideView, loadGuideWord, setupGuide } from './guide.js';
+import { captureGuideDeparture, captureGuideStep, guideView, loadGuideCollection, loadGuideWord, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
@@ -273,9 +273,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         [3, 4].includes(step) ? loadGuideWord(step === 3) : null,
         step === 7 ? groups(choice).catch(() => []) : [],
         currentDeparture ? stationTerms(choice) : null,
-        step === 5 ? groups(choice).then(async rows => Promise.all(rows.slice(0, 3).map(async group => ({
-          group, word: (await wordsAt(choice, group.id, rows)).words[0]
-        })))) : null
+        step === 5 ? loadGuideCollection(choice) : null
       ]);
       const station = currentDeparture ? mapStudyTarget(choice, stations, terms).focus : stations[0];
       markup = guideView(catalog, design.books, step, choice, replay, ticket, station?.title, collection);

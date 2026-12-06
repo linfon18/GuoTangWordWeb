@@ -2,7 +2,7 @@ import { state } from './store.js';
 import { playCue, speak } from './sound.js';
 import { terrain } from './travel.js';
 import { drawStationMarker } from './station-marker.js';
-import { catalogMeaning, decorateImages, json, wordPhonetic } from './data.js';
+import { catalogMeaning, decorateImages, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
 import { drawTicketMark, setupTicketPocket, ticketFace } from './tickets.js';
 import { captureTicketScene, flyTickets } from './ticket-flight.js';
@@ -42,6 +42,21 @@ export async function loadGuideWord(details) {
   if (!word) return null;
   return { ...word, catalogMeaning: catalogMeaning(word, meanings), phonetic: wordPhonetic(phonetics, word) };
 }
+
+export async function loadGuideCollection(book) {
+  const [rows, previews] = await Promise.all([
+    groups(book), json('data/guide-tickets.json').catch(() => ({}))
+  ]);
+  return Promise.all(rows.slice(0, 3).map(async group => {
+    const first = group.words[0];
+    const preview = previews[book]?.[first];
+    const word = preview || (first && await wordsAt(book, group.id, rows)
+      .then(result => result.words[0]).catch(() => null));
+    return { group, word };
+  }));
+}
+
+const guideTicketGlyph = group => group?.stamp || '\u2726';
 
 function demo(step, book, beat, word, wrong = false, collection = []) {
   if (step === 2) return `${heading('本站单词', 'map')}<div class="guide-demo-row">
@@ -88,14 +103,14 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
   }
   if (step === 5) {
     const entries = collection.slice(0, 3);
-    const tickets = entries.map(({ group, word }, index) => ({
+    const tickets = entries.map(({ group, word }) => ({
       key: String(group.id),
       label: book.label,
       name: group.ticket,
       serial: `№ ${String(group.id).padStart(3, '0')}`,
       mark: `${book.id.toUpperCase()} · ${String(group.id).padStart(2, '0')}`,
-      source: word?.art || group.art || `jacket-${book.id}`,
-      glyph: stampGlyph(group, word) || '\u2726'
+      source: word?.preview || word?.art || word?.id || group.art || `jacket-${book.id}`,
+      glyph: guideTicketGlyph(group)
     }));
     const first = tickets[0];
     const beatAction = beat === 3 ? 2 : beat + 1;
@@ -103,7 +118,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
     if (beat === 0) return `${heading('章节结算', 'journal')}
       <div class="guide-ticket-settlement">${lampFace('blue')}${lampFace('blue')}${lampFace('yellow')}
         <strong>首次学完 · 已盖章</strong></div>
-      <canvas class="guide-stamp" data-stamp="${esc(first.glyph)}" aria-label="站点印章"></canvas>
+      <canvas class="guide-stamp" data-stamp="${esc(stampGlyph(entries[0].group, entries[0].word) || '\u2726')}" aria-label="站点印章"></canvas>
       <button type="button" class="btn guide-demo-action" data-guide-beat="${beatAction}">学会最后一个词</button>`;
     if (beat === 1) return `${heading('章节结算', 'journal')}
       <div class="guide-ticket-settlement">${lampFace('blue')}${lampFace('blue')}${lampFace('blue')}
@@ -448,19 +463,17 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
         ink: [25, 84, 149]
       });
     }
-    panel.querySelectorAll('.ticket-face').forEach(face => {
-      const faceData = [...panel.querySelectorAll('.guide-ticket-slot, .guide-ticket-print')]
-        .find(slot => slot.contains(face));
-      if (faceData) {
-        const key = faceData.dataset.ticketPrint ?? faceData.dataset.ticketSlot;
-        const entry = collection.find(item => String(item.group.id) === key);
-        if (entry) drawTicketMark(faceData, stampGlyph(entry.group, entry.word) || '\u2726');
-      }
-    });
+    const award = panel.querySelector('.guide-ticket-award-print');
+    if (award) drawTicketMark(award, guideTicketGlyph(collection[0]?.group));
+    for (const ticket of panel.querySelectorAll('.guide-ticket-slot, .guide-ticket-print')) {
+      const key = ticket.dataset.ticketPrint ?? ticket.dataset.ticketSlot;
+      const entry = collection.find(item => String(item.group.id) === key);
+      if (entry) drawTicketMark(ticket, guideTicketGlyph(entry.group));
+    }
     if (step === 5 && panel.querySelector('.guide-ticket-viewport')) {
       stopTicketLayout?.();
-      stopTicketLayout = setupTicketPocket(panel, collection.slice(0, 3).map(({ group, word: firstWord }) => ({
-        key: String(group.id), glyph: stampGlyph(group, firstWord) || '\u2726'
+      stopTicketLayout = setupTicketPocket(panel, collection.slice(0, 3).map(({ group }) => ({
+        key: String(group.id), glyph: guideTicketGlyph(group)
       })), { guide: true });
     }
     decorateImages(panel);
@@ -598,8 +611,8 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     layoutGuideTickets();
     stopTicketLayout?.();
     if (step === 5 && panel.querySelector('.guide-ticket-viewport')) {
-      stopTicketLayout = setupTicketPocket(panel, collection.slice(0, 3).map(({ group, word: firstWord }) => ({
-        key: String(group.id), glyph: stampGlyph(group, firstWord) || '\u2726'
+      stopTicketLayout = setupTicketPocket(panel, collection.slice(0, 3).map(({ group }) => ({
+        key: String(group.id), glyph: guideTicketGlyph(group)
       })), { guide: true });
     }
   };
