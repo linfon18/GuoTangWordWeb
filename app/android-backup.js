@@ -273,6 +273,46 @@ function importRound(round, book, byBook, byStation, historic) {
   };
 }
 
+function validateDraft(draft, book, byBook, byStation, historic) {
+  if (!isObject(draft)) return;
+  for (const field of draftFields) {
+    const value = draft[field];
+    if (!isObject(value)) continue;
+    const chapter = value.chapter;
+    const destination = historic[book]?.legacy[chapter] || chapter;
+    if (!Number.isSafeInteger(chapter) || !byStation.get(book)?.has(destination)) {
+      throw new Error('站点不存在');
+    }
+    const round = field.toLowerCase().includes('round');
+    if (round && (!Array.isArray(value.queue) || !Array.isArray(value.missed))) {
+      throw new Error('学习队列无效');
+    }
+    if (!round && !Number.isSafeInteger(value.count)) {
+      throw new Error('练习记录无效');
+    }
+    if (typeof (value.reviewing ?? value.review) !== 'boolean') {
+      throw new Error('练习记录无效');
+    }
+    if (!round) continue;
+    const total = value.total ?? value.count;
+    const resolved = value.resolved ?? value.done;
+    if (!value.queue.length || value.queue.length > 100000 || !Number.isSafeInteger(total) ||
+        total < 1 || !Number.isSafeInteger(resolved) || resolved < 0 || resolved > total) {
+      throw new Error('学习队列无效');
+    }
+    for (const step of value.queue) {
+      if (!questionKinds.has(step?.kind)) throw new Error('未知的题型');
+      if (typeof step.id !== 'string') throw new Error('找不到进行中的单词');
+      const sourceBook = value.reviewEditions?.[step.id] ?? book;
+      const words = byBook.get(sourceBook)?.ids;
+      if (!words?.has(step.id)) throw new Error('找不到进行中的单词');
+      for (const id of list(step.options)) {
+        if (typeof id !== 'string' || !words.has(id)) throw new Error('找不到题目选项');
+      }
+    }
+  }
+}
+
 function archivedTicket(book, archive, byBook, byStation) {
   const id = Number(archive.chapter ?? 0);
   if (!Number.isSafeInteger(id) || id < 0) return null;
@@ -525,6 +565,13 @@ export async function decodeAndroidBackup(archive) {
   }
 
   const historic = layout !== currentStationLayout ? await json('data/station-layout.json') : {};
+  for (const [book, journal] of journals) {
+    validateDraft(journal, book, byBook, byStation, historic);
+    validateDraft(journal?.pausedReview, book, byBook, byStation, historic);
+    for (const [, draft] of entries(journal?.parked)) {
+      validateDraft(draft, book, byBook, byStation, historic);
+    }
+  }
   const visitWord = (term, book, chapter) => {
     const original = Number(chapter);
     const station = historic[book]?.legacy[original] ?? original;
