@@ -83,7 +83,8 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
   const saved = Array.isArray(questionOptions) ? questionOptions : undefined;
   const refs = Array.isArray(questionOptionRefs) ? questionOptionRefs : undefined;
   const context = questionKind === 'context';
-  const value = candidate => (context ? candidate.term : candidate.meaning)?.trim();
+  const value = candidate => context ? candidate.term : candidate.meaning;
+  const labelKey = label => label?.trim().toLowerCase();
   const correct = value(word);
   const ref = candidate => ({ id: candidate.id, key: familiarityKey(candidate) });
   const correctRef = ref(word);
@@ -91,9 +92,9 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
     (!Object.hasOwn(progress.lights, option.key) || progress.records[progress.lights[option.key]]?.light !== 'blue');
   const valid = options => saved?.length === 4 && options?.length === 4 &&
     saved.every(label => typeof label === 'string' && label.trim()) &&
-    new Set(saved.map(label => label.trim().toLowerCase())).size === 4 &&
+    new Set(saved.map(labelKey)).size === 4 &&
     options.every((option, index) => option?.id === word.id
-      ? saved[index] === correct && option.key === correctRef.key : available(option)) &&
+      ? saved[index].trim() === correct?.trim() && option.key === correctRef.key : available(option)) &&
     options.some(option => option.id === word.id) &&
     new Set(options.map(option => option.id)).size === 4 &&
     new Set(options.map(option => option.key)).size === 4;
@@ -114,8 +115,12 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
   byId.set(word.id, word);
   const bySourceId = book === 'custom' ? new Map(candidates.map(candidate => [candidate.sourceId, candidate])) : null;
-  const previous = refs ? refs.map(option => byId.get(option?.id)) : saved?.map(label =>
-    label === correct ? word : candidates.find(candidate => value(candidate) === label && available(ref(candidate))));
+  const previous = refs ? refs.map(option => byId.get(option?.id)) : saved?.map(label => {
+    if (typeof label !== 'string') return;
+    const trimmed = label.trim();
+    if (trimmed === correct?.trim()) return word;
+    return candidates.find(candidate => value(candidate)?.trim() === trimmed && available(ref(candidate)));
+  });
   const previousRefs = previous?.map(candidate => candidate && ref(candidate));
   if (valid(previousRefs) && previous.every((candidate, index) => value(candidate) === saved[index])) {
     if (!refs) return { ...word, questionOptionRefs: previousRefs };
@@ -123,14 +128,15 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
   }
 
   const options = [{ label: correct, ref: correctRef }];
-  const labels = new Set([correct?.toLowerCase()]);
+  const labels = new Set([labelKey(correct)]);
   const terms = new Set([correctRef.key]);
   const add = candidate => {
     if (!candidate || options.length >= 4) return;
     const label = value(candidate);
+    const key = labelKey(label);
     const source = ref(candidate);
-    if (!label || labels.has(label.toLowerCase()) || terms.has(source.key) || !available(source)) return;
-    labels.add(label.toLowerCase());
+    if (!key || labels.has(key) || terms.has(source.key) || !available(source)) return;
+    labels.add(key);
     terms.add(source.key);
     options.push({ label, ref: source });
   };
@@ -140,7 +146,7 @@ async function resolveQuestion(lesson, word, progress, readVocabulary) {
   for (let index = 0; index < candidates.length && options.length < 4; index++) {
     add(candidates[(start + index) % candidates.length]);
   }
-  if (options.length === 4 && correct) {
+  if (options.length === 4 && correct?.trim()) {
     for (let index = options.length - 1; index > 0; index--) {
       const swap = Math.floor(Math.random() * (index + 1));
       [options[index], options[swap]] = [options[swap], options[index]];
@@ -255,7 +261,7 @@ export async function lessonView(lesson, sentence) {
       const optionID = word.questionOptionRefs?.[i]?.id;
       const answer = (mode === 'context' ? word.term : word.meaning)?.trim();
       const selected = selection.selectionID != null ? selection.selectionID === optionID : selectedOption === option;
-      const correct = optionID != null ? optionID === word.id : option === answer;
+      const correct = optionID != null ? optionID === word.id : option.trim() === answer;
       const style = !answered ? '' : correct ? 'right' : selected ? 'wrong' : '';
       const letter = String.fromCharCode(65 + i);
       return `<button type="button" data-action="answer/${i}" data-value="${esc(option)}" class="option ${style}"
@@ -381,7 +387,7 @@ export function grade(value, direct) {
   const written = mode === 'spell' || mode === 'dictation';
   const selectedID = lesson.selectionID;
   const correctChoice = selectedID != null ? selectedID === word.id
-    : value === (mode === 'context' ? word.term : word.meaning ?? '').trim();
+    : String(value ?? '').trim() === (mode === 'context' ? word.term : word.meaning ?? '').trim();
   const correct = direct ?? (written ? acceptsSpelling(value, word)
     : correctChoice);
   lesson.answer = { value, correct };

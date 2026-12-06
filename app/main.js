@@ -1366,8 +1366,9 @@ async function act(element) {
   } else if (action === 'answer') {
     if (!current || state.resume.answer) return;
     playCue('choice-tap');
-    state.resume.selection = element.dataset.value;
-    const optionID = current.questionOptionRefs?.[Number(id)]?.id;
+    const optionIndex = Number(id);
+    state.resume.selection = current.questionOptions?.[optionIndex] ?? element.dataset.value;
+    const optionID = current.questionOptionRefs?.[optionIndex]?.id;
     if (optionID != null) state.resume.selectionID = optionID;
     else delete state.resume.selectionID;
     for (const option of main.querySelectorAll('.option')) option.setAttribute('aria-pressed', String(option === element));

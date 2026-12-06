@@ -297,12 +297,12 @@ function importRound(round, book, byBook, byStation) {
       }
       const field = step.kind === 'context' ? 'term' : 'meaning';
       const choices = options.map(id => volumeWord(volume, id)).filter(option => option?.[field]?.trim()).map(displayWord);
-      question.questionOptions = choices.map(option => option[field].trim());
+      question.questionOptions = choices.map(option => option[field]);
       question.questionOptionRefs = choices.map(option => ({ id: option.id, key: familiarityKey(option) }));
       if (!queue.length) {
         const selected = volumeWord(volume, round.selectedID ?? round.selected);
         const option = selected && choices.find(option => option.id === displayWord(selected).id);
-        selection = option?.[field].trim();
+        selection = option?.[field];
         selectionID = option?.id;
       }
     }

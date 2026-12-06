@@ -137,7 +137,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     const correct = labelOf(word);
     if (correct) byLabel.set(correct, id);
     const labels = word.questionOptions || [];
-    const options = labels.map(label => byLabel.get(label));
+    const options = labels.map(label => typeof label === 'string' && byLabel.get(label.trim()));
     if (options.length !== 4 || !options.every(Boolean) || !options.includes(id) || new Set(options).size !== 4) return null;
     if (!queue.length && selection != null) selectedID = options[labels.indexOf(selection)];
     queue.push({ id, kind, options });
