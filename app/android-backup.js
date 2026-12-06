@@ -1,5 +1,5 @@
 import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID, wordIllustrations } from './data.js';
-import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
+import { currentStationLayout, dateKey, draftChapter, familiarityKey, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 import { upgradeStationLayout } from './station-layout.js';
 
@@ -60,7 +60,10 @@ async function unpack(archive) {
 function nativeLayout(payload, archive) {
   if (payload.stationLayout === currentStationLayout) return currentStationLayout;
   if (payload.stationLayout === 'android-small-stations') return 'android-small-stations';
-  if (payload.stationLayout) throw new Error('站点版本不兼容，请更新果糖单词。');
+  if (Object.hasOwn(payload, 'stationLayout')) {
+    if (payload.stationLayout === null) return currentStationLayout;
+    throw new Error('站点版本不兼容，请更新果糖单词。');
+  }
   // Match the older Android envelope detection used by TravelArchive.decode().
   const outerKeys = Object.keys(archive);
   const libraryKeys = Object.keys(payload.library);
@@ -129,21 +132,20 @@ function addDrawing(reference, drawings) {
   drawings.add(reference);
 }
 
-async function readPictureDirectory(source, drawings) {
+function readPictureDirectory(source, drawings) {
   if (drawings.size !== Object.keys(source).length) throw new Error('个人配图目录不完整');
   const pictures = Object.create(null);
   for (const reference of drawings) {
     const value = source[reference];
-    let bytes;
+    let binary;
     try {
-      const binary = atob(value);
-      bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+      binary = atob(value);
     } catch (error) {
       throw new Error('个人配图无法读取', { cause: error });
     }
-    const size = jpegSize(bytes);
+    const size = jpegSize(Uint8Array.from(binary, character => character.charCodeAt(0)));
     if (!size || size.width > 4096 || size.height > 4096) throw new Error('个人配图无法读取');
-    pictures[reference] = `[image omitted]${value}`;
+    pictures[reference] = 'data:image/jpeg;base64,' + btoa(binary);
   }
   return pictures;
 }
@@ -513,11 +515,7 @@ export async function decodeAndroidBackup(archive) {
     }
     for (const word of list(edit?.extras)) addDrawing(word?.art || '', drawings);
   }
-  Object.assign(pictures, await readPictureDirectory(payload.pictures, drawings));
-  for (const [key, value] of entries(payload.pictures)) {
-    const src = `data:image/jpeg;base64,${value}`;
-    if (typeof value === 'string' && /^drawing-[\w-]+$/.test(key) && isPicture(src)) pictures[key] = src;
-  }
+  Object.assign(pictures, readPictureDirectory(payload.pictures, drawings));
   for (const [book, changes] of entries(library.changes)) {
     if (!catalog.has(book)) throw new Error('安卓存档含有未知词书');
     if (book === 'custom') continue;
