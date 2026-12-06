@@ -423,7 +423,10 @@ export async function decodeAndroidBackup(archive) {
     if (extras.length || removed.length) bookChanges[book] = { extras, removed };
   }
   for (const [, record] of progress) {
-    if (!catalog.has(record?.origin) || !lights.has(record.light)) throw new Error('安卓存档含有无效的熟悉度记录');
+    if (!catalog.has(record?.origin) || !Number.isInteger(record.level) ||
+        record.level < 0 || record.level > 100 || !lights.has(record.light)) {
+      throw new Error('熟悉度记录无效');
+    }
     origins.add(record.origin);
   }
   for (const [, visits] of entries(library.visits)) {
