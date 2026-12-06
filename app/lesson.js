@@ -424,8 +424,12 @@ function finishWord(lesson, word, correct) {
   const record = mark(word, word.book, light, { studied: true, reviewPass });
   if (missed) record.legacyCard.difficult = true;
   if (!state.firstStudyWords[day]) {
-    const candidates = firstResolved ? lesson.queue : [word];
-    const picture = candidates.find(candidate => candidate.art && candidate.art !== 'jacket-custom');
+    let candidates = firstResolved ? lesson.queue : [word];
+    if (firstResolved && lesson.receiptWords) {
+      const queuedWords = new Map(lesson.queue.map(item => [wordKey(item.book, item.id), item]));
+      candidates = lesson.receiptWords.map(item => queuedWords.get(wordKey(item.book, item.id)));
+    }
+    const picture = candidates.find(candidate => candidate?.art && candidate.art !== 'jacket-custom');
     if (picture) state.firstStudyWords[day] = picture.sourceId || picture.id;
   }
   if (lesson.type === 'review' && (correct || lesson.wordCount != null)) {
