@@ -57,6 +57,7 @@ let stopBookDirectory;
 let stopBookTurn;
 let stopWidgetGallery;
 let settingsOrigin = '#map';
+let settingsPosition = 0;
 let shelfReturn;
 let pocketScroll;
 let voicedLesson;
@@ -160,6 +161,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopTicketFlight = undefined;
   const [page, arg, extra, category] = route();
   const displayed = document.body.dataset.page;
+  if (displayed === 'settings') settingsPosition = window.scrollY;
+  if (!arg && nav.some(([tab]) => tab === page)) settingsPosition = 0;
   const jacketFor = id => main.querySelector(`.book[href="#book/${CSS.escape(id)}"] .book-art`);
   const bookMotion = portraitMap.matches && !state.settings.reduceMotion &&
     !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof Element.prototype.animate === 'function';
@@ -418,6 +421,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(Array.from(state.settings.name || '果')[0])}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
     releaseImages(main);
     main.innerHTML = markup;
+    if (page === 'settings') window.scrollTo({ top: settingsPosition, behavior: 'instant' });
     if (returningBook) {
       window.scrollTo({ top: returningBook.y, behavior: 'instant' });
       const jacket = jacketFor(returningBook.id);

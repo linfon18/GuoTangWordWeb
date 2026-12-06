@@ -268,8 +268,7 @@ export function settingsView(offline, book, needsVoice, origin) {
         <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
         ${settingsAction('当前词书', 'settings-books', book.label)}
         ${reviewGoalRow(goal)}
-        ${toggle('显示音标', 'phonetics', phonetics !== false)}
-        <a class="settings-row" href="#word-editor"><span>编辑当前词书</span>${icon('chevron-right')}</a>`)}
+        ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
       ${section('sound', '声音与动效', 'volume-2', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}
         ${toggle('自动播放例句', 'sentences', sentences !== false)}
