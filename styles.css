@@ -535,9 +535,9 @@ body[data-page="guide"] { color: #19191b; background: #fff; }
 .lamp-face[data-color="red"] { --lamp-fill: #ff968c; }
 .lamp-face[data-color="yellow"] { --lamp-fill: #ffce44; }
 .lamp-face[data-color="blue"] { --lamp-fill: #65ccfa; }
-.lamp-face rect { fill: var(--lamp-fill); stroke: #202325; stroke-width: 1.7; }
-.lamp-face circle { fill: #202325; }
-.lamp-face path { fill: none; stroke: #202325; stroke-width: 1.7; stroke-linecap: round; }
+.lamp-face rect { fill: var(--lamp-fill); stroke: #202125; stroke-width: 1.7; }
+.lamp-face circle { fill: #202125; }
+.lamp-face path { fill: none; stroke: #202125; stroke-width: 1.7; stroke-linecap: round; }
 body[data-page="guide"] :is(.topbar, .sidebar) { display: none; }
 body[data-page="guide"] .workspace { margin: 0; }
 body[data-page="guide"] main { width: 100%; padding: 0; }
