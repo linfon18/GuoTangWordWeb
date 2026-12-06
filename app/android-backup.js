@@ -219,6 +219,7 @@ function archivedTicket(book, archive, byBook, byStation) {
 }
 
 function importReceipt(receipt, book, byBook, byStation, historic, study) {
+  const issuedAt = timestamp(receipt.issuedMillis) || timestamp(receipt.issued);
   const finishedOn = day(receipt.issued) || day(receipt.issuedMillis);
   const review = receipt.reviewing ?? receipt.review;
   const { chapter, count } = receipt;
@@ -246,7 +247,8 @@ function importReceipt(receipt, book, byBook, byStation, historic, study) {
     book, station: review ? null : legacy ? legacyTicket.id : chapter, type: review ? 'review' : 'quiz', dailyReview: review,
     reviewChapter: review ? group?.id : undefined,
     ticket: group?.ticket, art: group?.art, phase: 'quiz', position: 0, queue: [], results: {},
-    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed), finishedOn, receiptWords, receiptPicture,
+    wordCount: count, priorResolved: count, priorCorrect: Math.max(0, count - missed),
+    finishedOn, issuedAt, receiptWords, receiptPicture,
     legacyTicket,
     earnedStamp: receipt.earnedStamp === true, impressed: !review && receipt.impressed === true,
     stampActor: !review && ['G', 'P', 'S'].includes(receipt.stampActor) ? receipt.stampActor : undefined,

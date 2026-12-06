@@ -30,7 +30,7 @@ async function portableReceipt(draft, state, idFor, supported, readGroups) {
   if (draft.legacyStation) return null;
   const { book, station, dailyReview, attempts } = draft;
   if (!dailyReview && (!Number.isSafeInteger(station) || station < 1)) return null;
-  const issued = timestamp(draft.finishedOn);
+  const issued = timestamp(draft.issuedAt) || timestamp(draft.finishedOn);
   if (!issued) return null;
   const wordIDs = new Set();
   const recovered = new Set();
