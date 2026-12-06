@@ -224,6 +224,9 @@ function importRound(round, book, byBook, byStation, historic) {
       recognized++;
     } else if (['meaning', 'listen', 'context'].includes(step.kind)) {
       const options = list(step.options);
+      if (options.some(id => typeof id !== 'string' || !ids.has(id))) {
+        throw new Error('找不到题目选项');
+      }
       const field = step.kind === 'context' ? 'term' : 'meaning';
       const choices = options.map(id => ids.get(id)).filter(option => option?.[field]?.trim()).map(displayWord);
       question.questionOptions = choices.map(option => option[field].trim());
