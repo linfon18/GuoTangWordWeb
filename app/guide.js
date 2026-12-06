@@ -146,7 +146,7 @@ export function guideView(catalog, covers, step, chosen, replay, word, station, 
     <div class="guide-covers">${catalog.filter(item => item.id !== 'custom').map(item =>
       `<button type="button" data-action="guide-book/${item.id}" aria-label="${esc(item.label)}"
         aria-pressed="${book.id === item.id}">${face(item, covers[item.id], book.id === item.id)}</button>`).join('')}</div></section>`;
-  else if (step === 7) content = `<div class="guide-departure">${face(book, covers[book.id], false)}<strong>${esc(station || book.first || book.title)}</strong></div>`;
+  else if (step === 7) content = `<div class="guide-departure">${face(book, covers[book.id], false)}<strong>${esc(station || book.title)}</strong></div>`;
   else content = `<section class="guide-demo" id="guide-demo">${demo(step, book, 0, word, false, collection)}</section>`;
   let next = step === 0 ? '出发吧' : step === 7 ? '出发' : '继续';
   if (step === 7 && replay) next = book.id === state.book ? '回到地图' : `进入${book.label}地图`;

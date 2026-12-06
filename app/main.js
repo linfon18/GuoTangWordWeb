@@ -39,8 +39,8 @@ let renderVersion = 0;
 let calendarTurn;
 let stopCalendarTurn;
 let offlineTask;
-let guideBook;
-let guideReplay = false;
+const guideSessionKey = 'fructose-guide';
+let guideSession = readGuideSession();
 let visibleGuideStep;
 let stopGuide;
 let updateStationProgress;
@@ -93,6 +93,19 @@ const voiceSamples = [
 const route = () => (location.hash.slice(1) || (state.guideComplete ? 'map' : 'guide')).split('/').map(value => {
   try { return decodeURIComponent(value); } catch { return value; }
 });
+
+function readGuideSession() {
+  try { return JSON.parse(sessionStorage.getItem(guideSessionKey)); }
+  catch { return null; }
+}
+
+function saveGuideSession(session) {
+  guideSession = session;
+  try {
+    if (session) sessionStorage.setItem(guideSessionKey, JSON.stringify(session));
+    else sessionStorage.removeItem(guideSessionKey);
+  } catch {}
+}
 
 function setTheme() {
   document.documentElement.dataset.theme = state.settings.theme;
@@ -161,6 +174,10 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopTicketFlight?.();
   stopTicketFlight = undefined;
   const [page, arg, extra, category] = route();
+  if (page !== 'guide') {
+    if (guideSession) saveGuideSession(null);
+    visibleGuideStep = undefined;
+  }
   const displayed = document.body.dataset.page;
   if (displayed === 'settings') settingsPosition = window.scrollY;
   if (!arg && nav.some(([tab]) => tab === page)) settingsPosition = 0;
@@ -246,17 +263,20 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     let revealTicketList;
     if (page === 'guide') {
       const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
-      const choice = guideBook || state.book;
-      const [design, ticket, stations, collection] = await Promise.all([
+      const choice = catalog.find(book => book.id === guideSession?.book)?.id || active.id;
+      const replay = guideSession?.replay === true;
+      const currentDeparture = step === 7 && state.guideComplete && choice === active.id;
+      const [design, ticket, stations, terms, collection] = await Promise.all([
         atlas(),
         [3, 4].includes(step) ? json('data/books/junior/14.json').then(words => words.find(word => word.id === 'school-14069429150a')).catch(() => null) : null,
-        step === 7 && guideReplay && choice === state.book ? groups(choice) : null,
+        step === 7 ? groups(choice).catch(() => []) : [],
+        currentDeparture ? stationTerms(choice) : null,
         step === 5 ? groups(choice).then(async rows => Promise.all(rows.slice(0, 3).map(async group => ({
           group, word: (await wordsAt(choice, group.id, rows)).words[0]
         })))) : null
       ]);
-      const station = stations?.find(item => !state.stations[`${choice}/${item.id}`]) || stations?.[0];
-      markup = guideView(catalog, design.books, step, choice, guideReplay, ticket, station?.title, collection);
+      const station = currentDeparture ? mapStudyTarget(choice, stations, terms).focus : stations[0];
+      markup = guideView(catalog, design.books, step, choice, replay, ticket, station?.title, collection);
       setup = () => {
         stopGuide = setupGuide(main, catalog, step, choice, ticket, visibleGuideStep, collection);
         visibleGuideStep = step;
@@ -1227,24 +1247,22 @@ async function act(element) {
   else if (action === 'reload') await render();
   else if (action === 'guide-step') go(`guide/${id}`);
   else if (action === 'guide-book') {
-    guideBook = id;
+    saveGuideSession({ book: id, replay: guideSession?.replay === true });
     for (const cover of main.querySelectorAll('.guide-covers button')) {
       const selected = cover === element;
       cover.setAttribute('aria-pressed', String(selected));
       cover.querySelector('.book-ribbon').hidden = !selected;
     }
   } else if (action === 'guide-open') {
-    guideReplay = true;
-    guideBook = state.book;
+    saveGuideSession({ book: state.book, replay: true });
     go('guide');
   } else if (action === 'guide-close' || action === 'guide-finish') {
-    guideReplay = false;
     if (action === 'guide-finish') {
-      selectBook(guideBook || state.book);
+      selectBook(guideSession?.book || state.book);
       state.guideComplete = true;
       save();
     }
-    guideBook = null;
+    saveGuideSession(null);
     go(action === 'guide-close' ? 'settings' : 'map');
   } else if (action === 'switch') {
     playCue('paper-turn');
