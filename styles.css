@@ -958,7 +958,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   --study-orange: #ff9d63; --study-feedback-accent: #9e3800; --study-selected: #432d22;
   --study-option-selected: #443023; --study-option-wrong: #452622; --study-wrong: #402320; --study-red: #ff9aa4;
   --study-blue: #89c4ff; --study-stamp-border: #536c87;
-  --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14;
+  --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14; --study-ipa: #adb5c0;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] body:has(.portrait-lesson) {
@@ -967,7 +967,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
     --study-orange: #ff9d63; --study-feedback-accent: #9e3800; --study-selected: #432d22;
     --study-option-selected: #443023; --study-option-wrong: #452622; --study-wrong: #402320; --study-red: #ff9aa4;
     --study-blue: #89c4ff; --study-stamp-border: #536c87;
-    --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14;
+    --study-card: #17191d; --study-back: #121315; --study-back-border: #ffffff14; --study-ipa: #adb5c0;
   }
 }
 /* Android fits one stamp per 60dp after subtracting 32dp, up to 640dp. */
@@ -1048,6 +1048,11 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   .portrait-lesson .lesson-body { max-width: 600px; margin-inline: auto; }
   .portrait-lesson .lesson-card { border-radius: 18px; background: var(--study-card, var(--panel)); }
   .portrait-lesson .lesson-card img { max-height: none; }
+  .portrait-lesson .practice-term h1 {
+    font: 850 34px/41px ui-rounded, system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  .portrait-lesson .practice-term .phonetic { color: var(--study-ipa, #676f79); line-height: 19px; }
   .portrait-lesson .lesson-card blockquote { margin: 12px 0 0; }
   .portrait-lesson .lesson-card .practice-listen { height: 46px; min-height: 46px; padding-inline: 14px; }
   .practice-dock.learn-dock { background: var(--bg); }
