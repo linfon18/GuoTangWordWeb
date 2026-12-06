@@ -200,11 +200,21 @@ async function makeArchive(state, editions) {
     const id = word.sourceId || word.id;
     seenCustom.set(personalWordID(word), { word, id });
   }
-  if (seenCustom.size) {
-    const extras = await Promise.all([...seenCustom.values()].map(async ({ word, id }) => ({
-      ...extra(word, id), ...await completeWordNotes(word)
-    })));
-    changes.custom = { extras, removed: [] };
+  const customByID = new Map([...seenCustom.values()].map(({ word, id }) => [id, word]));
+  const retired = [];
+  for (const word of state.androidCustom?.retired || []) {
+    if (customByID.has(word.id)) continue;
+    customByID.set(word.id, word);
+    retired.push(word.id);
+  }
+  if (customByID.size) {
+    const order = new Set([...(state.androidCustom?.order || []), ...customByID.keys()]);
+    const ids = [...order].filter(id => customByID.has(id));
+    const extras = await Promise.all(ids.map(async id => {
+      const word = customByID.get(id);
+      return { ...extra(word, id), ...await completeWordNotes(word) };
+    }));
+    changes.custom = { extras, removed: retired };
   }
   for (const word of Object.values(state.saved)) {
     if (ok(word.book) && word.id) journal(word.book).saved.push(idFor(word.book, word.id));

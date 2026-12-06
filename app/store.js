@@ -106,6 +106,13 @@ export function decodeBackup(text) {
         typeof word.term === 'string' && word.term.trim()) : []
     };
   }
+  if (Array.isArray(value.androidCustom?.order) && Array.isArray(value.androidCustom.retired)) {
+    result.androidCustom = {
+      order: value.androidCustom.order.filter(id => typeof id === 'string' && id),
+      retired: value.androidCustom.retired.filter(word => typeof word?.id === 'string' && word.id &&
+        typeof word.term === 'string' && word.term.trim()).map(word => wordSnapshot(word, 'custom'))
+    };
+  }
   for (const [key, src] of Object.entries(value.pictures || {})) {
     if (/^drawing-[\w-]+$/.test(key) && isPicture(src)) result.pictures[key] = src;
   }
@@ -364,6 +371,9 @@ export function markFamiliarity(word, book, light, encountered = false) {
 
 export function reviewWords(catalog) {
   const excluded = new Map(Object.entries(state.bookChanges).map(([book, edit]) => [book, new Set(edit.removed)]));
+  if (state.androidCustom?.retired.length) {
+    excluded.set('custom', new Set([...(excluded.get('custom') || []), ...state.androidCustom.retired.map(word => word.id)]));
+  }
   const priority = new Map([...new Set([state.book, ...catalog.map(book => book.id)])].map((book, index) => [book, index]));
   const words = new Map();
   for (const [key, record] of Object.entries(state.records)) {

@@ -42,14 +42,23 @@ export function wordFiles(book, stations) {
 
 export const personalWordID = word => `personal-${familiarityKey(word)}`;
 
-function customWords() {
+function customWords(includeRemoved = false) {
   const words = new Map();
   for (const word of Object.values(state.saved).concat(Object.values(state.custom))) {
     const id = personalWordID(word);
     words.set(id, { ...word, id, sourceId: word.sourceId || word.id,
       sourceBook: word.sourceBook || word.book, book: 'custom' });
   }
-  return [...words.values()];
+  const archive = state.androidCustom;
+  if (!archive) return [...words.values()];
+  const byNativeID = new Map([...words.values()].map(word => [word.sourceId, word]));
+  if (includeRemoved) {
+    for (const word of archive.retired) {
+      if (!byNativeID.has(word.id)) byNativeID.set(word.id, word);
+    }
+  }
+  const order = new Set([...archive.order, ...byNativeID.keys()]);
+  return [...order].map(id => byNativeID.get(id)).filter(Boolean);
 }
 
 export function baseGroups(book) {
@@ -93,8 +102,12 @@ export function editedGroups(original, changes, { includeRemoved = false } = {})
 }
 
 export async function groups(book, options) {
-  const original = book === 'custom' ? customGroups(customWords()) : await baseGroups(book);
-  return editedGroups(original, state.bookChanges[book], options);
+  const changes = state.bookChanges[book];
+  if (book !== 'custom') return editedGroups(await baseGroups(book), changes, options);
+  const retired = state.androidCustom?.retired || [];
+  return editedGroups(customGroups(customWords(true)), {
+    extras: changes?.extras || [], removed: [...(changes?.removed || []), ...retired.map(word => word.id)]
+  }, options);
 }
 
 export function reviewStation(stations, draft) {
@@ -113,7 +126,7 @@ export async function wordsAt(book, station, stations = null) {
   const pages = group.shards
     ? group.shards.map(shard => `data/books/${book}/${shard}.json`)
     : [groupPath(book, index)];
-  const words = book === 'custom' ? customWords() : (await Promise.all(pages.map(json))).flat();
+  const words = book === 'custom' ? customWords(true) : (await Promise.all(pages.map(json))).flat();
   words.push(...(state.bookChanges[book]?.extras || []));
   const byId = new Map(words.map(word => [word.id, word]));
   return { group, words: group.words.map(id => byId.get(id)).filter(Boolean), collection, index, byId };
@@ -159,7 +172,7 @@ export async function baseWords(book, { signal } = {}) {
 }
 
 export async function allWords(book, { includeRemoved = false, signal } = {}) {
-  const original = await baseWords(book, { signal });
+  const original = book === 'custom' ? customWords(includeRemoved) : await baseWords(book, { signal });
   const changes = state.bookChanges[book];
   if (!changes) return original;
   const words = original.concat(changes.extras);

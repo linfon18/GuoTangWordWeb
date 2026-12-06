@@ -175,6 +175,8 @@ const draftFields = ['round', 'savedRoundBeforeReview', 'interruptedRound',
   'receipt', 'savedReceiptBeforeReview', 'interruptedReceipt'];
 const questionKinds = new Set(['learn', 'meaning', 'listen', 'context', 'spell', 'dictation']);
 const displayID = (book, word) => word && (book === 'custom' ? personalWordID(word) : word.id);
+const ticketWord = (edition, id) => edition.ids.get(id) || edition.retired?.get(id);
+const ticketWordID = (book, edition, id) => edition.retired?.has(id) ? id : displayID(book, edition.ids.get(id));
 
 function draftWords(draft, book, byBook, recovered) {
   const words = [];
@@ -316,23 +318,24 @@ function validateDraft(draft, book, byBook, byStation, historic) {
 function archivedTicket(book, archive, byBook, byStation) {
   const id = Number(archive.chapter ?? 0);
   if (!Number.isSafeInteger(id) || id < 0) return null;
-  const ids = byBook.get(book).ids;
+  const edition = byBook.get(book);
   const wordIDs = list(archive.wordIDs).filter(id => typeof id === 'string');
   const recovered = list(archive.recovered).filter(id => typeof id === 'string');
-  const known = wordIDs.filter(id => ids.has(id));
+  const known = wordIDs.filter(id => ticketWord(edition, id));
   const destination = [...byStation.get(book).values()].find(row => row.words.includes(known[0]))?.id;
   const pictureWordID = typeof archive.pictureWordID === 'string' ? archive.pictureWordID : undefined;
-  const picture = ids.get(pictureWordID);
-  const first = ids.get(wordIDs[0]);
+  const picture = ticketWord(edition, pictureWordID);
+  const first = ticketWord(edition, wordIDs[0]);
   const issued = timestamp(archive.issuedMillis) || timestamp(archive.issued);
   const filed = timestamp(archive.filed) || issued;
   return {
     book, id, destination, name: typeof archive.legacyTitle === 'string' ? archive.legacyTitle : '旅行票根',
-    wordIDs: known.map(id => displayID(book, ids.get(id))),
-    recovered: recovered.map(id => displayID(book, ids.get(id))).filter(Boolean),
-    pictureWord: displayID(book, picture), art: picture?.art || first?.art || `jacket-${book}`,
+    wordIDs: known.map(id => ticketWordID(book, edition, id)),
+    recovered: recovered.map(id => ticketWordID(book, edition, id)).filter(Boolean),
+    pictureWord: ticketWordID(book, edition, pictureWordID), art: picture?.art || first?.art || `jacket-${book}`,
     date: filed ? new Date(filed).toISOString() : undefined,
-    androidArchive: { issued: issued || undefined, wordIDs, recovered, pictureWordID, firstWord: displayID(book, first) || null }
+    androidArchive: { issued: issued || undefined, wordIDs, recovered, pictureWordID,
+      firstWord: ticketWordID(book, edition, wordIDs[0]) || null }
   };
 }
 
@@ -485,6 +488,7 @@ export async function decodeAndroidBackup(archive) {
   const personal = library.changes.custom;
   const removed = new Set(list(personal?.removed));
   const customSource = list(personal?.extras).map(word => personalWord(word, 'custom', pictures));
+  const retired = customSource.filter(word => removed.has(word.id));
   function indexBook(book, words) {
     const ids = new Map();
     const terms = new Map();
@@ -513,22 +517,28 @@ export async function decodeAndroidBackup(archive) {
     }
   }
   indexBook('custom', customSource.filter(word => !removed.has(word.id)));
+  const customVolume = byBook.get('custom');
+  customVolume.retired = new Map(retired.map(word => [word.id, word]));
+  const retiredTerms = new Map(retired.map(word => [familiarityKey(word), word]));
   for (const word of customSource) {
     if (removed.has(word.id)) continue;
     const original = [...byBook.values()].map(({ ids }) => ids.get(word.id)).find(value => value?.book !== 'custom');
     if (original) saved[wordKey(original.book, original.id)] = wordSnapshot(original, original.book);
     else custom[familiarityKey(word)] = wordSnapshot(word, 'custom');
   }
-  const customOrder = [...new Map([...Object.values(saved), ...Object.values(custom)]
-    .map(word => [personalWordID(word), word])).values()];
   const customRows = new Map();
-  for (let i = 0; i < customOrder.length; i += 25) {
+  const customTicketRows = new Map();
+  for (let i = 0; i < customSource.length; i += 25) {
     const id = customRows.size + 1;
-    customRows.set(id, { id, words: customOrder.slice(i, i + 25).map(word => word.id) });
+    const words = customSource.slice(i, i + 25).map(word => word.id);
+    customTicketRows.set(id, { id, words });
+    customRows.set(id, { id, words: words.filter(wordID => !removed.has(wordID)) });
   }
   byStation.set('custom', customRows);
+  ticketStations.set('custom', customTicketRows);
 
-  const findTerm = (term, book) => byBook.get(book)?.terms.get(term) || byTerm.get(term);
+  const findTerm = (term, book) => byBook.get(book)?.terms.get(term) ||
+    (book === 'custom' ? retiredTerms.get(term) : undefined) || byTerm.get(term);
   const ensureRecord = word => {
     const key = wordKey(word.book, word.id);
     records[key] ||= wordSnapshot(word, word.book);
@@ -613,22 +623,23 @@ export async function decodeAndroidBackup(archive) {
     if (!isObject(journal.cards) || !Array.isArray(journal.stickers)) {
       throw new Error('安卓存档中的词书记录不完整');
     }
-    const { ids } = byBook.get(book);
+    const volume = byBook.get(book);
+    const { ids } = volume;
     for (const id of list(journal.encountered)) {
-      const word = ids.get(id);
-      if (word) records[ensureRecord({ ...word, id: displayID(book, word) })].encountered = true;
+      const word = ticketWord(volume, id);
+      if (word) records[ensureRecord({ ...word, id: ticketWordID(book, volume, id) })].encountered = true;
     }
     const difficult = new Set(list(journal.difficult));
     for (const [id, card] of entries(journal.cards)) {
-      const word = ids.get(id);
+      const word = ticketWord(volume, id);
       if (!word || !Number.isInteger(card?.level) || typeof card.due !== 'number' || !day(card.due)) continue;
-      const key = ensureRecord({ ...word, id: displayID(book, word) });
+      const key = ensureRecord({ ...word, id: ticketWordID(book, volume, id) });
       records[key].legacyCard = { level: card.level, due: card.due, difficult: difficult.has(id) };
     }
     for (const id of difficult) {
-      const word = ids.get(id);
+      const word = ticketWord(volume, id);
       if (!word) continue;
-      const key = ensureRecord({ ...word, id: displayID(book, word) });
+      const key = ensureRecord({ ...word, id: ticketWordID(book, volume, id) });
       records[key].legacyCard ??= null;
     }
     for (const id of list(journal.saved)) {
@@ -643,7 +654,7 @@ export async function decodeAndroidBackup(archive) {
       if (/^[1-9]\d*$/.test(id) && ['G', 'P', 'S'].includes(actor)) stampActors[wordKey(book, id)] = actor;
     }
     for (const [id, wordID] of entries(journal.albumPictures)) {
-      const picture = displayID(book, ids.get(wordID));
+      const picture = ticketWordID(book, volume, wordID);
       if (/^[1-9]\d*$/.test(id) && picture) albumPictures[wordKey(book, id)] = picture;
     }
     const stickers = new Set(list(journal.stickers).map(String));
@@ -658,13 +669,14 @@ export async function decodeAndroidBackup(archive) {
       if (!stickers.has(id)) continue;
       const mapped = historic[book]?.legacy[number] || number;
       const row = (ticketStations.get(book) || byStation.get(book)).get(mapped);
-      const word = ids.get(journal.ticketPictures?.[id]) || ids.get(row?.words[0]);
+      const pictureID = ticketWord(volume, journal.ticketPictures?.[id]) ? journal.ticketPictures[id] : row?.words[0];
+      const word = ticketWord(volume, pictureID);
       const pin = pins.indexOf(`${book}/stop-${number}`);
       tickets[key] = {
         book, id: number, title: row?.title, name: row?.ticket || '旅行票根',
-        pictureWord: displayID(book, word), art: word?.art || row?.art || `jacket-${book}`,
+        pictureWord: ticketWordID(book, volume, pictureID), art: word?.art || row?.art || `jacket-${book}`,
         date: new Date(filed).toISOString(), pinned: pin >= 0 ? pin + 1 : undefined,
-        recovered: list(journal.ticketWords?.[id]).map(wordID => displayID(book, ids.get(wordID))).filter(Boolean)
+        recovered: list(journal.ticketWords?.[id]).map(wordID => ticketWordID(book, volume, wordID)).filter(Boolean)
       };
     }
     for (const [index, old] of list(journal.oldTickets).entries()) {
@@ -731,6 +743,7 @@ export async function decodeAndroidBackup(archive) {
     data: {
       version: 1, book: edition, stationLayout: layout, guideComplete: true,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
+      androidCustom: customSource.length ? { order: customSource.map(word => word.id), retired } : undefined,
       earlierCounts: library.earlierCounts,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
       checkInPictures: library.checkInPictures, firstStudyWords: library.firstStudyWords, hasSettled: library.hasSettled,

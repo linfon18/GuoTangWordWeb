@@ -41,6 +41,11 @@ async function ticketWords(ticket, { chapter, archived = false, full = false } =
   if (needed.some(id => !byId.has(id))) {
     const vocabulary = await allWords(ticket.book, { includeRemoved: true }).catch(() => []);
     for (const word of vocabulary) byId.set(word.id, word);
+    if (ticket.book === 'custom') {
+      for (const word of vocabulary) {
+        if (word.sourceId && !byId.has(word.sourceId)) byId.set(word.sourceId, word);
+      }
+    }
   }
   const first = byId.get(firstID);
   return { chapter: details?.group || chapter, byId, wordIDs, first, picture: byId.get(ticket.pictureWord) || first };
