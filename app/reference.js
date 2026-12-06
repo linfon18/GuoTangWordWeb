@@ -1,7 +1,7 @@
 import { bookmarkedTerms, draftChapter, mapStationDraft, state, save, familiarity, familiarityKey, wordKey } from './store.js';
 import { allWords, books, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
-import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
+import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, paperBookmark, search, showDialog, title } from './ui.js';
 import { collectedTickets, ticketWidgetFace } from './tickets.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
@@ -91,7 +91,7 @@ async function setupWordShelf(book, showWords) {
         <button type="button" class="word-shelf-term" data-action="word/${esc(id)}" aria-label="${esc(`查看 ${word.term}`)}">
           <strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}<span>${esc(word.meaning)}</span>
         </button>
-        ${iconButton(bookmarkLabel(bookmarked), `save/${id}`, 'bookmark', `aria-pressed="${bookmarked}"`)}
+        ${paperBookmark(`save/${id}`, bookmarked)}
       </article>`;
     }).join(''));
   }

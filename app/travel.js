@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
-import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, lampFace, link, title, empty, search, number, main, onSearch } from './ui.js';
+import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, lampFace, paperBookmark, link, title, empty, search, number, main, onSearch } from './ui.js';
 import { drawStationMarkers } from './station-marker.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -433,7 +433,7 @@ export function stationView(book, details, terms, phonetics) {
             <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
             <span>${esc(word.meaning)}</span>
           </button>
-          ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+          ${paperBookmark(`save/${id}`, saved)}
         </article>`;
       }).join('')}</div>
     </section>

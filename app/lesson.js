@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordCardArt, wordIllustrations, wordPhonetic, wordsAt } from './data.js';
-import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link } from './ui.js';
+import { art, button, empty, enc, esc, icon, iconButton, link, paperBookmark } from './ui.js';
 import { lightPicker } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
@@ -636,7 +636,7 @@ export async function reviewView(words, book) {
             <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
             <span>${esc(word.meaning)}</span>
           </button>
-          ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+          ${paperBookmark(`save/${id}`, saved)}
         </article>`;
       }).join('')}</div>
       <p class="review-paper-empty"${words.length ? ' hidden' : ''}>今天的复习已收好</p>

@@ -810,7 +810,7 @@ function closeWordCard() {
 }
 
 function popPaperMark(control, face = false) {
-  const glyph = control.querySelector('svg');
+  const glyph = control?.querySelector('svg');
   if (!glyph?.animate) return;
   for (const animation of glyph.getAnimations()) animation.cancel();
   if (state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1496,15 +1496,15 @@ async function act(element) {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
     if (action === 'review-word' && route()[0] !== 'review') return;
-    const calendarWord = Boolean(element.closest('.calendar-word'));
+    const page = route()[0];
+    const paper = page === 'station' || Boolean(element.closest('.calendar-word'));
     if (action === 'word') {
-      const paper = portraitMap.matches || calendarWord || ['book', 'review', 'station'].includes(route()[0]);
-      playCue(paper ? 'paper-open' : 'choice-tap');
+      playCue(portraitMap.matches || paper || ['book', 'review'].includes(page) ? 'paper-open' : 'choice-tap');
     }
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     if (action === 'word') {
-      await wordDetail(word, id, route()[0] === 'review', { paper: calendarWord });
+      await wordDetail(word, id, page === 'review', { paper });
     }
     else if (action === 'speak') speak(word, kind || 'term');
     else if (action === 'save') {
@@ -1512,7 +1512,12 @@ async function act(element) {
       playCue(saved ? 'bookmark-in' : 'bookmark-out');
       if (wordShelf) {
         if (id === 'custom' && !saved) await render(true);
-        else wordShelf.refresh();
+        else {
+          wordShelf.refresh();
+          if (element.hasAttribute('data-paper-bookmark')) {
+            popPaperMark(main.querySelector(`[data-action="${CSS.escape(element.dataset.action)}"]`));
+          }
+        }
         return;
       }
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
@@ -1522,7 +1527,7 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
-      if (element.closest('.review-paper-words, .station-paper, .book-leaf, .calendar-word')) popPaperMark(element);
+      if (element.hasAttribute('data-paper-bookmark')) popPaperMark(element);
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {

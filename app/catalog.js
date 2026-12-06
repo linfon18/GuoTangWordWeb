@@ -2,7 +2,7 @@ import { allWords, catalogMeaning, decorateImages, json, releaseImages, reviewAr
 import { playCue, stopAudio } from './sound.js';
 import { bookmarkedTerms, familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { art, bookmarkLabel, button, enc, esc, icon, iconButton, lampFace } from './ui.js';
+import { art, bookmarkLabel, button, enc, esc, icon, lampFace, paperBookmark } from './ui.js';
 
 const filters = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
 export const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
@@ -112,7 +112,7 @@ export function setupCatalog(page, books) {
       <div class="catalog-copy">
         <div class="catalog-term"><div><h2 lang="en">${esc(word.term)}</h2>${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}</div>
           ${lightPicker(word, word.book, undefined, true)}
-          ${iconButton(bookmarkLabel(saved), `catalog-save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}</div>
+          ${paperBookmark(`catalog-save/${id}`, saved)}</div>
         <div class="catalog-meaning"><p>${esc(full(word))}</p>${button('听发音', `speak/${id}/term`, 'volume-2', 'btn practice-listen')}</div>
         ${sentences.join('')}
       </div></article>`;
@@ -312,10 +312,13 @@ export function setupCatalog(page, books) {
 
   function pop(control, face = false) {
     if (reduce) return;
-    control.querySelector('svg')?.animate([.84, 1.23, .97, 1].map(scale => ({
+    const glyph = control.querySelector('svg');
+    if (!glyph?.animate) return;
+    for (const animation of glyph.getAnimations()) animation.cancel();
+    glyph.animate([.84, 1.23, .97, 1].map(scale => ({
       transform: face ? `scale(${scale}) rotate(${(scale - 1) * 28}deg)`
-        : `translateY(${(1 - scale) * 8}px) scale(${scale})`
-    })), { duration: 325, easing: 'ease-out' });
+        : `scale(${scale}) translateY(${(1 - scale) * 8}px)`
+    })), { duration: 325, easing: 'cubic-bezier(.333333,.666667,.666667,1)' });
   }
 
   async function load() {

@@ -60,6 +60,13 @@ export const button = (label, action, name, cls = 'btn secondary') =>
   `<button type="button" class="${cls}" data-action="${esc(action)}">${name ? icon(name) : ''}<span>${esc(label)}</span></button>`;
 export const iconButton = (label, action, name, extra = '') =>
   `<button type="button" class="icon-btn" data-action="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${icon(name)}</button>`;
+export function paperBookmark(action, saved) {
+  const label = bookmarkLabel(saved);
+  return `<button type="button" class="icon-btn" data-paper-bookmark data-action="${esc(action)}"
+    aria-label="${label}" title="${label}" aria-pressed="${saved}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 Q5 3 7 3 H17 Q19 3 19 5 V20 L12 16.5 L5 20 Z"/></svg>
+  </button>`;
+}
 export const link = (label, href, name, cls = 'btn secondary') =>
   `<a class="${cls}" href="#${href}">${name ? icon(name) : ''}<span>${esc(label)}</span></a>`;
 export const title = (heading, sub, action = '') =>

@@ -3,7 +3,7 @@ import { allWords, json, wordPhonetic, wordsAt } from './data.js';
 import { playCue } from './sound.js';
 import { bookmarkedTerms, familiarityKey, state } from './store.js';
 import { lightPicker } from './travel.js';
-import { bookmarkLabel, enc, esc, iconButton } from './ui.js';
+import { enc, esc, paperBookmark } from './ui.js';
 
 function wordRow(book, word, phonetics, bookmarks) {
   const target = `${book}/${enc(word.id)}`;
@@ -16,7 +16,7 @@ function wordRow(book, word, phonetics, bookmarks) {
       ${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}
       <span>${esc(word.meaning)}</span>
     </button>
-    ${iconButton(bookmarkLabel(saved), `save/${target}`, 'bookmark', `aria-pressed="${saved}"`)}
+    ${paperBookmark(`save/${target}`, saved)}
   </article>`;
 }
 

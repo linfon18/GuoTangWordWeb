@@ -1,7 +1,7 @@
 import { bookmarkedTerms, dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { json, wordPhonetic } from './data.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
-import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
+import { art, button, empty, enc, esc, icon, iconButton, link, paperBookmark, title } from './ui.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
@@ -183,7 +183,7 @@ async function calendarView(selection) {
         <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
         <span>${esc(word.meaning)}</span>
       </button>
-      ${iconButton(bookmarkLabel(saved), `save/${target}`, 'bookmark', `aria-pressed="${saved}"`)}
+      ${paperBookmark(`save/${target}`, saved)}
     </article>`;
   }).join('');
   const recordList = records.length
