@@ -277,7 +277,6 @@ export async function decodeAndroidBackup(archive) {
   const byBook = new Map();
   const byTerm = new Map();
   const byStation = new Map();
-  const pins = list(library.homeTicketIDs);
   for (const letter of list(library.souvenirLetters)) {
     if (!isObject(letter)) continue;
     const id = String(letter.serial ?? letter.id ?? '');
@@ -291,6 +290,34 @@ export async function decodeAndroidBackup(archive) {
     };
   }
   const journals = entries(library.journals);
+  const archivePins = new Map();
+  for (const [book, journal] of journals) {
+    const oldTickets = list(journal?.oldTickets);
+    const normalized = [];
+    const signatures = new Map();
+    let changed = false;
+    oldTickets.forEach((ticket, index) => {
+      const wordIDs = list(ticket?.wordIDs);
+      const canMerge = isObject(ticket) && wordIDs.length > 0 && typeof ticket.legacyTitle === 'string' &&
+        wordIDs.every(id => typeof id === 'string');
+      const signature = canMerge ? JSON.stringify([ticket.legacyTitle, [...wordIDs].sort()]) : null;
+      let target = signature == null ? undefined : signatures.get(signature);
+      if (target !== undefined) {
+        changed = true;
+        const merged = normalized[target];
+        for (const [key, value] of Object.entries(ticket)) {
+          if (!Object.hasOwn(merged, key)) merged[key] = value;
+        }
+      } else {
+        target = normalized.length;
+        normalized.push(isObject(ticket) ? { ...ticket } : ticket);
+        if (signature != null) signatures.set(signature, target);
+      }
+      archivePins.set(`${book}/archive-${index}`, `${book}/archive-${target}`);
+    });
+    if (changed) journal.oldTickets = normalized;
+  }
+  const pins = [...new Set(list(library.homeTicketIDs).map(id => archivePins.get(id) || id))];
   const progress = entries(library.progress);
   const origins = new Set([edition, ...journals.map(([book]) => book)]);
 
