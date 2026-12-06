@@ -1,4 +1,4 @@
-import { decorateImages, json, personalWordID, wordPhonetic } from './data.js';
+import { decorateImages, json, personalWordID, wordIllustrations, wordPhonetic } from './data.js';
 import { dateKey, familiarityKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
 import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
 
@@ -7,7 +7,7 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
   const count = studyDayCount(day);
   const consecutive = streak(new Date(`${day}T12:00:00`));
   const records = entries.map(key => state.records[key]).filter(Boolean);
-  const pictured = new Map(records.filter(word => word.art && word.id).map(word => [familiarityKey(word), word]));
+  const pictured = new Map(records.filter(word => word.id).map(word => [familiarityKey(word), word]));
   for (const key of state.checkInWords?.[day] || []) {
     const word = state.records[key];
     if (word?.art && word.id) pictured.set(familiarityKey(word), word);
@@ -27,7 +27,7 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
       <header class="check-in-header">${back}<h1>学习签到卡</h1></header>
       ${count ? `<div class="check-in-print">
         <canvas width="1080" height="1350" aria-label="旅行签到，${esc(day)}，${count} 词，连续学习第 ${consecutive} 天"></canvas>
-        ${choices.length ? '<button type="button" class="check-in-art" aria-haspopup="dialog">换插画</button>' : ''}
+        ${choices.length ? '<button type="button" class="check-in-art" aria-haspopup="dialog" hidden>换插画</button>' : ''}
       </div>
       <div class="check-in-actions">
         <button class="check-in-share" type="button" data-action="share-check-in" disabled>分享签到卡 ${icon('upload')}</button>
@@ -116,18 +116,22 @@ async function checkInAvatar() {
   return image ? { image, actor } : { image: await loadArt('portrait-G'), actor: 'portrait-G' };
 }
 
-export function setupCheckIn(data) {
+export async function setupCheckIn(data) {
   const canvas = main.querySelector('.check-in-print canvas');
   if (!canvas) return;
   const pickerButton = main.querySelector('.check-in-art');
   const controls = [...main.querySelectorAll('.check-in-share, .check-in-save')];
   const counter = loadArt('journal-counter');
   const avatar = checkInAvatar();
+  const illustrationKey = data.choices.length ? await wordIllustrations(state.pictures) : () => '';
+  if (!canvas.isConnected) return;
+  const available = data.choices.map(word => ({ ...word, art: illustrationKey(word) })).filter(word => word.art);
+  if (pickerButton) pickerButton.hidden = !available.length;
   let version = 0;
   function selected() {
     const id = state.checkInPictures[data.day];
-    return data.choices.find(word => (word.sourceId || word.id) === id) ||
-      data.choices.find(word => word.book === 'custom' && personalWordID(word) === id);
+    return available.find(word => (word.sourceId || word.id) === id) ||
+      available.find(word => word.book === 'custom' && personalWordID(word) === id);
   }
   async function render() {
     const current = ++version;
@@ -146,7 +150,7 @@ export function setupCheckIn(data) {
     const phonetics = state.settings.phonetics === false ? {} : await json('data/widget-phonetics.json').catch(() => ({}));
     if (!canvas.isConnected || !pickerButton.isConnected) return;
     const active = selected();
-    const choices = [{ term: '原签到图', id: '', art: 'journal-counter' }, ...data.choices];
+    const choices = [{ term: '原签到图', id: '', art: 'journal-counter' }, ...available];
     showDialog('当天的词图', `<div class="check-in-art-grid">${choices.map((word, index) => {
       const ipa = word.id && wordPhonetic(phonetics, word);
       const checked = active ? word === active : !word.id;

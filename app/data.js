@@ -222,6 +222,24 @@ export function mediaIndex(folder) {
   return json(`data/${folder}-packs.json`);
 }
 
+export async function wordIllustrations(pictures) {
+  const [standalone, packed, full] = await Promise.all([
+    json('data/standalone-art.json').then(keys => new Set(keys)).catch(() => null),
+    mediaIndex('Art').then(result => result.index).catch(() => null),
+    mediaIndex('ArtFull').then(result => result.index).catch(() => null)
+  ]);
+  return word => {
+    const key = word?.art ?? word?.sourceId ?? word?.id;
+    if (!key || !/^[\w/-]+$/.test(key)) return '';
+    if (key.startsWith('drawing-')) return Object.hasOwn(pictures, key) ? key : '';
+    if (key.includes('/')) {
+      if (Object.hasOwn(packed || {}, key) || Object.hasOwn(full || {}, key)) return key;
+      return (!packed || !full) && word.art ? key : '';
+    }
+    return standalone?.has(key) || (!standalone && word.art) ? key : '';
+  };
+}
+
 export function packPath(folder, part) {
   return `assets/packs/${folder}/${part}.bin`;
 }

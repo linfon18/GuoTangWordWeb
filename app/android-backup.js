@@ -1,4 +1,4 @@
-import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID } from './data.js';
+import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID, wordIllustrations } from './data.js';
 import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 
@@ -489,6 +489,7 @@ export async function decodeAndroidBackup(archive) {
   const removed = new Set(list(personal?.removed));
   const customSource = list(personal?.extras).map(word => personalWord(word, 'custom', pictures));
   const retired = customSource.filter(word => removed.has(word.id));
+  const illustration = await wordIllustrations(pictures);
   function indexBook(book, words) {
     const ids = new Map();
     const terms = new Map();
@@ -498,7 +499,7 @@ export async function decodeAndroidBackup(archive) {
       const value = { ...word, book };
       ids.set(word.id, value);
       if (!terms.has(term)) terms.set(term, value);
-      if (word.art && !picturedTerms.has(term)) picturedTerms.set(term, value);
+      if (illustration(word) && !picturedTerms.has(term)) picturedTerms.set(term, value);
       if (!byTerm.has(term)) byTerm.set(term, value);
     }
     byBook.set(book, { ids, terms, picturedTerms });
@@ -522,7 +523,7 @@ export async function decodeAndroidBackup(archive) {
   const customVolume = byBook.get('custom');
   customVolume.retired = new Map(retired.map(word => [word.id, word]));
   const retiredTerms = new Map(retired.map(word => [familiarityKey(word), word]));
-  const retiredPictures = new Map(retired.filter(word => word.art).map(word => [familiarityKey(word), word]));
+  const retiredPictures = new Map(retired.filter(illustration).map(word => [familiarityKey(word), word]));
   for (const word of customSource) {
     if (removed.has(word.id)) continue;
     const original = [...byBook.values()].map(({ ids }) => ids.get(word.id)).find(value => value?.book !== 'custom');
@@ -596,12 +597,12 @@ export async function decodeAndroidBackup(archive) {
     const volume = byBook.get(book);
     for (const id of row?.words || []) {
       const word = ticketWord(volume, id);
-      if (word && (!pictured || word.art) && familiarityKey(word) === term) return word;
+      if (word && familiarityKey(word) === term && (!pictured || illustration(word))) return word;
     }
     return findTermInBook(term, book, pictured);
   };
   const importedHistory = new Map();
-  const study = (value, term, word, picture = word?.art ? word : undefined) => {
+  const study = (value, term, word, picture = illustration(word) ? word : undefined) => {
     const date = day(value);
     if (!date || typeof term !== 'string' || !term) return;
     if (!importedHistory.has(date)) importedHistory.set(date, new Map());
@@ -628,7 +629,7 @@ export async function decodeAndroidBackup(archive) {
       for (const term of list(visit?.terms)) {
         if (hasSharedDays && !seen?.has(term)) continue;
         const word = visitWord(term, visit.bookID, visit.chapter);
-        const picture = word?.art ? word : visitWord(term, visit.bookID, visit.chapter, true);
+        const picture = illustration(word) ? word : visitWord(term, visit.bookID, visit.chapter, true);
         study(date, term, word, picture);
       }
     }
@@ -795,7 +796,10 @@ export async function decodeAndroidBackup(archive) {
     for (const word of pages.flat().concat(bookChanges[book]?.extras || [])) {
       const term = familiarityKey(word);
       if (unresolved.delete(term)) fallbacks.set(term, { ...word, book });
-      if (word.art && unpictured.delete(term)) pictureFallbacks.set(term, { ...word, book });
+      if (unpictured.has(term) && illustration(word)) {
+        pictureFallbacks.set(term, { ...word, book });
+        unpictured.delete(term);
+      }
     }
   }
   const checkInWords = Object.create(null);
@@ -804,8 +808,10 @@ export async function decodeAndroidBackup(archive) {
       const word = entry.word || fallbacks.get(term) || { id: `imported-${term}`, term, book: edition };
       const key = ensureRecord(word);
       const picture = entry.picture || pictureFallbacks.get(term);
-      if (picture && wordKey(picture.book, picture.id) !== key) {
-        (checkInWords[date] ||= []).push(ensureRecord(picture));
+      if (picture) {
+        const pictureKey = ensureRecord(picture);
+        records[pictureKey].art ||= illustration(picture);
+        if (pictureKey !== key) (checkInWords[date] ||= []).push(pictureKey);
       }
       return key;
     });

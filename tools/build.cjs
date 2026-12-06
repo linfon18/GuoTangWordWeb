@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { standaloneArtIndex, output: artIndexPath } = require('./index-art.cjs');
 
 const root = path.join(__dirname, '..');
 const output = path.join(root, 'Temp', 'site');
@@ -36,6 +37,9 @@ function copy(source, target) {
 
 if (require.main === module) {
   if (!fs.existsSync(path.join(root, 'index.html'))) throw new Error('Missing index.html');
+  if (fs.readFileSync(artIndexPath, 'utf8').replace(/\r\n/g, '\n') !== standaloneArtIndex()) {
+    throw new Error('Refresh the artwork index with node tools/index-art.cjs');
+  }
   fs.mkdirSync(output, { recursive: true });
   const physicalTemp = fs.realpathSync(path.dirname(output));
   if (physicalTemp !== path.join(fs.realpathSync(root), 'Temp') ||
