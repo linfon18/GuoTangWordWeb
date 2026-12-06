@@ -521,17 +521,22 @@ async function advance(lesson, correct) {
   const key = wordKey(word.book, word.id);
   const resolves = lesson.wordCount == null || (correct &&
     !lesson.queue.slice(position + 1).some(next => wordKey(next.book, next.id) === key));
+  let retry;
+  if (lesson.wordCount != null && !correct) {
+    const { questionOptions, questionOptionRefs, ...source } = word;
+    const written = ['spell', 'dictation'].includes(source.questionKind);
+    retry = { ...source, questionKind: written ? 'listen' : 'spell', questionRetry: true };
+    if (written) retry = await resolveQuestion(lesson, retry, state) ?? retry;
+  }
   let picture;
   if (resolves && !state.firstStudyWords[dateKey()]) {
     picture = await studyPicture(lesson, word);
-    if (state.resume !== lesson || lesson.position !== position || lesson.answer !== answer) return;
   }
+  if (state.resume !== lesson || lesson.position !== position || lesson.answer !== answer) return;
   if (lesson.wordCount != null) {
-    if (!correct) {
+    if (retry) {
       markMissedAnswer(word, word.book, { advanced: true, light: missedLight(lesson, key) });
-      const { questionOptions, questionOptionRefs, ...retry } = word;
-      const written = ['spell', 'dictation'].includes(retry.questionKind);
-      lesson.queue.push({ ...retry, questionKind: written ? 'listen' : 'spell', questionRetry: true });
+      lesson.queue.push(retry);
     }
     if (resolves) finishWord(lesson, word, !lesson.attempts[key], picture);
   } else {
