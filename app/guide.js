@@ -311,6 +311,54 @@ function slideGuideStep(page, previous, step) {
   return stop;
 }
 
+function enterGuidePage(page, step, sliding, animations) {
+  const listeners = new AbortController();
+  const enter = (node, offset, delay) => {
+    if (!node) return;
+    animations.push(node.animate([
+      { opacity: 0, transform: `translateY(${offset}px)` },
+      { opacity: 1, transform: 'none' }
+    ], { duration: 420, delay, easing: 'cubic-bezier(.2,.82,.22,1)', fill: 'backwards' }));
+  };
+
+  if (!sliding) {
+    enter(page.querySelector('.guide-content h1'), 15, 0);
+    enter(page.querySelector('.guide-content header p'), 12, 105);
+    if (step >= 2 && step <= 6) enter(page.querySelector('#guide-demo'), 16, 85);
+    if (step === 0) enter(page.querySelector('.guide-next'), 8, 180);
+  }
+  if (step === 1) {
+    page.querySelectorAll('.guide-covers button').forEach((cover, index) => enter(cover, 18, Math.min(180, index * 34)));
+  } else if (step === 7) {
+    const departure = page.querySelector('.guide-departure');
+    enter(departure, 12, 45);
+    enter(departure.querySelector(':scope > strong'), 9, 160);
+    animations.push(departure.querySelector('.book-art').animate([
+      { transform: 'rotate(2deg)' }, { transform: 'rotate(-2deg)' }
+    ], { duration: 620, delay: 45, easing: 'cubic-bezier(.2,.78,.21,1)', fill: 'backwards' }));
+  } else if (step === 0) {
+    const walker = page.querySelector('.guide-walker');
+    const start = 'translateX(-109%) rotate(-5deg)';
+    const deadline = performance.now() + 160;
+    const hold = walker.animate([{ transform: start }, { transform: start }], { duration: 1, fill: 'both' });
+    animations.push(hold);
+    const walk = () => {
+      listeners.abort();
+      hold.cancel();
+      animations.push(walker.animate([{ transform: start }, { transform: 'none' }], {
+        duration: 1450, delay: Math.max(0, deadline - performance.now()),
+        easing: 'cubic-bezier(.34,.05,.25,1)', fill: 'backwards'
+      }));
+    };
+    if (walker.naturalWidth) walk();
+    else {
+      walker.addEventListener('load', walk, { once: true, signal: listeners.signal });
+      walker.addEventListener('error', () => hold.cancel(), { once: true, signal: listeners.signal });
+    }
+  }
+  return () => listeners.abort();
+}
+
 export function setupGuide(root, catalog, step, chosen, word, previous, collection = []) {
   const motion = guideMotion();
   const page = root.querySelector('.guide-page');
@@ -324,13 +372,11 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
       page.querySelector('.guide-trail-track > i').animate([{ width: from }, { width: to }], timing),
       page.querySelector('.guide-paw').animate([{ left: from }, { left: to }], timing)
     );
-  } else if (motion && !step) {
-    animations.push(page.querySelector('.guide-walker').animate([
-      { transform: 'translateX(-109%) rotate(-5deg)' }, { transform: 'none' }
-    ], { duration: 1450, delay: 160, easing: 'cubic-bezier(.34,.05,.25,1)', fill: 'backwards' }));
   }
+  const stopEnter = motion ? enterGuidePage(page, step, Boolean(stopSlide), animations) : undefined;
   const stopMotion = () => {
     stopSlide?.();
+    stopEnter?.();
     for (const animation of animations) animation.cancel();
   };
   const panel = page.querySelector('#guide-demo');
