@@ -1,5 +1,6 @@
 const storageKey = 'fructose-web-1';
 export const currentStationLayout = 'ios-25-v1';
+export const undatedStamp = -1;
 export const readingRates = ['0.85', '1.0', '1.15'];
 const legacyReadingRates = { 0.65: 0.85, 0.8: 0.85, 1.2: 1.15, 1.4: 1.15 };
 const bookID = /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/;

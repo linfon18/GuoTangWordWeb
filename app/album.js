@@ -2,15 +2,16 @@ import { createAlbumCurl, drawAlbumPaper } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { tapFeedback } from './sound.js';
-import { dateKey, restore, state, wordKey } from './store.js';
+import { dateKey, restore, state, undatedStamp, wordKey } from './store.js';
 import { art, dialog, esc, icon, showDialog, toast } from './ui.js';
 
 const gold = [247, 214, 155];
 const number = id => String(id).padStart(2, '0');
 const albumColor = design => /^[a-f\d]{6}$/i.test(design?.color) ? `#${design.color}` : '#214d68';
+const hasStamp = key => Boolean(state.stations[key] || state.tickets[key]);
 
 export function albumView(book, design, stations) {
-  const total = stations.filter(row => state.stations[wordKey(book.id, row.id)]).length;
+  const total = stations.filter(row => hasStamp(wordKey(book.id, row.id))).length;
   return `<section class="album-view" style="--album:${albumColor(design)}" aria-label="旅行集章册">
     <header class="album-actions">
       <a class="icon-btn" href="#journal" aria-label="返回旅行手帐">${icon('arrow-left')}</a>
@@ -51,7 +52,7 @@ export function setupAlbum(root, book, design, stations) {
   const ratio = Math.min(devicePixelRatio || 1, 3);
   const reducedMotion = () => state.settings.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   const drawn = (canvas, glyph, size, color) => drawStamp(canvas, glyph, { ink: color, size: Math.round(size * ratio) });
-  const stamped = row => Boolean(state.stations[wordKey(book.id, row.id)]);
+  const stamped = row => hasStamp(wordKey(book.id, row.id));
   const loads = new Map();
   let volume;
   let page = 0;
@@ -108,13 +109,15 @@ export function setupAlbum(root, book, design, stations) {
       <small class="album-sheet-index">${esc(code)}   /   ${number(index + 1)}</small>
       ${rows.length ? rows.map((row, index) => {
         const stamp = stamped(row);
-        const date = new Date(state.stations[wordKey(book.id, row.id)]);
+        const stampDate = state.stations[wordKey(book.id, row.id)];
+        const date = stampDate === undatedStamp ? null : new Date(stampDate);
+        const caption = stamp ? (date && Number.isFinite(date.valueOf()) ? dateKey(date).replaceAll('-', '.') : '') : '待盖章';
         const label = stamp ? `${code} · ${number(row.id)}` : number(row.id);
         const side = (index % 2 === 0) === mirrored ? 'picture-first' : '';
         return `<article class="album-clipping ${side}${stamp ? ' stamped' : ''}" style="--photo-angle:${[5, -5, 3][row.id % 3]}deg">
           ${stamp ? `<button type="button" class="album-photo" aria-label="查看${esc(row.title)}插画" disabled></button>` : '<div class="album-photo"></div>'}
           <div class="album-caption">${stamp ? '<canvas aria-hidden="true"></canvas>' : ''}<strong>${esc(label)}</strong>
-            <h2>${esc(row.title)}</h2><small>${stamp ? (Number.isFinite(date.valueOf()) ? dateKey(date).replaceAll('-', '.') : '') : '待盖章'}</small></div>
+            <h2>${esc(row.title)}</h2>${caption ? `<small>${caption}</small>` : ''}</div>
         </article>`;
       }).join('') : '<p class="album-empty">还没有收集到印章</p>'}</div>`;
     Promise.all(rows.map(async row => {

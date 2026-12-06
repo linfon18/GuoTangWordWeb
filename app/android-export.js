@@ -1,7 +1,7 @@
 import { androidArchiveChecksum, androidArchiveFormat } from './android-backup.js';
 import { allWords, baseGroups, completeWordNotes, groups, personalWordID, reviewStation, wordsAt } from './data.js';
 import { answerSelection, prepareLessonOptions, recallQueue } from './lesson.js';
-import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordNotes } from './store.js';
+import { currentStationLayout, dateKey, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes } from './store.js';
 
 function timestamp(value) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
@@ -250,7 +250,7 @@ async function makeArchive(state, editions) {
   for (const [key, value] of Object.entries(state.stations)) {
     const [book, station] = key.split('/');
     const date = timestamp(value);
-    if (!ok(book) || !/^[1-9]\d*$/.test(station) || !date) continue;
+    if (!ok(book) || !/^[1-9]\d*$/.test(station) || !date || value === undatedStamp) continue;
     (journal(book).ticketDates ||= {})[station] = date;
   }
   for (const [key, wordID] of Object.entries(state.albumPictures || {})) {
@@ -276,16 +276,13 @@ async function makeArchive(state, editions) {
     const isStationTicket = key === wordKey(book, id);
     if (!ok(book) || !Number.isSafeInteger(id) || id < (isStationTicket ? 1 : 0)) continue;
     const log = journal(book);
-    const filed = timestamp(ticket.date);
+    const filed = ticket.androidFiled === null ? undefined : timestamp(ticket.androidFiled ?? ticket.date);
     let pin;
     if (isStationTicket) {
       const picture = idFor(book, ticket.pictureWord);
       const recovered = (ticket.recovered || []).map(word => idFor(book, word));
       log.stickers.push(id);
-      if (filed) {
-        (log.ticketDates ||= {})[id] ||= filed;
-        (log.filingDates ||= {})[id] = filed;
-      }
+      if (filed) (log.filingDates ||= {})[id] = filed;
       if (picture) (log.ticketPictures ||= {})[id] = picture;
       if (recovered.length) (log.ticketWords ||= {})[id] = recovered;
       pin = `${book}/stop-${id}`;

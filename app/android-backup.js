@@ -1,5 +1,5 @@
 import { baseGroups, baseWords, books, editedGroups, json, personalWordID } from './data.js';
-import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, wordKey, wordNotes, wordSnapshot } from './store.js';
+import { currentStationLayout, dateKey, draftChapter, familiarityKey, isPicture, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 
 export const androidArchiveFormat = 'studio.guotang.words.travel-save';
@@ -662,10 +662,11 @@ export async function decodeAndroidBackup(archive) {
     for (const id of stamped) {
       const number = Number(id);
       if (!Number.isSafeInteger(number) || number < 1) continue;
-      const stampDate = timestamp(journal.ticketDates?.[id]) || timestamp(payload.created) || 1;
-      const filed = timestamp(journal.filingDates?.[id]) || stampDate;
+      const stampDate = timestamp(journal.ticketDates?.[id]);
+      const filed = timestamp(journal.filingDates?.[id]);
+      const visibleDate = filed || stampDate;
       const key = wordKey(book, number);
-      stations[key] = stampDate;
+      stations[key] = stampDate || undatedStamp;
       if (!stickers.has(id)) continue;
       const mapped = historic[book]?.legacy[number] || number;
       const row = (ticketStations.get(book) || byStation.get(book)).get(mapped);
@@ -675,7 +676,8 @@ export async function decodeAndroidBackup(archive) {
       tickets[key] = {
         book, id: number, title: row?.title, name: row?.ticket || '旅行票根',
         pictureWord: ticketWordID(book, volume, pictureID), art: word?.art || row?.art || `jacket-${book}`,
-        date: new Date(filed).toISOString(), pinned: pin >= 0 ? pin + 1 : undefined,
+        date: visibleDate ? new Date(visibleDate).toISOString() : undefined,
+        androidFiled: filed || null, pinned: pin >= 0 ? pin + 1 : undefined,
         recovered: list(journal.ticketWords?.[id]).map(wordID => ticketWordID(book, volume, wordID)).filter(Boolean)
       };
     }
