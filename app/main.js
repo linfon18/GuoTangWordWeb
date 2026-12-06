@@ -55,6 +55,7 @@ let stopTicketFlight;
 let stopMap;
 let stopBookDirectory;
 let stopBookTurn;
+let stopWidgetGallery;
 let shelfReturn;
 let pocketScroll;
 let voicedLesson;
@@ -70,9 +71,9 @@ const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
 let upgrade;
 const nav = [
-  ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum', 'widgets']],
+  ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum']],
   ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
-  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor']]
+  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor', 'widgets']]
 ];
 navigation.innerHTML = nav.map(([path, label, name]) => `
   <a href="#${path}">${icon(name)}<span>${label}</span></a>`).join('');
@@ -377,9 +378,12 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       };
     }
     else if (page === 'widgets') {
-      const widget = await widgetsView(arg, extra);
+      const widget = await widgetsView(arg, extra, selected);
       markup = widget.markup;
-      setup = () => { readings = widget.readings; };
+      setup = () => {
+        readings = widget.readings || [];
+        stopWidgetGallery = widget.setup?.(main);
+      };
     } else if (page === 'catalog') {
       markup = catalogView();
       setup = () => { wordCatalog = setupCatalog(main, catalog); };
@@ -396,6 +400,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     openTicket = null;
     wordShelf = null;
     refreshWordEditor = null;
+    stopWidgetGallery?.();
+    stopWidgetGallery = null;
     setTheme();
     document.body.dataset.page = page;
     document.body.dataset.view = page === 'journal'

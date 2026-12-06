@@ -1,7 +1,8 @@
-import { bookmarkedTerms, state, save, familiarity, familiarityKey, wordKey } from './store.js';
-import { allWords, completeWordNotes, decorateImages, json, releaseImages, wordPhonetic } from './data.js';
+import { bookmarkedTerms, draftChapter, mapStationDraft, state, save, familiarity, familiarityKey, wordKey } from './store.js';
+import { allWords, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
+import { collectedTickets } from './tickets.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
 const shelfTiers = {
@@ -275,7 +276,171 @@ export function saveNewWord(form) {
   save();
 }
 
-export async function widgetsView(mode, current) {
+const widgetLabels = ['潮汐邮票', '翻面猜词', '灯塔来信', '下一站', '图解词典', '动词放映机', '一词两面', '票根放映匣'];
+const widgetShapes = ['compact', 'compact', 'wide', 'wide', 'tall', 'wide', 'wide', 'wide'];
+
+function widgetWord(word, index, side, phonetics, book, chapterByWord) {
+  if (!word) return '<div class="widget-preview-empty"><strong>还没有单词</strong><span>点书签，把词收进这本书</span></div>';
+  const ipa = [1, 4].includes(index) && state.settings.phonetics !== false ? wordPhonetic(phonetics, word) : '';
+  const artKey = (word.art || word.id) === 'junior-13' ? 'junior-13-horns' : word.art || word.id;
+  const back = index === 1 && side === 1;
+  const showMeaning = index !== 1 && !(index === 3 && side === 1);
+  const chapter = chapterByWord.get(word.id);
+  return `<div class="widget-preview-word">
+    ${artKey ? art(artKey, 'widget-preview-art') : ''}
+    <div class="widget-preview-copy">
+      <span class="widget-preview-caption">${esc(index === 3 ? book.label : widgetLabels[index])}${index === 4 && chapter ? ` · 第 ${chapter} 站` : ''}</span>
+      <strong lang="${back ? 'zh' : 'en'}">${esc(back ? word.meaning : word.term)}</strong>
+      ${ipa && !back ? `<span class="widget-preview-phonetic" lang="en">/${esc(ipa)}/</span>` : ''}
+      ${showMeaning ? `<span data-widget-meaning>${esc(index === 2 ? [word.pos, word.meaning].filter(Boolean).join(' ') : word.meaning)}</span>` : ''}
+      ${[2, 3, 4].includes(index) ? `<small lang="en">${esc(word.example || '')}</small><small>${esc(word.translation || '')}</small>` : ''}
+    </div>
+  </div>`;
+}
+
+function widgetLesson(lesson, side) {
+  const reading = lesson?.readings?.[side];
+  if (!reading) return '<div class="widget-preview-empty"><strong>暂无课程内容</strong></div>';
+  return `<div class="widget-preview-word">
+    ${reading.art ? art(reading.art, 'widget-preview-art') : ''}
+    <div class="widget-preview-copy">
+      <span class="widget-preview-caption">${esc(reading.tab || lesson.key)}</span>
+      <strong lang="en">${esc(reading.term || lesson.key)}</strong>
+      <span>${esc(reading.meaning)}</span>
+      <small lang="en">${esc(reading.example)}</small>
+      <small>${esc(reading.translation)}</small>
+    </div>
+  </div>`;
+}
+
+function widgetTicket(ticket) {
+  if (!ticket) return '<div class="widget-preview-empty"><strong>票根待收藏</strong><span>学会一站的全部单词，收进第一张票</span></div>';
+  const ticketArt = ticket.art?.startsWith('assets/Art/')
+    ? ticket.art.slice(11).replace(/\.webp$/, '') : ticket.art;
+  return `<div class="widget-preview-ticket">
+    ${ticketArt ? art(ticketArt, 'widget-ticket-art') : ''}
+    <span>${esc(ticket.book || '果糖单词')}</span>
+    <strong>${esc(ticket.title || ticket.name || '旅行票根')}</strong>
+    <small>${esc(ticket.term || ticket.meaning || '')}</small>
+    <b>${esc(ticket.mark || '旅行')}</b>
+  </div>`;
+}
+
+async function widgetGalleryView(book) {
+  const [words, stations, lessonData, phonetics] = await Promise.all([
+    allWords(book.id),
+    groups(book.id),
+    json('data/widget-lessons.json'),
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
+  ]);
+  const seed = Math.floor(Date.now() / 1800000);
+  const byId = new Map(words.map(word => [word.id, word]));
+  const nextUnstudied = stations.find(row => row.words.some(id => {
+    const word = byId.get(id);
+    if (!word) return false;
+    const record = familiarity(word, book.id);
+    return !record || (record.previewOnly && record.light !== 'blue');
+  }));
+  const focus = stations.find(row => row.id === draftChapter(mapStationDraft(book.id))) ||
+    nextUnstudied || stations.find(row => !state.stations[`${book.id}/${row.id}`]) || stations.at(-1);
+  const routeWords = (focus?.words || []).map(id => byId.get(id)).filter(Boolean);
+  const terms = new Set(words.map(word => word.term.toLocaleLowerCase()));
+  const lessons = key => {
+    const all = lessonData[key] || [];
+    const matching = all.filter(entry => terms.has(entry.key.toLocaleLowerCase()));
+    return matching.length ? matching : all;
+  };
+  const tickets = collectedTickets().map(([, ticket]) => ticket);
+  const chapterByWord = new Map(stations.flatMap(row => row.words.map(id => [id, row.id])));
+  const cards = [
+    { kind: 'word', pool: words, size: widgetShapes[0] },
+    { kind: 'word', pool: words, size: widgetShapes[1] },
+    { kind: 'word', pool: words, size: widgetShapes[2] },
+    { kind: 'route', pool: routeWords.length ? routeWords : words, size: widgetShapes[3] },
+    { kind: 'word', pool: words, size: widgetShapes[4] },
+    { kind: 'lesson', pool: lessons('verbs'), size: widgetShapes[5] },
+    { kind: 'lesson', pool: lessons('senses'), size: widgetShapes[6] },
+    { kind: 'ticket', pool: tickets, size: widgetShapes[7] }
+  ];
+  const pick = (pool, offset) => pool.length ? pool[((seed + offset) % pool.length + pool.length) % pool.length] : null;
+  const preview = (index, side = 0) => {
+    const card = cards[index];
+    const item = pick(card.pool, card.kind === 'lesson' ? 0 : card.kind === 'ticket' ? side : index);
+    const buttonAttrs = control => `type="button" data-widget-control="${control}" data-widget-index="${index}"`;
+    let body;
+    let controls = '';
+    if (card.kind === 'lesson') {
+      body = widgetLesson(item, side);
+      controls = (item?.readings || []).slice(0, 3).map((reading, tab) =>
+        `<button ${buttonAttrs('tab')} data-widget-side="${tab}" aria-pressed="${tab === side}">${esc(reading.tab)}</button>`).join('');
+    } else if (card.kind === 'ticket') {
+      body = widgetTicket(item);
+      if (card.pool.length > 1) {
+        const number = ((seed + side) % card.pool.length + card.pool.length) % card.pool.length + 1;
+        controls = `<button ${buttonAttrs('previous')} aria-label="上一张票根">${icon('chevron-left')}</button>
+          <span>${number}/${card.pool.length}</span>
+          <button ${buttonAttrs('next')} aria-label="下一张票根">${icon('chevron-right')}</button>`;
+      }
+    } else {
+      body = widgetWord(item, index, side, phonetics, book, chapterByWord);
+      if (item && index === 1) controls = `<button ${buttonAttrs('flip')}>${side ? '看单词' : '翻看释义'} ${icon('rotate-ccw')}</button>`;
+      if (item && index === 3) controls = `<button ${buttonAttrs('flip')}>${side ? '显示释义' : '隐藏释义'}</button>`;
+    }
+    return `<div class="widget-preview-content" data-widget-content="${index}">${body}</div>
+      ${controls ? `<div class="widget-preview-controls">${controls}</div>` : ''}`;
+  };
+  const manual = '长按桌面空白处，打开「添加小组件」或「安卓小部件」，选择「果糖单词」。';
+  const initial = cards.map((card, index) => {
+    return `<article class="widget-preview-row">
+      <header><h2>${widgetLabels[index]}</h2><button type="button" class="widget-add" data-widget-install="${index}" aria-label="添加${widgetLabels[index]}">添加到桌面</button></header>
+      <div class="widget-preview-frame widget-preview-${card.size}" data-widget-frame="${index}">${preview(index)}</div>
+    </article>`;
+  }).join('');
+  return {
+    markup: `<div class="widget-gallery">
+        <header class="check-in-header"><a href="#settings" class="icon-btn" aria-label="返回设置">${icon('arrow-left')}</a><h1>桌面小组件</h1></header>
+        <p class="widget-gallery-notice">由于安卓目前各平台商店未过审，因此无法使用小组件功能，请大家耐心等等</p>
+        <h2 class="widget-gallery-title">桌面小组件预览</h2>
+        <p class="widget-gallery-hint">${navigator.userAgent.toLowerCase().includes('miui')
+          ? '小米桌面或负一屏显示卡片时，按半小时切换单词和票根。小部件中心展示需通过小米审核。'
+          : '单词和票根会定时更换。具体刷新时间由手机系统安排。'}</p>
+        <div class="widget-gallery-list">${initial}</div>
+        <p class="widget-gallery-manual">${manual}</p>
+      </div>`,
+    setup(root) {
+      const sides = Array(cards.length).fill(0);
+      const onClick = event => {
+        const control = event.target.closest('[data-widget-control]');
+        if (control) {
+          const index = Number(control.dataset.widgetIndex);
+          const frame = control.closest('[data-widget-frame]');
+          const action = control.dataset.widgetControl;
+          if (action === 'previous') sides[index]--;
+          else if (action === 'next') sides[index]++;
+          else if (action === 'flip') sides[index] = Number(!sides[index]);
+          else if (action === 'tab') sides[index] = Number(control.dataset.widgetSide);
+          const focused = document.activeElement === control;
+          const controlIndex = [...frame.querySelectorAll('[data-widget-control]')].indexOf(control);
+          releaseImages(frame);
+          frame.innerHTML = preview(index, sides[index]);
+          decorateImages(frame);
+          if (focused) frame.querySelectorAll('[data-widget-control]')[controlIndex]?.focus({ preventScroll: true });
+          return;
+        }
+        const install = event.target.closest('[data-widget-install], [data-widget-frame]');
+        if (install) {
+          const index = Number(install.dataset.widgetInstall ?? install.dataset.widgetFrame);
+          showDialog(`从桌面添加${widgetLabels[index]}`, `<p>${manual}</p><div class="actions">${button('知道了', 'close', '')}</div>`);
+        }
+      };
+      root.addEventListener('click', onClick);
+      return () => root.removeEventListener('click', onClick);
+    }
+  };
+}
+
+export async function widgetsView(mode, current, book) {
+  if (!mode || mode === 'gallery') return widgetGalleryView(book);
   const key = mode === 'senses' ? 'senses' : 'verbs';
   const data = (await json('data/widget-lessons.json'))[key];
   const item = data.find(entry => entry.key === current) || data[0];
