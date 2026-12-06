@@ -1,6 +1,7 @@
 const storageKey = 'fructose-web-1';
 export const currentStationLayout = 'ios-25-v1';
 export const undatedStamp = -1;
+export const personalStationLabels = { title: '我的采词簿', ticket: '手写词签' };
 export const readingRates = ['0.85', '1.0', '1.15'];
 const legacyReadingRates = { 0.65: 0.85, 0.8: 0.85, 1.2: 1.15, 1.4: 1.15 };
 const bookID = /^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/;
@@ -103,6 +104,13 @@ export function decodeBackup(text) {
   }
   for (const key of ['records', 'stations', 'saved', 'custom', 'days', 'reviewed', 'tickets']) {
     if (validObject(value[key])) result[key] = value[key];
+  }
+  for (const [key, ticket] of Object.entries(result.tickets)) {
+    if (ticket?.book === 'custom' && Number.isSafeInteger(ticket.id) && ticket.id > 0 &&
+        key === wordKey('custom', ticket.id)) {
+      ticket.title = personalStationLabels.title;
+      ticket.name = personalStationLabels.ticket;
+    }
   }
   for (const [book, changes] of Object.entries(value.bookChanges || {})) {
     if (!/^(primary|junior|senior|cet4|cet6|ielts|toefl|postgrad|tem8|01|custom)$/.test(book) || !validObject(changes)) continue;

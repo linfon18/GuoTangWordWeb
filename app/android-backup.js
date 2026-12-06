@@ -1,4 +1,4 @@
-import { baseGroups, baseWords, books, editedGroups, groupPath, json, personalWordID, wordIllustrations } from './data.js';
+import { baseGroups, baseWords, books, customGroups, editedGroups, groupPath, json, personalWordID, wordIllustrations } from './data.js';
 import { currentStationLayout, dateKey, draftChapter, familiarityKey, normalizeReadingRate, undatedStamp, wordKey, wordNotes, wordSnapshot } from './store.js';
 import { thanksDesign } from './thanks.js';
 import { upgradeStationLayout } from './station-layout.js';
@@ -592,16 +592,10 @@ export async function decodeAndroidBackup(archive) {
     if (original) saved[wordKey(original.book, original.id)] = wordSnapshot(original, original.book);
     else custom[familiarityKey(word)] = wordSnapshot(word, 'custom');
   }
-  const customRows = new Map();
-  const customTicketRows = new Map();
-  for (let i = 0; i < customSource.length; i += 25) {
-    const id = customRows.size + 1;
-    const words = customSource.slice(i, i + 25).map(word => word.id);
-    customTicketRows.set(id, { id, words });
-    customRows.set(id, { id, words: words.filter(wordID => !removed.has(wordID)) });
-  }
-  byStation.set('custom', customRows);
-  ticketStations.set('custom', customTicketRows);
+  const personalStations = customGroups(customSource);
+  const visibleStations = editedGroups(personalStations, { extras: [], removed: [...removed] });
+  byStation.set('custom', new Map(visibleStations.map(row => [row.id, row])));
+  ticketStations.set('custom', new Map(personalStations.map(row => [row.id, row])));
 
   const findTermInBook = (term, book, pictured = false) => byBook.get(book)?.[pictured ? 'picturedTerms' : 'terms'].get(term) ||
     (book === 'custom' ? (pictured ? retiredPictures : retiredTerms).get(term) : undefined);

@@ -1,4 +1,4 @@
-import { familiarityKey, state, wordNotes } from './store.js';
+import { familiarityKey, personalStationLabels, state, wordNotes } from './store.js';
 
 const requests = new Map();
 const packRequests = new Map();
@@ -71,12 +71,12 @@ export function baseGroups(book) {
   return json(`data/books/${book}/index.json`);
 }
 
-function customGroups(words) {
+export function customGroups(words) {
   const result = [];
   for (let start = 0; start < words.length; start += 25) {
     const id = result.length + 1;
     const terms = words.slice(start, start + 25);
-    result.push({ id, title: `手写词签 ${id}`, ticket: `采词纪念签 ${id}`,
+    result.push({ id, ...personalStationLabels,
       count: terms.length, words: terms.map(word => word.id), terms: terms.map(word => word.term).join(' '),
       art: 'jacket-custom', shards: [] });
   }
@@ -90,7 +90,7 @@ export function editedGroups(original, changes, { includeRemoved = false } = {})
   for (let index = 0; index < changes.extras.length;) {
     let group = result.at(-1);
     if (!group || group.words.length >= 25) {
-      group = { id: (group?.id || 0) + 1, title: '我的采词簿', ticket: '手写词签',
+      group = { id: (group?.id || 0) + 1, ...personalStationLabels,
         words: [], terms: '', art: 'jacket-custom', shards: [] };
       result.push(group);
     }
