@@ -62,10 +62,10 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <div class="guide-demo-row"><span class="guide-lamp" role="img" aria-label="模糊">${lampFace('yellow')}</span><strong lang="en">ticket</strong><span>车票</span></div>
       <button type="button" class="btn guide-demo-action" data-guide-beat="2">开始复习</button>`;
     else content = `<p class="guide-question-label">看单词，选词义</p><strong class="guide-question-word" lang="en">ticket</strong>
-      <div class="guide-demo-options">${['钥匙', '车票'].map((label, index) => {
+      <div class="guide-demo-options" data-checked="${beat === 4}">${['钥匙', '车票'].map((label, index) => {
         const selected = beat >= 3 && wrong === (index === 0);
         return `<button type="button" class="btn" data-guide-beat="3" data-guide-wrong="${index === 0}"
-          aria-pressed="${selected}" ${beat === 4 ? 'disabled' : ''}>${label}</button>`;
+          aria-pressed="${selected}">${label}</button>`;
       }).join('')}</div>
       ${beat === 4 && !wrong ? '<p class="guide-demo-file">✓  答对了！</p>'
         : `<button type="button" class="btn guide-demo-action" data-guide-beat="${beat === 4 ? 2 : 4}" ${beat < 3 ? 'disabled' : ''}>${beat === 4 ? '再试一次' : '检查'}</button>`}`;
@@ -91,7 +91,11 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <canvas class="guide-stamp" data-stamp="${esc(first.glyph)}" aria-label="站点印章"></canvas>
       <button type="button" class="btn guide-demo-action" data-guide-beat="${beatAction}">学会最后一个词</button>`;
     if (beat === 1) return `${heading('章节结算', 'journal')}
-      <div class="guide-ticket-award">${ticketFace({ ...first, full: true, paper: true })}
+      <div class="guide-ticket-settlement">${lampFace('blue')}${lampFace('blue')}${lampFace('blue')}
+        <strong>全部已会 · 获得票根</strong></div>
+      <div class="guide-ticket-award"><div class="guide-ticket-award-print">
+        ${ticketFace({ ...first, full: true, paper: true })}
+        <span class="guide-ticket-award-check" aria-hidden="true">&#10003;</span></div>
         <p>${esc(entries[0].group.title)} · 已盖章</p></div>
       <button type="button" class="btn guide-demo-action" data-guide-beat="${beatAction}">收进手帐</button>`;
     const opened = beat === 3;
@@ -148,7 +152,10 @@ export function guideView(catalog, covers, step, chosen, replay, word, station, 
       `<button type="button" data-action="guide-book/${item.id}" aria-label="${esc(item.label)}"
         aria-pressed="${book.id === item.id}">${face(item, covers[item.id], book.id === item.id)}</button>`).join('')}</div></section>`;
   else if (step === 7) content = `<div class="guide-departure">${face(book, covers[book.id], false)}<strong>${esc(station || book.title)}</strong></div>`;
-  else content = `<section class="guide-demo" id="guide-demo">${demo(step, book, 0, word, false, collection)}</section>`;
+  else {
+    const beat = step === 5 && !guideMotion() ? 1 : 0;
+    content = `<section class="guide-demo" id="guide-demo">${demo(step, book, beat, word, false, collection)}</section>`;
+  }
   let next = step === 0 ? '出发吧' : step === 7 ? '出发' : '继续';
   if (step === 7 && replay) next = book.id === state.book ? '回到地图' : `进入${book.label}地图`;
   const nextAction = step === 7 ? 'guide-finish' : `guide-step/${step + 1}`;
@@ -512,6 +519,10 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pocketAnimations = [];
     panel.innerHTML = demo(step, book, beat, word, wrong, collection);
     paint();
+    if (step === 5 && beat === 1 && motion) {
+      panel.querySelector('.guide-ticket-award-check')?.animate([{ scale: '1.65' }, { scale: '1' }],
+        { duration: 320, easing: 'cubic-bezier(.333333,1.266667,.666667,1)' });
+    }
     if (step === 5 && beat >= 2 && (beat === 2 || beat === 3)) {
       const opening = beat === 3;
       const after = panel.querySelector('.guide-ticket-viewport');

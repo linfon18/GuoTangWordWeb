@@ -708,8 +708,8 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 .guide-question-word { display: block; font-size: 34px; }
 .guide-demo-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .guide-demo-options .btn { background: #f2f3f4; justify-content: center; }
-.guide-demo-options [aria-pressed="true"] { background: #e8f2ff; }
-.guide-demo-options [disabled][data-guide-wrong="true"][aria-pressed="true"] { background: #ffefed; opacity: 1; }
+.guide-demo-options [aria-pressed="true"] { background: #e7f4ff; }
+.guide-demo-options[data-checked="true"] [data-guide-wrong="true"][aria-pressed="true"] { background: #ffddd9; }
 .guide-backup-row { width: 100%; min-height: 48px; padding: 6px 0; display: grid; grid-template-columns: 24px 1fr 18px; align-items: center; gap: 12px; border: 0; background: transparent; text-align: left; }
 .guide-backup-row small { margin-top: 2px; font-size: 13px; color: var(--muted); }
 .guide-demo hr { margin: 0; border: 0; border-top: 1px solid var(--stroke); }
@@ -722,6 +722,12 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 .guide-ticket-settlement strong { color: #195390; font-size: 15px; }
 .guide-stamp { display: block; width: 94px; height: 94px; margin: 8px auto; }
 .guide-ticket-award { display: grid; gap: 7px; margin-top: 8px; }
+.guide-ticket-award-print { position: relative; }
+.guide-ticket-award-check {
+  position: absolute; right: 0; bottom: 0; display: grid; place-items: center;
+  width: 42px; height: 42px; border: 1px solid #fff; border-radius: 50%;
+  color: white; background: #195495; font-size: 28px; font-weight: 700;
+}
 .guide-ticket-award .ticket-face { width: 100%; height: auto; min-height: 130px; }
 .guide-ticket-award p { margin: 0; color: #195390; font-size: 15px; }
 .guide-ticket-filed { display: flex; align-items: center; gap: 5px; margin: 0 0 7px; color: #195390; font-size: 15px; }
