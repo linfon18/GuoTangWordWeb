@@ -105,7 +105,7 @@ function usePicture(target, source) {
   }
 }
 
-export function flyTickets(root, before, opening, onFinish) {
+export function flyTickets(root, before, opening, onFinish, { duration = opening ? 820 : 720 } = {}) {
   if (typeof Element.prototype.animate !== 'function') return;
   const after = captureTicketScene(root, !opening);
   if (!after) return;
@@ -149,7 +149,7 @@ export function flyTickets(root, before, opening, onFinish) {
   }
   if (!flights.length) return;
   document.body.append(overlay);
-  const options = { duration: opening ? 820 : 720, direction: opening ? 'normal' : 'reverse', fill: 'both' };
+  const options = { duration, direction: opening ? 'normal' : 'reverse', fill: 'both' };
   const animations = [];
   const play = (element, keyframes) => animations.push(element.animate(keyframes, options));
   const stops = Array.from({ length: 61 }, (_, index) => index / 60);

@@ -150,18 +150,23 @@ export function ticketPocket(books) {
   };
 }
 
-export function setupTicketPocket(root, faces) {
+export function setupTicketPocket(root, faces, { guide = false } = {}) {
   const fan = root.querySelector('.journal-pocket-fan');
   const slots = [...fan.querySelectorAll('[data-ticket-slot]')];
   let active = true;
   function layout() {
     const available = fan.clientWidth - 18;
-    const width = Math.max(1, Math.min(178, Math.round(available / (slots.length >= 3 ? 1.89 : 1.48))));
-    const height = Math.round(173 * width / 340);
-    const stride = Math.min(.69 * width, Math.max(0, available - 1.07 * width) / Math.max(1, slots.length - 1));
+    const width = guide
+      ? Math.min(285, Math.max(120, Math.round((document.documentElement.clientWidth - 76) * 0.88)))
+      : Math.max(1, Math.min(178, Math.round(available / (slots.length >= 3 ? 1.89 : 1.48))));
+    const height = Math.round((guide ? width / 1.97 : 173 * width / 340));
+    const stride = guide
+      ? Math.min(.42 * width, Math.max(0, available - 1.07 * width) / Math.max(1, slots.length - 1))
+      : Math.min(.69 * width, Math.max(0, available - 1.07 * width) / Math.max(1, slots.length - 1));
     slots.forEach((slot, index) => {
       const x = Math.round((fan.clientWidth - width) / 2 + (index - (slots.length - 1) / 2) * stride);
-      const y = Math.round((index % 2 ? 90 : 94) - .14 * width - height / 2);
+      const y = guide ? Math.round(92 - height / 2)
+        : Math.round((index % 2 ? 90 : 94) - .14 * width - height / 2);
       Object.assign(slot.style, {
         left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`,
         transform: `rotate(${slot.dataset.angle}deg)`

@@ -1,7 +1,7 @@
 import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStudyDrafts,
   markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
-import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordCardArt } from './data.js';
+import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordsAt, wordCardArt } from './data.js';
 import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
@@ -42,6 +42,7 @@ let offlineTask;
 let guideBook;
 let guideReplay = false;
 let visibleGuideStep;
+let stopGuide;
 let updateStationProgress;
 let wordShelf;
 let wordCatalog;
@@ -143,6 +144,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
+  stopGuide?.();
+  stopGuide = undefined;
   stopBookTurn?.();
   stopMap?.();
   stopMap = undefined;
@@ -218,15 +221,18 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     if (page === 'guide') {
       const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
       const choice = guideBook || state.book;
-      const [design, ticket, stations] = await Promise.all([
+      const [design, ticket, stations, collection] = await Promise.all([
         atlas(),
         [3, 4].includes(step) ? json('data/books/junior/14.json').then(words => words.find(word => word.id === 'school-14069429150a')).catch(() => null) : null,
-        step === 7 && guideReplay && choice === state.book ? groups(choice) : null
+        step === 7 && guideReplay && choice === state.book ? groups(choice) : null,
+        step === 5 ? groups(choice).then(async rows => Promise.all(rows.slice(0, 3).map(async group => ({
+          group, word: (await wordsAt(choice, group.id, rows)).words[0]
+        })))) : null
       ]);
       const station = stations?.find(item => !state.stations[`${choice}/${item.id}`]) || stations?.[0];
-      markup = guideView(catalog, design.books, step, choice, guideReplay, ticket, station?.title);
+      markup = guideView(catalog, design.books, step, choice, guideReplay, ticket, station?.title, collection);
       setup = () => {
-        setupGuide(main, catalog, step, choice, ticket, visibleGuideStep);
+        stopGuide = setupGuide(main, catalog, step, choice, ticket, visibleGuideStep, collection);
         visibleGuideStep = step;
       };
     } else if (page === 'book') {
