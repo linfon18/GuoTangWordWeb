@@ -422,20 +422,38 @@ export function bookmarkedTerms() {
 
 export function removeBookmark(word) {
   const term = familiarityKey(word);
-  let removed = false;
+  const removed = [];
+  const order = new Set(state.androidCustom?.order);
   for (const collection of [state.saved, state.custom]) {
     for (const [key, entry] of Object.entries(collection)) {
-      if (typeof entry?.term !== 'string' || familiarityKey(entry) !== term) continue;
+      if (!entry?.id || typeof entry.term !== 'string') continue;
+      const id = entry.sourceId || entry.id;
+      order.add(id);
+      if (familiarityKey(entry) !== term) continue;
+      removed.push({
+        ...entry, id, book: 'custom', sourceBook: entry.sourceBook || entry.book
+      });
       delete collection[key];
-      removed = true;
     }
   }
-  return removed;
+  if (!removed.length) return false;
+  const retired = new Map((state.androidCustom?.retired || []).map(entry => [entry.id, entry]));
+  for (const entry of removed) retired.set(entry.id, entry);
+  state.androidCustom = { order: [...order], retired: [...retired.values()] };
+  return true;
 }
 
 export function toggleSaved(word, book) {
   const saved = !removeBookmark(word);
-  if (saved) state.saved[wordKey(book, word.id)] = wordSnapshot(word, book);
+  if (saved) {
+    const retired = state.androidCustom?.retired;
+    const term = familiarityKey(word);
+    const index = retired?.findIndex(entry => familiarityKey(entry) === term) ?? -1;
+    const [original] = index >= 0 ? retired.splice(index, 1) : [];
+    state.saved[wordKey(book, word.id)] = original
+      ? { ...original, book, id: word.id, sourceId: original.id }
+      : wordSnapshot(word, book);
+  }
   save();
   return saved;
 }
