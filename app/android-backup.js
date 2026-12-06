@@ -395,18 +395,6 @@ export async function decodeAndroidBackup(archive) {
   const byBook = new Map();
   const byTerm = new Map();
   const byStation = new Map();
-  for (const letter of list(library.souvenirLetters)) {
-    if (!isObject(letter)) continue;
-    const id = String(letter.serial ?? letter.id ?? '');
-    if (!id) continue;
-    const key = `thanks/${id}`;
-    if (Object.hasOwn(tickets, key)) continue;
-    const face = thanksDesign(letter);
-    tickets[key] = {
-      book: 'thanks', id, name: face.name, art: face.source, date: timestamp(letter.date) || undefined,
-      pinned: pins.indexOf(key) + 1 || undefined, souvenir: letter
-    };
-  }
   const journals = entries(library.journals);
   const archivePins = new Map();
   for (const [book, journal] of journals) {
@@ -436,6 +424,18 @@ export async function decodeAndroidBackup(archive) {
     if (changed) journal.oldTickets = normalized;
   }
   const pins = [...new Set(list(library.homeTicketIDs).map(id => archivePins.get(id) || id))];
+  for (const letter of list(library.souvenirLetters)) {
+    if (!isObject(letter)) continue;
+    const id = String(letter.serial ?? letter.id ?? '');
+    if (!id) continue;
+    const key = `thanks/${id}`;
+    if (Object.hasOwn(tickets, key)) continue;
+    const face = thanksDesign(letter);
+    tickets[key] = {
+      book: 'thanks', id, name: face.name, art: face.source, date: timestamp(letter.date) || undefined,
+      pinned: pins.indexOf(key) + 1 || undefined, souvenir: letter
+    };
+  }
   const progress = entries(library.progress);
   const origins = new Set([edition, ...journals.map(([book]) => book)]);
 
