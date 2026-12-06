@@ -289,10 +289,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const stations = await groups(book.id);
       const terms = await stationTerms(book.id);
       if (version !== renderVersion) return;
-      if (!state.resume?.finishedOn) {
-        const available = stations.filter(row => !stationDraft(book.id, row.id)?.finishedOn);
-        queueAwards(book.id, collectTickets(book.id, available, terms));
-      }
+      queueAwards(book.id, recoverMapTickets(book.id, stations, terms));
       const target = mapStudyTarget(book.id, stations, terms);
       markup = mapView(book, stations, arg, terms, catalog, target);
       setup = () => {
@@ -558,6 +555,12 @@ function queueAwards(book, awards) {
 async function awardStations(book) {
   const [stations, terms] = await Promise.all([groups(book), stationTerms(book)]);
   return { book, stations, terms };
+}
+
+function recoverMapTickets(book, stations, terms) {
+  if (state.resume?.finishedOn) return [];
+  const available = stations.filter(row => !stationDraft(book, row.id)?.finishedOn);
+  return collectTickets(book, available, terms);
 }
 
 async function awardForWord(word) {
@@ -1438,14 +1441,16 @@ async function act(element) {
   } else if (action === 'finish') {
     const lesson = state.resume;
     if (!lesson?.finishedOn) return;
-    const editions = await receiptStations(lesson);
-    if (state.resume !== lesson || route()[0] !== 'study') return;
+    const mapBook = state.book;
+    const [editions, map] = await Promise.all([receiptStations(lesson), awardStations(mapBook)]);
+    if (state.resume !== lesson || state.book !== mapBook || route()[0] !== 'study') return;
     if (lesson.legacyTicket) fileLegacyTicket(lesson.legacyTicket);
     const awards = editions.flatMap(({ book, stations, terms }) => collectTickets(book, stations, terms, lesson));
     const interrupted = lesson.dailyReview ? state.pausedStation : null;
     if (lesson.dailyReview) state.pausedStation = null;
     state.resume = interrupted || takeNextStationDraft();
-    if (awards.length) queueAwards(state.book, awards);
+    const mapAwards = recoverMapTickets(map.book, map.stations, map.terms);
+    if (mapAwards.length || awards.length) queueAwards(mapBook, [...mapAwards, ...awards]);
     else save();
     go('map');
   } else if (action === 'light') {
