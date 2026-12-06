@@ -1628,42 +1628,39 @@ async function act(element) {
       }
     }
     download(file.name, file);
-  } else if (action === 'backup' || action === 'share-backup') {
+  } else if (action === 'backup') {
     const file = archiveFile();
-    const share = { files: [file] };
-    if (action === 'share-backup' && navigator.canShare?.(share)) {
-      try {
-        await navigator.share(share);
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-      }
-    }
     download(file.name, file);
     toast('已导出旅行存档');
-  } else if (action === 'backup-android') {
+  } else if (action === 'backup-android' || action === 'share-backup') {
     element.disabled = true;
     try {
       const { file, omittedDrafts } = await androidArchiveFile(state, (await books()).map(book => book.id));
       if (!element.isConnected || route()[0] !== 'transfer') return;
-      if (omittedDrafts) {
-        androidExportPending = file;
-        showDialog('导出安卓旅行存档？', `<p>有 ${omittedDrafts} 份练习或结算只能通过网页旅行存档保留。</p>
-          <div class="actions">${button('取消', 'close', '')}${button('导出安卓存档', 'confirm-backup-android', 'download', 'btn primary')}</div>`);
+      const sending = action === 'share-backup';
+      const share = sending && navigator.share && navigator.canShare?.({ files: [file] });
+      if (omittedDrafts || (share && navigator.userActivation?.isActive === false)) {
+        androidExportPending = { file, share };
+        const message = omittedDrafts
+          ? `有 ${omittedDrafts} 份练习或结算只能通过网页旅行存档保留。`
+          : '旅行存档已准备好。';
+        const label = share ? '发送存档' : '导出安卓存档';
+        showDialog(sending ? '发送旅行存档？' : '导出安卓旅行存档？', `<p>${message}</p>
+          <div class="actions">${button('取消', 'close', '')}${button(label, 'confirm-backup-android', share ? 'share-2' : 'download', 'btn primary')}</div>`);
         dialog.dataset.view = 'android-export';
+        dialog.querySelector('h2').id = 'android-export-title';
+        dialog.setAttribute('aria-labelledby', 'android-export-title');
         return;
       }
-      download(file.name, file);
-      toast('已导出安卓旅行存档');
+      await deliverAndroidExport(file, share);
     } finally {
       element.disabled = false;
     }
   } else if (action === 'confirm-backup-android' && androidExportPending) {
-    const file = androidExportPending;
+    const { file, share } = androidExportPending;
     androidExportPending = null;
-    download(file.name, file);
     dialog.close();
-    toast('已导出安卓旅行存档');
+    await deliverAndroidExport(file, share);
   } else if (action === 'restore') {
     if (dialog.open) dialog.close();
     document.querySelector('#restore-file')?.click();
@@ -1718,6 +1715,19 @@ async function act(element) {
 let restorePending;
 let androidExportPending;
 let restoreRead = 0;
+
+async function deliverAndroidExport(file, share) {
+  if (share) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+    }
+  }
+  download(file.name, file);
+  toast('已导出安卓旅行存档');
+}
 
 async function previewRestore(read) {
   const request = ++restoreRead;

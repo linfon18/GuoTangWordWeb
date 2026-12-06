@@ -58,7 +58,7 @@ export function transferView(book, hasCopy, backup) {
       <p>${esc(book.label)} · ${Object.keys(state.lights).length} 个已记录词</p></div></div>
     <div class="transfer-sections">
       <section><h2>换设备</h2>
-        ${row('发送到另一台设备', '将完整存档发给新设备。', 'share-backup')}
+        ${row('发送到另一台设备', '发送网页和安卓都能恢复的旅行存档。', 'share-backup')}
         ${row('从文件恢复', '选择网页或手机应用导出的 JSON 存档。', 'restore')}
       </section>
       <section><h2>备份</h2>
