@@ -555,7 +555,7 @@ export async function decodeAndroidBackup(archive) {
   if (Object.keys(payload.pictures).length !== Object.keys(pictures).length) notices.push('个人配图');
   return {
     data: {
-      version: 1, book: edition, stationLayout: layout, guideComplete: library.completedGuide !== false,
+      version: 1, book: edition, stationLayout: layout, guideComplete: true,
       saved, custom, bookChanges, pictures, records, lights: shared, stations, albumPictures, stampActors, tickets, days,
       earlierCounts: library.earlierCounts,
       reviewed: Object.fromEntries(Object.entries(reviewed).map(([date, terms]) => [date, [...terms]])),
