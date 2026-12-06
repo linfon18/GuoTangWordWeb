@@ -640,6 +640,7 @@ body[data-page="guide"] main { width: 100%; padding: 0; }
 .guide-paw i:nth-child(4) { translate: .6px -6.2px; }
 .guide-paw i:nth-child(5) { translate: 3.5px -3.7px; }
 .guide-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.guide-page.guide-outgoing { position: fixed; z-index: 3; max-width: none; margin: 0; padding: 0; pointer-events: none; }
 .guide-content { min-height: 100%; padding: 14px 22px 36px; display: flex; flex-direction: column; }
 .guide-content header { margin-bottom: 22px; }
 .guide-content h1 { font-size: 34px; line-height: 1.16; margin: 0; }

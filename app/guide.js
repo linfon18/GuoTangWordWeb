@@ -253,26 +253,88 @@ export function captureGuideDeparture(root, flight, onFinish) {
   };
 }
 
-export function setupGuide(root, catalog, step, chosen, word, previousStep, collection = []) {
-  const motion = !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function guideMotion() {
+  return typeof Element.prototype.animate === 'function' &&
+    !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function captureGuideStep(root, step) {
   const page = root.querySelector('.guide-page');
-  if (motion && previousStep != null && previousStep !== step) {
-    page.querySelector('.guide-scroll').animate([
-      { opacity: 0, transform: `translateX(${step > previousStep ? 32 : -32}px)` },
-      { opacity: 1, transform: 'none' }
-    ], { duration: 345, delay: 55, easing: 'cubic-bezier(.2,.65,.24,1)', fill: 'backwards' });
-    const from = `${100 * previousStep / (steps.length - 1)}%`;
+  if (!page || Number(page.dataset.step) === step || !guideMotion()) return;
+  const scroll = page.querySelector('.guide-scroll');
+  const bounds = scroll.getBoundingClientRect();
+  if (bounds.width && bounds.height) {
+    return { step: Number(page.dataset.step), scroll, bounds, scrollTop: scroll.scrollTop };
+  }
+}
+
+function slideGuideStep(page, previous, step) {
+  const { scroll, bounds, scrollTop } = previous;
+  const overlay = document.createElement('div');
+  overlay.className = 'guide-page guide-outgoing';
+  overlay.dataset.step = previous.step;
+  overlay.inert = true;
+  overlay.setAttribute('aria-hidden', 'true');
+  Object.assign(overlay.style, { left: `${bounds.left}px`, top: `${bounds.top}px`,
+    width: `${bounds.width}px`, height: `${bounds.height}px` });
+  for (const node of scroll.querySelectorAll('[id]')) node.removeAttribute('id');
+  overlay.append(scroll);
+  page.after(overlay);
+  scroll.scrollTop = scrollTop;
+
+  const delta = step > previous.step ? 32 : -32;
+  const incoming = page.querySelector('.guide-scroll');
+  const leaving = overlay.animate([
+    { opacity: 1, transform: 'none' },
+    { opacity: 0, transform: `translateX(${-delta}px)` }
+  ], { duration: 205, easing: 'cubic-bezier(.28,0,.4,1)', fill: 'forwards' });
+  leaving.onfinish = () => overlay.remove();
+  const entering = incoming.animate([
+    { opacity: 0, transform: `translateX(${delta}px)` }, { opacity: 1, transform: 'none' }
+  ], { duration: 345, delay: 55, easing: 'cubic-bezier(.2,.65,.24,1)', fill: 'backwards' });
+  const animations = [leaving, entering];
+  for (const label of scroll.querySelectorAll('.guide-content > header > :is(h1, p)')) {
+    animations.push(label.animate([{ opacity: 1 }, { opacity: 0 }],
+      { duration: 95, easing: 'ease-in-out', fill: 'forwards' }));
+  }
+  for (const label of incoming.querySelectorAll('.guide-content > header > :is(h1, p)')) {
+    animations.push(label.animate([{ opacity: 0 }, { opacity: 1 }],
+      { duration: 186, delay: 96, easing: 'cubic-bezier(.19,.8,.22,1)', fill: 'backwards' }));
+  }
+  const stop = () => {
+    for (const animation of animations) animation.cancel();
+    overlay.remove();
+    window.removeEventListener('resize', stop);
+  };
+  window.addEventListener('resize', stop, { once: true });
+  entering.onfinish = () => window.removeEventListener('resize', stop);
+  return stop;
+}
+
+export function setupGuide(root, catalog, step, chosen, word, previous, collection = []) {
+  const motion = guideMotion();
+  const page = root.querySelector('.guide-page');
+  const stopSlide = previous && motion ? slideGuideStep(page, previous, step) : undefined;
+  const animations = [];
+  if (stopSlide) {
+    const from = `${100 * previous.step / (steps.length - 1)}%`;
     const to = `${100 * step / (steps.length - 1)}%`;
     const timing = { duration: 450, easing: 'cubic-bezier(.22,.78,.21,1)' };
-    page.querySelector('.guide-trail-track > i').animate([{ width: from }, { width: to }], timing);
-    page.querySelector('.guide-paw').animate([{ left: from }, { left: to }], timing);
+    animations.push(
+      page.querySelector('.guide-trail-track > i').animate([{ width: from }, { width: to }], timing),
+      page.querySelector('.guide-paw').animate([{ left: from }, { left: to }], timing)
+    );
   } else if (motion && !step) {
-    page.querySelector('.guide-walker').animate([
+    animations.push(page.querySelector('.guide-walker').animate([
       { transform: 'translateX(-109%) rotate(-5deg)' }, { transform: 'none' }
-    ], { duration: 1450, delay: 160, easing: 'cubic-bezier(.34,.05,.25,1)', fill: 'backwards' });
+    ], { duration: 1450, delay: 160, easing: 'cubic-bezier(.34,.05,.25,1)', fill: 'backwards' }));
   }
-  const panel = root.querySelector('#guide-demo');
-  if (!panel) return;
+  const stopMotion = () => {
+    stopSlide?.();
+    for (const animation of animations) animation.cancel();
+  };
+  const panel = page.querySelector('#guide-demo');
+  if (!panel) return stopMotion;
   const book = catalog.find(item => item.id === chosen) || catalog[0];
   let manual = false;
   let wrong = false;
@@ -385,6 +447,7 @@ export function setupGuide(root, catalog, step, chosen, word, previousStep, coll
     panel.querySelector('[data-guide-beat]:not(:disabled)')?.focus({ preventScroll: true });
   });
   const cleanup = () => {
+    stopMotion();
     timers.forEach(clearTimeout);
     flightCleanup?.();
     pocketAnimations.forEach(animation => animation.cancel());

@@ -16,7 +16,7 @@ import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
 import { clearOffline, completeLibrary, downloadBook, missingOfflineVoice, offlineBooks, requiredFiles, startOffline } from './offline.js';
 import { playCue, speak, stopAudio, stopCues, tapFeedback, voiceSample } from './sound.js';
-import { captureGuideDeparture, guideView, setupGuide } from './guide.js';
+import { captureGuideDeparture, captureGuideStep, guideView, setupGuide } from './guide.js';
 import { upgradeStationLayout } from './station-layout.js';
 import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
@@ -41,7 +41,6 @@ let stopCalendarTurn;
 let offlineTask;
 const guideSessionKey = 'fructose-guide';
 let guideSession = readGuideSession();
-let visibleGuideStep;
 let stopGuide;
 let guideDeparture;
 let updateStationProgress;
@@ -177,10 +176,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   const [page, arg, extra, category] = route();
   const departingGuide = page === 'map' && document.body.dataset.page === 'guide' ? guideDeparture : null;
   if (!departingGuide) guideDeparture?.stop();
-  if (page !== 'guide') {
-    if (guideSession) saveGuideSession(null);
-    visibleGuideStep = undefined;
-  }
+  if (page !== 'guide' && guideSession) saveGuideSession(null);
   const displayed = document.body.dataset.page;
   if (displayed === 'settings') settingsPosition = window.scrollY;
   if (!arg && nav.some(([tab]) => tab === page)) settingsPosition = 0;
@@ -264,8 +260,11 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     let markup;
     let setup;
     let revealTicketList;
+    let guideStep;
+    let previousGuide;
     if (page === 'guide') {
       const step = /^[0-7]$/.test(arg) ? Number(arg) : 0;
+      guideStep = step;
       const choice = catalog.find(book => book.id === guideSession?.book)?.id || active.id;
       const replay = guideSession?.replay === true;
       const currentDeparture = step === 7 && state.guideComplete && choice === active.id;
@@ -281,8 +280,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const station = currentDeparture ? mapStudyTarget(choice, stations, terms).focus : stations[0];
       markup = guideView(catalog, design.books, step, choice, replay, ticket, station?.title, collection);
       setup = () => {
-        stopGuide = setupGuide(main, catalog, step, choice, ticket, visibleGuideStep, collection);
-        visibleGuideStep = step;
+        stopGuide = setupGuide(main, catalog, step, choice, ticket, previousGuide, collection);
       };
     } else if (page === 'book') {
       const [stations, design] = await Promise.all([groups(selected.id), atlas()]);
@@ -473,6 +471,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       <a href="#dictionary" title="图解词典" aria-label="图解词典" class="icon-btn">${icon('search')}</a>
       <a href="#settings" data-settings-entry title="设置" aria-label="设置" class="icon-btn">${icon('settings')}</a>
       <a href="#journal" class="profile" aria-label="学习手帐"><span>${esc(Array.from(state.settings.name || '果')[0])}</span><strong>${esc(state.settings.name)}</strong></a></div>`;
+    if (guideStep != null) previousGuide = captureGuideStep(main, guideStep);
     releaseImages(main);
     main.innerHTML = markup;
     if (page === 'settings') window.scrollTo({ top: settingsPosition, behavior: 'instant' });
