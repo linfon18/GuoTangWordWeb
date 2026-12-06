@@ -274,7 +274,7 @@ export async function lessonView(lesson, sentence) {
     const unknown = `<button type="button" data-action="remember/no" aria-label="想不起来，看看答案" class="btn secondary">${icon('lightbulb')}想不起来</button>`;
     if (answered) dock = `<div class="actions turn-dock">${next}</div>`;
     else if (!flip) dock = `<div class="actions check-dock">${unknown}${spelling
-      ? `<button type="submit" form="spell-form" class="btn primary" ${lesson.spelling?.trim() ? '' : 'disabled'}>${icon('check')}检查</button>`
+      ? `<button type="submit" form="spell-form" class="btn primary" ${hasSpelling(lesson.spelling) ? '' : 'disabled'}>${icon('check')}检查</button>`
       : `<button type="button" class="btn primary" data-action="check-answer" ${lesson.selection == null ? 'disabled' : ''}>${icon('check')}检查</button>`}</div>`;
     content = `<div class="quiz">
       ${!answered ? `<div class="quiz-question"><div class="quiz-question-copy">
@@ -352,6 +352,10 @@ function letterTiles(term, spelling) {
       `<button type="button" data-action="letter/${enc(letter)}" ${letter === ' ' ? 'aria-label="空格"' : ''}>${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
 }
 
+export function hasSpelling(value) {
+  return /[^\x00-\x20]/.test(value ?? '');
+}
+
 function acceptsSpelling(value, word) {
   const input = String(value ?? '').replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, '')
     .replace(/\u2019/g, "'").replace(/[ \t\n\v\f\r]+/g, ' ');
@@ -394,7 +398,6 @@ export function grade(value, direct) {
   lesson.streak = lesson.answer.correct ? (lesson.streak || 0) + 1 : 0;
   delete lesson.selection;
   delete lesson.selectionID;
-  delete lesson.spelling;
   save();
   return lesson.answer;
 }
@@ -520,6 +523,7 @@ function advance(lesson, correct) {
   }
   lesson.position++;
   lesson.answer = null;
+  delete lesson.spelling;
   delete lesson.streakBeforeAnswer;
   lesson.revealed = false;
   lesson.phase = lesson.queue[lesson.position]?.questionKind === 'learn' ? 'card' : 'quiz';

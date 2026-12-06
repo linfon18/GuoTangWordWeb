@@ -8,7 +8,7 @@ import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portrai
 import { setupDock } from './dock.js';
 import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { drawCalendarRings, drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
@@ -1852,7 +1852,8 @@ document.addEventListener('submit', async event => {
       render(true);
       toast('已收进采词簿');
     } else {
-      submitLesson(new FormData(form).get('answer'));
+      const answer = new FormData(form).get('answer');
+      if (hasSpelling(answer)) submitLesson(answer);
     }
   } catch (error) { toast(error.message); }
 });
@@ -1865,7 +1866,7 @@ document.addEventListener('input', event => {
   const remove = main.querySelector('[data-action="letter-delete"]');
   if (remove) remove.disabled = !event.target.value;
   const check = main.querySelector('button[form="spell-form"]');
-  if (check) check.disabled = !event.target.value.trim();
+  if (check) check.disabled = !hasSpelling(event.target.value);
   save();
 });
 

@@ -147,7 +147,7 @@ async function portableRound(draft, progress, idFor, readGroups, readVocabulary,
     chapter, reviewing, modern: true, dailyReview: reviewing, stationPractice: draft.stationPractice ?? isStation,
     total: draft.wordCount, resolved, wordIDs: [...wordIDs], missed: [...missed], reviewEditions, queue,
     auditIDs: auditIDs.size ? [...auditIDs] : undefined,
-    selectedID, spelling: draft.spelling || undefined,
+    selectedID, spelling: ['spell', 'dictation'].includes(queue[0].kind) ? draft.spelling : undefined,
     answer: draft.answer ? { correct: draft.answer.correct, typed: String(draft.answer.value ?? '') } : undefined,
     consecutive: draft.streakBeforeAnswer ?? Math.max(0, (draft.streak || 0) - Number(draft.answer?.correct === true)),
     earnedFestival: draft.festivalPending === true, festivalPlayed: draft.festivalPending !== true

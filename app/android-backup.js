@@ -331,7 +331,7 @@ function importRound(round, book, byBook, byStation) {
     priorResolved: resolved, priorCorrect: Math.max(0, resolved - wrongBefore), receiptWords,
     auditKeys: auditKeys.size ? [...auditKeys] : undefined,
     answer, selection: answer ? undefined : selection, selectionID: answer ? undefined : selectionID,
-    spelling: !answer && ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
+    spelling: ['spell', 'dictation'].includes(queue[0].questionKind) && typeof round.spelling === 'string'
       ? round.spelling : undefined,
     festivalPending: round.earnedFestival === true && !round.festivalPlayed,
     streakBeforeAnswer: answer ? consecutive : undefined,
