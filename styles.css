@@ -2470,30 +2470,50 @@ dialog[data-view="album-picker"] .check-in-original { min-height: 46px; padding:
 .settings-paper .check-in-header { margin-bottom: 15px; }
 .icon-sprite { position: absolute; overflow: hidden; pointer-events: none; }
 .transfer-view { max-width: 680px; margin-inline: auto; }
+.transfer-content { display: grid; gap: 18px; align-items: start; }
 .transfer-summary {
   display: flex; align-items: center; gap: 16px; padding: 20px;
-  border-radius: 8px; background: #19191b; color: #fff;
+  border-radius: 22px; background: #19191b; color: #fff;
 }
 .transfer-summary > .icon { width: 33px; height: 33px; flex: none; color: #ffb142; }
-.transfer-summary h2 { font-size: 20px; overflow-wrap: anywhere; }
-.transfer-summary p { margin-top: 5px; color: #dedede; font-size: 15px; }
-.transfer-sections { display: grid; gap: 16px; margin-top: 16px; }
-.transfer-sections section > h2 { margin: 0 0 5px; font-size: 15px; }
+.transfer-summary > div { min-width: 0; }
+.transfer-summary h2 { font-size: 20px; line-height: 25px; overflow-wrap: anywhere; }
+.transfer-summary p { margin-top: 5px; color: #dedede; font-size: 15px; line-height: 19px; overflow-wrap: anywhere; }
+.transfer-sections { display: grid; min-width: 0; gap: 18px; }
+.transfer-sections section > h2 { margin: 0 0 8px; color: var(--goal-ink); font-size: 17px; line-height: 22px; }
+.transfer-actions { padding: 6px 14px; background: var(--passport-paper); border: 1px solid var(--stroke); border-radius: 18px; }
 .transfer-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; min-height: 62px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--stroke);
-  background: transparent; color: var(--ink); text-align: left;
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 52px; padding: 8px 0; border: 0;
+  background: transparent; color: var(--goal-ink); text-align: left;
 }
-.transfer-row strong, .transfer-row small { display: block; }
-.transfer-row strong { font-size: 16px; }
-.transfer-row small { margin-top: 4px; color: var(--muted); font-size: 13px; }
-.transfer-row > .icon { flex: none; color: var(--muted); }
+.transfer-row + button { border-top: 1px solid var(--stroke); }
+.transfer-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.transfer-row strong { display: block; font-size: 17px; line-height: 22px; }
+.transfer-row small { display: block; margin-top: 4px; color: var(--passport-muted); font-size: 15px; line-height: 19px; }
+.transfer-row > .icon { width: 16px; height: 16px; flex: none; color: var(--passport-muted); }
+.transfer-row > .transfer-row-symbol { width: 26px; height: 26px; color: var(--goal-blue); }
+.transfer-auto { justify-content: space-between; min-height: 46px; cursor: pointer; }
+.transfer-auto input {
+  appearance: none; width: 38px; height: 22px; flex: none; margin: 0; border: 1px solid var(--stroke);
+  border-radius: 11px; background: var(--goal-fill); cursor: pointer;
+}
+.transfer-auto input::before {
+  content: ""; display: block; width: 16px; height: 16px; margin: 2px; border-radius: 50%;
+  background: var(--passport-muted);
+}
+.transfer-auto input:checked { background: var(--goal-blue); }
+.transfer-auto input:checked::before { transform: translateX(16px); background: var(--passport-paper); }
+.transfer-view .check-in-header { min-height: 44px; }
 @media (orientation: portrait) {
   body[data-page="transfer"] :is(.topbar, .sidebar) { display: none; }
   body[data-page="transfer"] .workspace { margin: 0; }
   body[data-page="transfer"] main { padding: calc(6px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); }
 }
-.transfer-view .check-in-header { min-height: 44px; }
+@media (orientation: landscape) {
+  .transfer-view { max-width: 960px; }
+  .transfer-content { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
 .settings-passport {
   position: relative; display: flex; align-items: center; padding: 14px 16px; border-radius: 20px;
   background: linear-gradient(to bottom right, var(--goal-tint), var(--passport-paper)); color: var(--goal-ink);
