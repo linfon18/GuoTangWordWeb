@@ -318,9 +318,14 @@ async function makeArchive(state, editions) {
   const lastDay = dateKey();
   for (const [day, keys] of Object.entries(state.days)) {
     const byStation = new Map();
+    const textOnly = new Set();
     for (const key of keys) {
       const word = state.records[key];
       if (!ok(word?.book) || !word.term) continue;
+      if (word.id?.startsWith('imported-')) {
+        textOnly.add(word.term);
+        continue;
+      }
       const { book } = word;
       if (!historyChapters.has(book)) {
         const chapters = new Map();
@@ -345,7 +350,7 @@ async function makeArchive(state, editions) {
       }
     }
     visits[day] = [...byStation.values()].map(visit => ({ ...visit, terms: [...visit.terms] }));
-    days[day] = [...new Set(visits[day].flatMap(visit => visit.terms))];
+    days[day] = [...new Set([...visits[day].flatMap(visit => visit.terms), ...textOnly])];
   }
   const portableDayPictures = selections => Object.fromEntries(Object.entries(selections).map(([day, id]) => {
     if (!id.startsWith('personal-')) return [day, id];

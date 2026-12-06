@@ -158,14 +158,18 @@ async function calendarView(selection) {
   }).join('');
   const count = studyDayCount(key);
   const records = state.days[key] || [];
-  const words = records.map(id => state.records[id]).filter(word => typeof word?.term === 'string')
+  const words = records.map(id => state.records[id]).filter(word => typeof word?.term === 'string' && !word.id?.startsWith('imported-'))
     .map(word => ({ word, sortKey: familiarityKey(word).toLowerCase() }))
     .sort((first, second) => {
       if (first.sortKey === second.sortKey) return 0;
       return first.sortKey < second.sortKey ? -1 : 1;
     })
     .map(({ word }) => word);
-  const missing = records.filter(id => !state.records[id]).map(term => `<p>${esc(term)}</p>`).join('');
+  const missing = records.map(id => {
+    const word = state.records[id];
+    if (!word) return `<p class="calendar-unknown-word">${esc(id)}</p>`;
+    return word.id?.startsWith('imported-') ? `<p class="calendar-unknown-word">${esc(word.term)}</p>` : '';
+  }).join('');
   const phonetics = words.length && state.settings.phonetics !== false
     ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   const bookmarks = bookmarkedTerms();

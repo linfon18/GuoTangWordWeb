@@ -537,8 +537,9 @@ export async function decodeAndroidBackup(archive) {
   byStation.set('custom', customRows);
   ticketStations.set('custom', customTicketRows);
 
-  const findTerm = (term, book) => byBook.get(book)?.terms.get(term) ||
-    (book === 'custom' ? retiredTerms.get(term) : undefined) || byTerm.get(term);
+  const findTermInBook = (term, book) => byBook.get(book)?.terms.get(term) ||
+    (book === 'custom' ? retiredTerms.get(term) : undefined);
+  const findTerm = (term, book) => findTermInBook(term, book) || byTerm.get(term);
   const ensureRecord = word => {
     const key = wordKey(word.book, word.id);
     records[key] ||= wordSnapshot(word, word.book);
@@ -594,7 +595,7 @@ export async function decodeAndroidBackup(archive) {
       const word = ids?.get(id);
       if (word && familiarityKey(word) === term) return word;
     }
-    return findTerm(term, book);
+    return findTermInBook(term, book);
   };
   const importedHistory = new Map();
   const study = (value, term, word) => {
@@ -602,20 +603,31 @@ export async function decodeAndroidBackup(archive) {
     if (!date || typeof term !== 'string' || !term) return;
     if (!importedHistory.has(date)) importedHistory.set(date, new Map());
     const seen = importedHistory.get(date);
-    if (!seen.has(term)) seen.set(term, word || { id: `imported-${term}`, term, book: edition });
+    if (!seen.get(term)) seen.set(term, word);
   };
-  for (const [date, visits] of entries(library.visits)) {
-    for (const visit of list(visits)) {
-      for (const term of list(visit?.terms)) study(date, term, visitWord(term, visit.bookID, visit.chapter));
-    }
-  }
-  for (const [book, journal] of journals) {
-    for (const [date, terms] of entries(journal?.dayEdits)) {
-      for (const [term] of entries(terms)) study(date, term, findTerm(term, book));
-    }
-  }
   for (const [date, terms] of entries(library.days)) {
-    for (const term of list(terms)) study(date, term, findTerm(term, edition));
+    for (const term of list(terms)) study(date, term);
+  }
+  const journalsByBook = new Map(journals);
+  for (const book of catalog) {
+    for (const [date, terms] of entries(journalsByBook.get(book)?.dayEdits)) {
+      for (const [term] of entries(terms)) study(date, term);
+    }
+  }
+  // Some earlier archives only supplied the visit ledger.
+  const hasSharedDays = isObject(library.days);
+  for (const [date, visits] of entries(library.visits)) {
+    const seen = importedHistory.get(day(date));
+    for (const visit of list(visits)) {
+      for (const term of list(visit?.terms)) {
+        if (!hasSharedDays || seen?.has(term)) study(date, term, visitWord(term, visit.bookID, visit.chapter));
+      }
+    }
+  }
+  for (const book of catalog) {
+    for (const [date, terms] of entries(journalsByBook.get(book)?.dayEdits)) {
+      for (const [term] of entries(terms)) study(date, term, findTermInBook(term, book));
+    }
   }
 
   for (const [book, journal] of journals) {
@@ -734,7 +746,8 @@ export async function decodeAndroidBackup(archive) {
   const currentDrafts = bookDrafts[edition];
   delete bookDrafts[edition];
   for (const [date, words] of importedHistory) {
-    days[date] = [...words.values()].map(ensureRecord);
+    days[date] = [...words].map(([term, word]) =>
+      ensureRecord(word || findTerm(term, edition) || { id: `imported-${term}`, term, book: edition }));
   }
   if (journals.some(([, journal]) => draftSources(journal).some(source =>
     draftFields.some(field => source[field] && !importedDrafts.has(source[field]))))) {
