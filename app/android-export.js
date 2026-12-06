@@ -210,15 +210,15 @@ async function makeArchive(state, editions) {
     if (ok(word.book) && word.id) journal(word.book).saved.push(idFor(word.book, word.id));
   }
   for (const word of Object.values(state.records)) {
-    if (!ok(word?.book) || (!word.encountered && !word.legacyCard)) continue;
+    if (!ok(word?.book) || (!word.encountered && word.legacyCard === undefined)) continue;
     const log = journal(word.book);
     const id = idFor(word.book, word.id);
     if (word.encountered) (log.encountered ||= []).push(id);
     if (word.legacyCard) {
-      const { level, due, difficult } = word.legacyCard;
+      const { level, due } = word.legacyCard;
       log.cards[id] = { level, due };
-      if (difficult) log.difficult.push(id);
     }
+    if (word.legacyCard === null || word.legacyCard?.difficult) log.difficult.push(id);
   }
 
   for (const [term, key] of Object.entries(state.lights)) {
@@ -231,8 +231,8 @@ async function makeArchive(state, editions) {
       updatedAt: timestamp(word.updated), previewOnly: Boolean(word.previewOnly),
       manuallyMastered: word.manuallyMastered, lastPassDay: word.lastPassDay };
     const log = journal(word.book);
-    if (!Object.hasOwn(log.cards, id)) {
-      if (due && word.legacyCard !== null) log.cards[id] = { level, due };
+    if (word.legacyCard === undefined && !Object.hasOwn(log.cards, id)) {
+      if (due) log.cards[id] = { level, due };
       if (word.light === 'red') log.difficult.push(id);
     }
   }

@@ -458,9 +458,8 @@ export async function decodeAndroidBackup(archive) {
     for (const id of difficult) {
       const word = ids.get(id);
       if (!word) continue;
-      const key = wordKey(book, displayID(book, word));
-      const record = records[key];
-      if (record?.light === 'red' && record.legacyCard === undefined) record.legacyCard = null;
+      const key = ensureRecord({ ...word, id: displayID(book, word) });
+      records[key].legacyCard ??= null;
     }
     for (const id of list(journal.saved)) {
       const word = ids.get(id);
