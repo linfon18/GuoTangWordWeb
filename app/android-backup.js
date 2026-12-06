@@ -607,6 +607,9 @@ export async function decodeAndroidBackup(archive) {
 
   for (const [book, journal] of journals) {
     if (!isObject(journal)) throw new Error('安卓存档含有无效的词书记录');
+    if (!isObject(journal.cards) || !Array.isArray(journal.stickers)) {
+      throw new Error('安卓存档中的词书记录不完整');
+    }
     const { ids } = byBook.get(book);
     for (const id of list(journal.encountered)) {
       const word = ids.get(id);
