@@ -201,7 +201,6 @@ function stationMarker(row, known, focused, stamped) {
 export function mapView(book, stations, page, terms, catalog, target) {
   if (!stations.length) return `<section class="atlas-empty" aria-label="旅行地图">
     <h1>这本词书还没有站点</h1>
-    ${link('复习模式', 'review', 'rotate-ccw', 'btn')}
     ${link('去书架选词书', 'books')}
   </section>`;
   const today = studyDayCount(dateKey());
