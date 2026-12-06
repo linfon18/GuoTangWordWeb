@@ -1,5 +1,5 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
-import { allWords, baseGroups, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
+import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
 import { lightPicker } from './travel.js';
@@ -26,6 +26,26 @@ export function collectedTickets() {
   return [...letters.values(), ...tickets].sort(([, a], [, b]) => filedDate(b) - filedDate(a));
 }
 
+async function ticketWords(ticket, { chapter, archived = false, full = false } = {}) {
+  const station = ticket.destination || ticket.id;
+  let stations = [];
+  if (!archived) {
+    stations = chapter?.shards ? [chapter] : await groups(ticket.book, { includeRemoved: true }).catch(() => []);
+  }
+  const details = stations.length ? await wordsAt(ticket.book, station, stations).catch(() => null) : null;
+  const wordIDs = ticket.wordIDs || details?.group.words || [];
+  const firstID = ticket.androidArchive ? ticket.androidArchive.firstWord : wordIDs[0];
+  const recoveredIDs = full ? ticket.recovered || [] : [];
+  const byId = details?.byId || new Map();
+  const needed = [ticket.pictureWord, firstID, ...(full ? wordIDs : []), ...recoveredIDs].filter(Boolean);
+  if (needed.some(id => !byId.has(id))) {
+    const vocabulary = await allWords(ticket.book, { includeRemoved: true }).catch(() => []);
+    for (const word of vocabulary) byId.set(word.id, word);
+  }
+  const first = byId.get(firstID);
+  return { chapter: details?.group || chapter, byId, wordIDs, first, picture: byId.get(ticket.pictureWord) || first };
+}
+
 export async function ticketWidgetFace([key, ticket], books) {
   if (ticket.book === 'thanks') {
     const { name, serial, source } = thanksDesign(ticket.souvenir);
@@ -33,22 +53,7 @@ export async function ticketWidgetFace([key, ticket], books) {
   }
   const archived = key !== `${ticket.book}/${ticket.id}`;
   const label = books.find(book => book.id === ticket.book)?.label || '我的词书';
-  let chapter;
-  let byId = new Map();
-  if (!archived) {
-    const original = ticket.book === 'custom' ? [] : await baseGroups(ticket.book).catch(() => []);
-    const stations = original.some(row => row.id === Number(ticket.id)) ? original : null;
-    const details = await wordsAt(ticket.book, ticket.id, stations).catch(() => null);
-    chapter = details?.group;
-    if (details) byId = details.byId;
-  }
-  const firstID = ticket.androidArchive ? ticket.androidArchive.firstWord : (ticket.wordIDs || chapter?.words)?.[0];
-  if ([ticket.pictureWord, firstID].some(id => id && !byId.has(id))) {
-    byId = new Map((await allWords(ticket.book, { includeRemoved: true }).catch(() => []))
-      .map(word => [word.id, word]));
-  }
-  const first = byId.get(firstID);
-  const picture = byId.get(ticket.pictureWord) || first;
+  const { chapter, first, picture } = await ticketWords(ticket, { archived });
   return {
     name: ticket.name || chapter?.ticket || ticket.title || '旅行票根',
     source: picture?.art || picture?.id || ticket.art || chapter?.art || `jacket-${ticket.book}`,
@@ -160,11 +165,11 @@ function earnedFace([key, ticket], label = '旅行票根', chapter) {
 }
 
 async function resolveFace(face, chapter = face.chapter) {
-  if (!chapter || face.archived) return face;
-  const info = await wordsAt(face.ticket?.book || face.book, chapter.id).catch(() => null);
-  const first = info?.byId.get(chapter.words[0]);
-  const word = info?.byId.get(face.ticket?.pictureWord) || first;
-  return { ...face, source: word?.art || face.source, glyph: stampGlyph(chapter, first) || defaultMark };
+  if (!chapter && !face.ticket) return face;
+  const ticket = face.ticket || { book: face.book, id: chapter.id };
+  const resolved = await ticketWords(ticket, { chapter, archived: face.archived });
+  const glyph = !face.archived && resolved.chapter ? stampGlyph(resolved.chapter, resolved.first) || defaultMark : face.glyph;
+  return { ...face, source: resolved.picture?.art || face.source, glyph };
 }
 
 export function ticketPocket(books) {
@@ -212,10 +217,10 @@ export function setupTicketPocket(root, faces, { guide = false } = {}) {
   slots.forEach(async (slot, index) => {
     const face = faces[index];
     drawTicketMark(slot, face.glyph);
-    if (!face.ticket || face.archived) return;
-    const chapters = await groups(face.ticket.book).catch(() => []);
-    const updated = await resolveFace(face, chapters.find(chapter => chapter.id === face.ticket.id));
+    if (!face.ticket) return;
+    const updated = await resolveFace(face);
     if (!active || !slot.isConnected || (updated.source === face.source && updated.glyph === face.glyph)) return;
+    releaseImages(slot);
     slot.innerHTML = ticketFace(updated);
     drawTicketMark(slot, updated.glyph);
     decorateImages(slot);
@@ -231,7 +236,8 @@ export async function ticketList(books, requestedCategory) {
   const categories = [['', '全部'], ['thanks', '感谢来信'], ...books.map(book => [book.id, book.label])];
   const category = categories.some(([id]) => id === requestedCategory) ? requestedCategory : '';
   const availableBooks = books.filter(book => !category || category === book.id);
-  const chapters = new Map(await Promise.all(availableBooks.map(async ({ id }) => [id, await groups(id).catch(() => [])])));
+  const chapters = new Map(await Promise.all(availableBooks.map(async ({ id }) =>
+    [id, await groups(id, { includeRemoved: true }).catch(() => [])])));
   const collected = collectedTickets();
   const featured = category ? [] : featuredTickets(collected);
   const featuredKeys = new Set(featured.map(([key]) => key));
@@ -295,6 +301,7 @@ export function setupTicketList(root, faces, rememberScroll) {
     if (!active || !row.isConnected) return;
     const print = row.querySelector('[data-ticket-print]');
     if (print && updated.source === face.source && updated.glyph === face.glyph) return;
+    releaseImages(row);
     row.querySelector('.ticket-face').outerHTML = ticketFace({ ...updated, full: true, paper: true });
     drawTicketMark(row, updated.glyph);
     decorateImages(row);
@@ -359,35 +366,24 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
   if (!ticket) return { markup: empty('ticket', '没有找到这张票根', link('返回票根收藏', returnRoute, 'arrow-left')) };
   if (ticket.book === 'thanks') return thanksView(key, ticket, returnRoute);
   const book = books.find(book => book.id === ticket.book);
-  const station = ticket.destination || ticket.id;
   const archived = key !== `${ticket.book}/${ticket.id}`;
-  const [details, phonetics] = await Promise.all([
-    book && !key.startsWith('android/') ? wordsAt(book.id, station).catch(() => null) : null,
+  const [{ chapter, byId, wordIDs, first, picture: word }, phonetics] = await Promise.all([
+    ticketWords(ticket, { archived, full: true }),
     state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
   ]);
-  const wordIDs = ticket.wordIDs || details?.group.words || [];
   const recoveredIDs = ticket.recovered || [];
-  let byId = details?.byId || new Map();
-  const needed = [...wordIDs, ...recoveredIDs, ticket.pictureWord].filter(Boolean);
-  if (book && needed.some(id => !byId.has(id))) {
-    const vocabulary = await allWords(book.id).catch(() => []);
-    byId = new Map([...byId, ...vocabulary.map(word => [word.id, word])]);
-  }
   const words = wordIDs.map(id => byId.get(id)).filter(Boolean);
-  const defaultPicture = ticket.androidArchive ? ticket.androidArchive.firstWord : wordIDs[0];
-  const word = byId.get(ticket.pictureWord) || byId.get(defaultPicture);
   const recovered = recoveredIDs.map(id => byId.get(id)).filter(Boolean);
   const illustrations = words.filter(word => word.art);
-  const source = word?.art || ticket.art || details?.group.art || `jacket-${ticket.book}`;
+  const source = word?.art || ticket.art || chapter?.art || `jacket-${ticket.book}`;
   const label = book?.label || '旅行票根';
   const name = ticket.name || ticket.title || label;
   const date = new Date(ticket.date);
   const serial = `№ ${String(ticket.id).padStart(3, '0')}${Number.isFinite(date.valueOf()) ? ` · ${dateKey(date).replaceAll('-', '/')}` : ''}`;
   const mark = `${String(ticket.book).toUpperCase()} · ${String(ticket.id).padStart(2, '0')}`;
-  const chapter = details?.group;
   const glyph = archived ? '\u2726'
     : chapter && Number(ticket.id) > 0
-    ? stampGlyph(chapter, byId?.get(chapter.words[0]) || details.byId.get(chapter.words[0])) || defaultMark
+    ? stampGlyph(chapter, first) || defaultMark
     : '';
   const ipa = word && wordPhonetic(phonetics, word);
   return {
@@ -404,7 +400,7 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
       <div class="ticket-detail-content">
         ${word ? `<section class="ticket-note">
           <header><h2>${icon('ticket')} 票背词记</h2>
-            ${word.example ? button('听例句', `speak/${book.id}/${enc(word.id)}/example`, 'volume-2', 'text-btn') : ''}</header>
+            ${word.example ? button('听例句', `speak/${ticket.book}/${enc(word.id)}/example`, 'volume-2', 'text-btn') : ''}</header>
           <h3 lang="en">${esc(word.term)} ${ipa ? `<small>/${esc(ipa)}/</small>` : ''}</h3>
           <p>${esc([word.pos, word.meaning].filter(Boolean).join(' '))}</p>
           ${word.example ? `<div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>` : ''}

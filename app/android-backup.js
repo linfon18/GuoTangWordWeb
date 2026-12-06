@@ -395,6 +395,7 @@ export async function decodeAndroidBackup(archive) {
   const byBook = new Map();
   const byTerm = new Map();
   const byStation = new Map();
+  const ticketStations = new Map();
   const journals = entries(library.journals);
   const archivePins = new Map();
   for (const [book, journal] of journals) {
@@ -505,6 +506,8 @@ export async function decodeAndroidBackup(archive) {
       const changes = bookChanges[book];
       indexBook(book, words.concat(changes?.extras || []));
       byStation.set(book, new Map(editedGroups(locations, changes).map(row => [row.id, row])));
+      ticketStations.set(book, new Map(editedGroups(locations, changes, { includeRemoved: true })
+        .map(row => [row.id, row])));
     } catch {
       throw new Error(`无法读取 ${book} 词书。请先下载词书，再恢复安卓存档`);
     }
@@ -654,7 +657,7 @@ export async function decodeAndroidBackup(archive) {
       stations[key] = stampDate;
       if (!stickers.has(id)) continue;
       const mapped = historic[book]?.legacy[number] || number;
-      const row = byStation.get(book).get(mapped);
+      const row = (ticketStations.get(book) || byStation.get(book)).get(mapped);
       const word = ids.get(journal.ticketPictures?.[id]) || ids.get(row?.words[0]);
       const pin = pins.indexOf(`${book}/stop-${number}`);
       tickets[key] = {

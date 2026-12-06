@@ -68,7 +68,7 @@ function customGroups(words) {
   return result;
 }
 
-export function editedGroups(original, changes) {
+export function editedGroups(original, changes, { includeRemoved = false } = {}) {
   if (!changes?.extras.length && !changes?.removed.length) return original;
   const result = original.slice();
   const removed = new Set(changes.removed);
@@ -85,15 +85,16 @@ export function editedGroups(original, changes) {
       terms: [group.terms, ...batch.map(word => word.term)].filter(Boolean).join(' ') };
     index += batch.length;
   }
+  if (includeRemoved) return result;
   return result.map(group => {
     const words = group.words.filter(id => !removed.has(id));
     return words.length === group.words.length ? group : { ...group, words, count: words.length };
   });
 }
 
-export async function groups(book) {
+export async function groups(book, options) {
   const original = book === 'custom' ? customGroups(customWords()) : await baseGroups(book);
-  return editedGroups(original, state.bookChanges[book]);
+  return editedGroups(original, state.bookChanges[book], options);
 }
 
 export function reviewStation(stations, draft) {
