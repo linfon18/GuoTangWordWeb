@@ -117,6 +117,56 @@ function personalWord(word, book, pictures) {
   return value;
 }
 
+function addDrawing(reference, drawings) {
+  if (typeof reference !== 'string' || !reference.startsWith('drawing-')) return;
+  if (!/^drawing-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(reference)) {
+    throw new Error('配图名称无效');
+  }
+  drawings.add(reference);
+}
+
+async function readPictureDirectory(source, drawings) {
+  if (drawings.size !== Object.keys(source).length) throw new Error('个人配图目录不完整');
+  const pictures = Object.create(null);
+  for (const reference of drawings) {
+    const value = source[reference];
+    let bytes;
+    try {
+      const binary = atob(value);
+      bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    } catch (error) {
+      throw new Error('个人配图无法读取', { cause: error });
+    }
+    const size = jpegSize(bytes);
+    if (!size || size.width > 4096 || size.height > 4096) throw new Error('个人配图无法读取');
+    pictures[reference] = `[image omitted]${value}`;
+  }
+  return pictures;
+}
+
+function jpegSize(bytes) {
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return null;
+  const frames = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+  for (let offset = 2; offset < bytes.length;) {
+    if (bytes[offset++] !== 0xff) return null;
+    while (bytes[offset] === 0xff) offset++;
+    const marker = bytes[offset++];
+    if (marker === 0xd9 || marker === 0xda || marker === 0x00) return null;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > bytes.length) return null;
+    const length = bytes[offset] * 256 + bytes[offset + 1];
+    if (length < 2 || offset + length > bytes.length) return null;
+    if (frames.has(marker)) {
+      if (length < 7) return null;
+      const height = bytes[offset + 3] * 256 + bytes[offset + 4];
+      const width = bytes[offset + 5] * 256 + bytes[offset + 6];
+      return width && height ? { width, height } : null;
+    }
+    offset += length;
+  }
+  return null;
+}
+
 function draftSources(journal) {
   return [journal, journal?.pausedReview, ...entries(journal?.parked).map(([, draft]) => draft)].filter(isObject);
 }
@@ -346,6 +396,15 @@ export async function decodeAndroidBackup(archive) {
   const progress = entries(library.progress);
   const origins = new Set([edition, ...journals.map(([book]) => book)]);
 
+  const drawings = new Set();
+  addDrawing(library.avatar || '', drawings);
+  for (const [, edit] of entries(library.changes)) {
+    if (!isObject(edit) || !Array.isArray(edit.extras) || !Array.isArray(edit.removed)) {
+      throw new Error('安卓存档中的词书修改无效');
+    }
+    for (const word of list(edit?.extras)) addDrawing(word?.art || '', drawings);
+  }
+  Object.assign(pictures, await readPictureDirectory(payload.pictures, drawings));
   for (const [key, value] of entries(payload.pictures)) {
     const src = `data:image/jpeg;base64,${value}`;
     if (typeof value === 'string' && /^drawing-[\w-]+$/.test(key) && isPicture(src)) pictures[key] = src;
