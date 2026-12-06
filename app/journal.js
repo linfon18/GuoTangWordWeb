@@ -250,7 +250,7 @@ function settingsAppearance() {
     </button>`).join('')}</div>`;
 }
 
-export const feedbackEmail = 'fructose@shouzhixing.cn';
+export const feedbackEmail = 'linfon18@loft.games';
 const feedbackMailto = `mailto:${feedbackEmail}?subject=${enc('果糖单词 · 问题反馈')}`;
 
 export function settingsView(offline, book, needsVoice) {
