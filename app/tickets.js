@@ -1,5 +1,5 @@
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
-import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
+import { allWords, baseGroups, decorateImages, groups, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
 import { lightPicker } from './travel.js';
@@ -24,6 +24,38 @@ export function collectedTickets() {
     }
   }
   return [...letters.values(), ...tickets].sort(([, a], [, b]) => filedDate(b) - filedDate(a));
+}
+
+export async function ticketWidgetFace([key, ticket], books) {
+  if (ticket.book === 'thanks') {
+    const { name, serial, source } = thanksDesign(ticket.souvenir);
+    return { name, source, caption: `感谢来信  |  ${serial}`, meaning: '旅行手帐 · 感谢收藏', stamp: '\u{1f48c}' };
+  }
+  const archived = key !== `${ticket.book}/${ticket.id}`;
+  const label = books.find(book => book.id === ticket.book)?.label || '我的词书';
+  let chapter;
+  let byId = new Map();
+  if (!archived) {
+    const original = ticket.book === 'custom' ? [] : await baseGroups(ticket.book).catch(() => []);
+    const stations = original.some(row => row.id === Number(ticket.id)) ? original : null;
+    const details = await wordsAt(ticket.book, ticket.id, stations).catch(() => null);
+    chapter = details?.group;
+    if (details) byId = details.byId;
+  }
+  const firstID = ticket.androidArchive ? ticket.androidArchive.firstWord : (ticket.wordIDs || chapter?.words)?.[0];
+  if ([ticket.pictureWord, firstID].some(id => id && !byId.has(id))) {
+    byId = new Map((await allWords(ticket.book, { includeRemoved: true }).catch(() => []))
+      .map(word => [word.id, word]));
+  }
+  const first = byId.get(firstID);
+  const picture = byId.get(ticket.pictureWord) || first;
+  return {
+    name: ticket.name || chapter?.ticket || ticket.title || '旅行票根',
+    source: picture?.art || picture?.id || ticket.art || chapter?.art || `jacket-${ticket.book}`,
+    caption: `${label}  |  # ${String(ticket.id).padStart(3, '0')}`,
+    meaning: [picture?.term || ticket.term, picture?.meaning || ticket.meaning].filter(Boolean).join('  '),
+    stamp: archived ? '\u2726' : (chapter && stampGlyph(chapter, first)) || defaultMark
+  };
 }
 
 export function fileLegacyTicket(ticket) {

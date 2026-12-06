@@ -1,8 +1,8 @@
 import { bookmarkedTerms, draftChapter, mapStationDraft, state, save, familiarity, familiarityKey, wordKey } from './store.js';
-import { allWords, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
+import { allWords, books, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, search, showDialog, title } from './ui.js';
-import { collectedTickets } from './tickets.js';
+import { collectedTickets, ticketWidgetFace } from './tickets.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
 const shelfTiers = {
@@ -278,6 +278,17 @@ export function saveNewWord(form) {
 
 const widgetLabels = ['潮汐邮票', '翻面猜词', '灯塔来信', '下一站', '图解词典', '动词放映机', '一词两面', '票根放映匣'];
 const widgetShapes = ['compact', 'compact', 'wide', 'wide', 'tall', 'wide', 'wide', 'wide'];
+const widgetChoicesKey = 'fructose-widget-preview';
+const widgetPeriod = () => Math.floor(Date.now() / 1800000);
+const wrapWidgetIndex = (index, count) => ((index % count) + count) % count;
+
+function readWidgetChoices() {
+  try {
+    const choices = JSON.parse(localStorage.getItem(widgetChoicesKey));
+    if (Array.isArray(choices)) return choices;
+  } catch {}
+  return [];
+}
 
 function widgetWord(word, index, side, phonetics, book, chapterByWord) {
   if (!word) return '<div class="widget-preview-empty"><strong>还没有单词</strong><span>点书签，把词收进这本书</span></div>';
@@ -323,25 +334,25 @@ function widgetLesson(lesson, index, side) {
 
 function widgetTicket(ticket) {
   if (!ticket) return '<div class="widget-preview-empty"><strong>票根待收藏</strong><span>学会一站的全部单词，收进第一张票</span></div>';
-  const ticketArt = ticket.art?.startsWith('assets/Art/')
-    ? ticket.art.slice(11).replace(/\.webp$/, '') : ticket.art;
+  const ticketArt = ticket.source?.startsWith('assets/Art/')
+    ? ticket.source.slice(11).replace(/\.webp$/, '') : ticket.source;
   return `<div class="widget-preview-ticket">
     ${ticketArt ? art(ticketArt, 'widget-ticket-art') : ''}
-    <span>${esc(ticket.book || '果糖单词')}</span>
-    <strong>${esc(ticket.title || ticket.name || '旅行票根')}</strong>
-    <small>${esc(ticket.term || ticket.meaning || '')}</small>
-    <b>${esc(ticket.mark || '旅行')}</b>
+    <span>${esc(ticket.caption)}</span>
+    <strong>${esc(ticket.name)}</strong>
+    ${ticket.meaning ? `<small>${esc(ticket.meaning)}</small>` : ''}
+    ${ticket.stamp ? `<b>${esc(ticket.stamp)}</b>` : ''}
   </div>`;
 }
 
 async function widgetGalleryView(book) {
-  const [words, stations, lessonData, phonetics] = await Promise.all([
+  const [words, stations, lessonData, phonetics, catalog] = await Promise.all([
     allWords(book.id),
     groups(book.id),
     json('data/widget-lessons.json'),
-    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {}
+    state.settings.phonetics !== false ? json('data/widget-phonetics.json').catch(() => ({})) : {},
+    books()
   ]);
-  const seed = Math.floor(Date.now() / 1800000);
   const byId = new Map(words.map(word => [word.id, word]));
   const nextUnstudied = stations.find(row => row.words.some(id => {
     const word = byId.get(id);
@@ -358,7 +369,7 @@ async function widgetGalleryView(book) {
     const matching = all.filter(entry => terms.has(entry.key.toLocaleLowerCase()));
     return matching.length ? matching : all;
   };
-  const tickets = collectedTickets().map(([, ticket]) => ticket);
+  const tickets = collectedTickets();
   const chapterByWord = new Map(stations.flatMap(row => row.words.map(id => [id, row.id])));
   const cards = [
     { kind: 'word', pool: words, size: widgetShapes[0] },
@@ -370,38 +381,55 @@ async function widgetGalleryView(book) {
     { kind: 'lesson', pool: lessons('senses'), size: widgetShapes[6] },
     { kind: 'ticket', pool: tickets, size: widgetShapes[7] }
   ];
-  const pick = (pool, offset) => pool.length ? pool[((seed + offset) % pool.length + pool.length) % pool.length] : null;
-  const preview = (index, side = 0) => {
+  const choices = readWidgetChoices();
+  const preview = async (index, period, tap) => {
     const card = cards[index];
-    const item = pick(card.pool, card.kind === 'lesson' ? 0 : card.kind === 'ticket' ? side : index);
+    const ticket = card.kind === 'ticket';
+    const lesson = card.kind === 'lesson';
+    const offset = ticket || lesson ? 0 : index;
+    const item = card.pool[wrapWidgetIndex(period + offset, card.pool.length)];
+    const token = ticket ? `tickets/${period}/${card.pool.length}` : `${item?.key || item?.id || ''}/${period}`;
+    const count = ticket ? card.pool.length : lesson ? item?.readings.length : item && [1, 3].includes(index) ? 2 : 0;
+    const saved = choices[index];
+    let side = count && saved?.token === token && Number.isInteger(saved.side) ? wrapWidgetIndex(saved.side, count) : 0;
+    if (count && tap?.token === token) {
+      side = wrapWidgetIndex(tap.tab ?? (side + tap.step), count);
+      choices[index] = { token, side };
+      try { localStorage.setItem(widgetChoicesKey, JSON.stringify(choices)); } catch {}
+    }
     const buttonAttrs = control => `type="button" data-widget-control="${control}" data-widget-index="${index}"`;
     let body;
     let controls = '';
-    if (card.kind === 'lesson') {
+    if (lesson) {
       body = widgetLesson(item, index, side);
       controls = (item?.readings || []).slice(0, 3).map((reading, tab) =>
         `<button ${buttonAttrs('tab')} data-widget-side="${tab}" aria-pressed="${tab === side}">${esc(reading.tab)}</button>`).join('');
-    } else if (card.kind === 'ticket') {
-      body = widgetTicket(item);
-      if (card.pool.length > 1) {
-        const number = ((seed + side) % card.pool.length + card.pool.length) % card.pool.length + 1;
-        controls = `<button ${buttonAttrs('previous')} aria-label="上一张票根">${icon('chevron-left')}</button>
-          <span>${number}/${card.pool.length}</span>
-          <button ${buttonAttrs('next')} aria-label="下一张票根">${icon('chevron-right')}</button>`;
+    } else if (ticket) {
+      const position = wrapWidgetIndex(period + side, count);
+      body = widgetTicket(count ? await ticketWidgetFace(card.pool[position], catalog) : null);
+      if (count) {
+        controls = `${count > 1 ? `<button ${buttonAttrs('previous')} aria-label="上一张票根">${icon('chevron-left')}</button>` : ''}
+          <span>${position + 1}/${count}</span>
+          ${count > 1 ? `<button ${buttonAttrs('next')} aria-label="下一张票根">${icon('chevron-right')}</button>` : ''}`;
       }
     } else {
       body = widgetWord(item, index, side, phonetics, book, chapterByWord);
       if (item && index === 1) controls = `<button ${buttonAttrs('flip')}>${side ? '看单词' : '翻看释义'} ${icon('rotate-ccw')}</button>`;
       if (item && index === 3) controls = `<button ${buttonAttrs('flip')} aria-label="${side ? '显示释义' : '隐藏释义'}">${side ? '显示' : '隐藏'}</button>`;
     }
-    return `<div class="widget-preview-content" data-widget-content="${index}">${body}</div>
-      ${controls ? `<div class="widget-preview-controls">${controls}</div>` : ''}`;
+    return {
+      token,
+      markup: `<div class="widget-preview-content" data-widget-content="${index}">${body}</div>
+        ${controls ? `<div class="widget-preview-controls">${controls}</div>` : ''}`
+    };
   };
   const manual = '长按桌面空白处，打开「添加小组件」或「安卓小部件」，选择「果糖单词」。';
+  const period = widgetPeriod();
+  const views = await Promise.all(cards.map((_, index) => preview(index, period)));
   const initial = cards.map((card, index) => {
     return `<article class="widget-preview-row">
       <header><h2>${widgetLabels[index]}</h2><button type="button" class="widget-add" data-widget-install="${index}" aria-label="添加${widgetLabels[index]}">添加到桌面</button></header>
-      <div class="widget-preview-frame widget-preview-${card.size}" data-widget-frame="${index}">${preview(index)}</div>
+      <div class="widget-preview-frame widget-preview-${card.size}" data-widget-frame="${index}">${views[index].markup}</div>
     </article>`;
   }).join('');
   return {
@@ -416,21 +444,25 @@ async function widgetGalleryView(book) {
         <p class="widget-gallery-manual">${manual}</p>
       </div>`,
     setup(root) {
-      const sides = Array(cards.length).fill(0);
-      const onClick = event => {
+      const revisions = cards.map(() => 0);
+      const onClick = async event => {
         const control = event.target.closest('[data-widget-control]');
         if (control) {
           const index = Number(control.dataset.widgetIndex);
           const frame = control.closest('[data-widget-frame]');
           const action = control.dataset.widgetControl;
-          if (action === 'previous') sides[index]--;
-          else if (action === 'next') sides[index]++;
-          else if (action === 'flip') sides[index] = Number(!sides[index]);
-          else if (action === 'tab') sides[index] = Number(control.dataset.widgetSide);
-          const focused = document.activeElement === control;
           const controlIndex = [...frame.querySelectorAll('[data-widget-control]')].indexOf(control);
+          const revision = ++revisions[index];
+          const view = await preview(index, widgetPeriod(), {
+            token: views[index].token,
+            tab: action === 'tab' ? Number(control.dataset.widgetSide) : undefined,
+            step: action === 'previous' ? -1 : 1
+          });
+          if (!frame.isConnected || revision !== revisions[index]) return;
+          const focused = document.activeElement === control;
+          views[index] = view;
           releaseImages(frame);
-          frame.innerHTML = preview(index, sides[index]);
+          frame.innerHTML = view.markup;
           decorateImages(frame);
           if (focused) frame.querySelectorAll('[data-widget-control]')[controlIndex]?.focus({ preventScroll: true });
           return;
@@ -442,7 +474,11 @@ async function widgetGalleryView(book) {
         }
       };
       root.addEventListener('click', onClick);
-      return () => root.removeEventListener('click', onClick);
+      return () => {
+        root.removeEventListener('click', onClick);
+        revisions.forEach((_, index) => { revisions[index]++; });
+        root.querySelectorAll('[data-widget-frame]').forEach(releaseImages);
+      };
     }
   };
 }
