@@ -1,7 +1,8 @@
-import { dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
+import { bookmarkedTerms, dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
+import { json, wordPhonetic } from './data.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
-import { portraitMap, wordRows } from './travel.js';
+import { art, bookmarkLabel, button, empty, enc, esc, icon, iconButton, link, title } from './ui.js';
+import { lightPicker, portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
 const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'];
@@ -111,7 +112,7 @@ export function drawCalendarRings(root) {
   }
 }
 
-function calendarView(selection) {
+async function calendarView(selection) {
   const today = dateKey();
   const input = selection || calendarSelection || today;
   const day = /^\d{4}-\d{2}$/.test(input) ? (today.startsWith(input) ? today : `${input}-01`) : input;
@@ -165,8 +166,24 @@ function calendarView(selection) {
     })
     .map(({ word }) => word);
   const missing = records.filter(id => !state.records[id]).map(term => `<p>${esc(term)}</p>`).join('');
+  const phonetics = words.length && state.settings.phonetics !== false
+    ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
+  const bookmarks = bookmarkedTerms();
+  const rows = words.map(word => {
+    const target = `${word.book}/${enc(word.id)}`;
+    const ipa = wordPhonetic(phonetics, word);
+    const saved = bookmarks.has(familiarityKey(word));
+    return `<article class="station-paper-word calendar-word">
+      ${lightPicker(word, word.book)}
+      <button type="button" class="station-paper-term" data-action="word/${esc(target)}" aria-label="${esc(`查看 ${word.term}`)}">
+        <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
+        <span>${esc(word.meaning)}</span>
+      </button>
+      ${iconButton(bookmarkLabel(saved), `save/${target}`, 'bookmark', `aria-pressed="${saved}"`)}
+    </article>`;
+  }).join('');
   const recordList = records.length
-    ? `${words.length ? wordRows(words) : ''}${missing}`
+    ? `${rows}${missing}`
     : '<p>这一天的旧手帐只记录了数量。</p>';
   return `<div class="journal-calendar">
     <header class="check-in-header">

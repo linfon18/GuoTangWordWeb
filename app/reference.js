@@ -196,7 +196,7 @@ export async function setupReference(mode, book, showWords) {
 
 let wordDetailRequest = 0;
 
-export async function wordDetail(word, book, canReview = false) {
+export async function wordDetail(word, book, canReview = false, { paper = false } = {}) {
   const request = ++wordDetailRequest;
   const address = location.hash;
   const wasOpen = dialog.open;
@@ -219,7 +219,7 @@ export async function wordDetail(word, book, canReview = false) {
   const id = `${book}/${enc(word.id)}`;
   const sourceId = word.sourceId ?? word.id;
   const picture = word.art ?? (/^01-(?:0[1-9]|1\d|2[0-5])$/.test(sourceId) ? sourceId : '');
-  if (portraitMap.matches || canReview) {
+  if (portraitMap.matches || canReview || paper) {
     releaseImages(dialog);
     dialog.dataset.view = 'word-card';
     dialog.setAttribute('aria-labelledby', 'word-card-title');

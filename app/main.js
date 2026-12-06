@@ -392,7 +392,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         if (detail.byId) rememberWords(detail.byId, detail.ticket.book);
       };
     } else if (page === 'journal') {
-      markup = journalView(arg, extra);
+      markup = await journalView(arg, extra);
       if (arg === 'days') setup = () => drawCalendarRings(main);
     }
     else if (page === 'settings') {
@@ -1468,17 +1468,21 @@ async function act(element) {
       const marker = holder.content.firstElementChild;
       element.replaceWith(marker);
       if (restoreFocus) marker.focus({ preventScroll: true });
-      if (marker.closest('.station-paper')) popPaperMark(marker, true);
+      if (marker.closest('.station-paper, .calendar-word')) popPaperMark(marker, true);
     }
     if (updateStationProgress) await updateStationProgress();
   } else if (action === 'catalog-save') {
     if (route()[0] === 'catalog') wordCatalog?.bookmark(id, sub, element);
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
-    if (action === 'word' && (portraitMap.matches || ['book', 'review', 'station'].includes(route()[0]))) playCue('paper-open');
+    const calendarWord = Boolean(element.closest('.calendar-word'));
+    if (action === 'word') {
+      const paper = portraitMap.matches || calendarWord || ['book', 'review', 'station'].includes(route()[0]);
+      playCue(paper ? 'paper-open' : 'choice-tap');
+    }
     const word = await findWord(id, sub);
     if (!word) throw new Error('找不到这个词条');
     if (action === 'word') {
-      await wordDetail(word, id, route()[0] === 'review');
+      await wordDetail(word, id, route()[0] === 'review', { paper: calendarWord });
     }
     else if (action === 'speak') speak(word, kind || 'term');
     else if (action === 'save') {
@@ -1496,7 +1500,7 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
-      if (element.closest('.review-paper-words, .station-paper, .book-leaf')) popPaperMark(element);
+      if (element.closest('.review-paper-words, .station-paper, .book-leaf, .calendar-word')) popPaperMark(element);
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
     } else if (action === 'review-word') {
@@ -1771,7 +1775,7 @@ function nextTicketPin() {
 
 const dedicatedFeedback = new Set(['card-next', 'card-quiz', 'quiz-next', 'check-answer', 'answer', 'letter',
   'letter-delete', 'remember', 'lesson-audio', 'widget-audio', 'light', 'speak',
-  'save', 'voice-sample', 'pin-ticket', 'replace-ticket-pin', 'map-today', 'switch']);
+  'save', 'word', 'voice-sample', 'pin-ticket', 'replace-ticket-pin', 'map-today', 'switch']);
 document.addEventListener('click', event => {
   const element = event.target.closest('[data-action]');
   const control = element || event.target.closest('button, a[href^="#"], .quiz-options-review > summary');
@@ -1797,8 +1801,7 @@ document.addEventListener('click', event => {
     }
     tapFeedback();
     const action = element?.dataset.action.split('/')[0];
-    if (!control.matches('.book-leaf-toggle') && !dedicatedFeedback.has(action) &&
-        !(action === 'word' && (portraitMap.matches || ['book', 'review', 'station'].includes(route()[0]))) && control.form?.id !== 'spell-form') {
+    if (!control.matches('.book-leaf-toggle') && !dedicatedFeedback.has(action) && control.form?.id !== 'spell-form') {
       const target = control.getAttribute('href');
       const calendarStay = target?.startsWith('#journal/days/') && control.closest('.journal-calendar');
       if (action === 'finish') {

@@ -1204,6 +1204,19 @@ html[data-theme="dark"] .journal-week {
 .calendar-records { margin-top: 14px; }
 .calendar-records > p { color: var(--muted); }
 .calendar-records h2 { margin: 15px 0 8px; font-size: 20px; }
+.calendar-records .calendar-word {
+  position: relative; min-height: 57px; padding-bottom: 1px; border: 0;
+}
+.calendar-word::after {
+  content: ""; position: absolute; inset: auto 0 0 52px; height: 1px; background: var(--stroke);
+}
+.calendar-word .station-paper-term { display: grid; gap: 4px; padding: 5px 8px; overflow-wrap: anywhere; }
+.calendar-word .station-paper-term strong { font-size: 20px; line-height: 25px; }
+.calendar-word .station-paper-term > span:last-child { font-size: 15px; white-space: pre-line; }
+.calendar-word .icon-btn { color: var(--muted); }
+.calendar-word .icon-btn .icon { width: 23px; height: 23px; stroke-width: 1.7; }
+.calendar-word .icon-btn[aria-pressed="true"] { color: var(--calendar-selected); }
+.calendar-word .icon-btn[aria-pressed="true"] .icon { fill: currentColor; }
 .calendar-date-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .calendar-date-form input { flex: 1; }
 
