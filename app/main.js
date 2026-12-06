@@ -187,11 +187,22 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     ? main.querySelector('.month-pages > .month-grid')?.cloneNode(true) : null;
   const albumRoute = page === 'journal' && arg === 'album';
   const returningAlbum = page === 'journal' && !arg && main.querySelector('.album-view') ? albumReturn : undefined;
+  const albumCoverFor = id => main.querySelector(`.journal-album[data-cover-book="${CSS.escape(id)}"]`);
+  let openingAlbum;
+  let albumSurface;
   if (albumRoute) {
     const rail = main.querySelector('.journal-albums');
-    if (rail) albumReturn = { left: rail.scrollLeft, top: window.scrollY };
+    if (rail) {
+      albumReturn = { id: extra, left: rail.scrollLeft, top: window.scrollY, portrait: portraitMap.matches };
+      const cover = albumCoverFor(extra || '');
+      if (bookMotion && cover) {
+        openingAlbum = captureBookPassage(cover);
+        if (openingAlbum) albumSurface = captureSurface(main, cover);
+      }
+    }
   } else {
     albumReturn = undefined;
+    if (returningAlbum?.portrait && bookMotion) albumSurface = captureSurface(main);
   }
   const openingPocket = page === 'journal' && arg === 'tickets' && !extra && Boolean(main.querySelector('.journal-pocket'));
   const closingPocket = page === 'journal' && !arg && Boolean(main.querySelector('.ticket-cabinet'));
@@ -462,6 +473,13 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     const motion = previousWord && animateWordTurn(previousWord);
     await setup?.();
     if (version === renderVersion) {
+      if (openingAlbum && albumSurface) {
+        stopBookTurn = turnBook(openingAlbum, albumSurface, true, null, () => { stopBookTurn = undefined; });
+      } else if (returningAlbum && albumSurface) {
+        const cover = albumCoverFor(returningAlbum.id || '');
+        const passage = cover && captureBookPassage(cover);
+        if (passage) stopBookTurn = turnBook(passage, albumSurface, false, cover, () => { stopBookTurn = undefined; });
+      }
       if (ticketScene) {
         stopTicketFlight = flyTickets(main, ticketScene, openingPocket, () => {
           stopTicketFlight = undefined;

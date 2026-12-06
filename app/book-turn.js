@@ -113,10 +113,66 @@ function captureJacket(jacket, rect) {
   return { canvas, cloth, title: label.querySelector('strong').textContent };
 }
 
+function captureAlbumCover(cover, rect) {
+  const canvas = texture(Math.round(rect.width * 2), Math.round(rect.height * 2));
+  const ctx = canvas.getContext('2d');
+  const { width, height, left, top } = rect;
+  const cloth = getComputedStyle(cover).getPropertyValue('--album').trim();
+  ctx.scale(canvas.width / width, canvas.height / height);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, width, height, 6);
+  ctx.clip();
+  ctx.fillStyle = cloth;
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#00000030';
+  ctx.fillRect(.05 * width, 0, .05 * width, height);
+  const stock = cover.querySelector('.journal-album-stock');
+  if (stock.width && stock.height) ctx.drawImage(stock, 0, 0, width, height);
+  const label = cover.querySelector('.journal-album-label');
+  const bounds = label.getBoundingClientRect();
+  ctx.strokeStyle = getComputedStyle(label).borderTopColor;
+  ctx.beginPath();
+  ctx.roundRect(bounds.left - left + .5, bounds.top - top + .5, bounds.width - 1, bounds.height - 1, 2);
+  ctx.stroke();
+  for (const child of label.children) {
+    const box = child.getBoundingClientRect();
+    if (child instanceof HTMLCanvasElement) {
+      const size = Math.min(box.width, box.height);
+      if (child.width && child.height) ctx.drawImage(child, box.left - left + (box.width - size) / 2, box.top - top, size, size);
+    } else {
+      const style = getComputedStyle(child);
+      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      ctx.fillStyle = style.color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(child.textContent, box.left - left + box.width / 2, box.top - top + box.height / 2, box.width);
+    }
+  }
+  const spine = ctx.createLinearGradient(0, 0, 10, 0);
+  for (const [offset, ink] of [[0, '#00000090'], [.28, '#00000018'], [.46, '#ffffff5b'], [.62, '#00000035'], [1, 'transparent']]) {
+    spine.addColorStop(offset, ink);
+  }
+  ctx.fillStyle = spine;
+  ctx.fillRect(0, 0, 10, height - 4);
+  ctx.fillStyle = cloth;
+  ctx.fillRect(0, height - 6, width, 6);
+  ctx.fillStyle = '#e7dfcb';
+  ctx.beginPath();
+  ctx.roundRect(1, height - 6, width - 2, 4.2, 1.8);
+  ctx.fill();
+  for (const [y, thickness, ink] of [[5, 1, '#faf5e8'], [3.5, .65, '#afaa9d']]) {
+    ctx.fillStyle = ink;
+    ctx.fillRect(3, height - y - thickness / 2, width - 5, thickness);
+  }
+  return { canvas, cloth, title: label.querySelector('span').textContent };
+}
+
 export function captureBookPassage(jacket) {
   const rect = jacket.getBoundingClientRect();
+  if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight) return;
+  if (jacket.matches('.journal-album')) return { rect, print: captureAlbumCover(jacket, rect) };
   const image = jacket.querySelector('img');
-  if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight || !image?.naturalWidth) return;
+  if (!image?.naturalWidth) return;
   return { rect, print: captureJacket(jacket, rect) };
 }
 
@@ -124,13 +180,31 @@ export function captureSurface(root, sourceJacket) {
   const rect = root.getBoundingClientRect();
   const copy = document.createElement('div');
   for (const child of root.children) copy.append(child.cloneNode(true));
-  const scrollPosition = root.querySelector('.book-leaf-scroll')?.scrollTop;
   copy.classList.add('book-turn-surface');
   copy.inert = true;
   for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
   copy.style.cssText = `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px; padding:${getComputedStyle(root).padding};`;
-  const jacketIndex = sourceJacket ? [...root.querySelectorAll('.book-art')].indexOf(sourceJacket) : -1;
-  return { copy, scrollPosition, jacket: copy.querySelectorAll('.book-art')[jacketIndex] };
+  const jackets = '.book-art, .journal-album';
+  const jacketIndex = sourceJacket ? [...root.querySelectorAll(jackets)].indexOf(sourceJacket) : -1;
+  const scrollables = '.book-leaf-scroll, .journal-albums, .album-leaf';
+  const scroll = [...root.querySelectorAll(scrollables)].map(node => [node.scrollLeft, node.scrollTop]);
+  const canvases = root.querySelectorAll('canvas');
+  for (const [index, node] of [...copy.querySelectorAll('canvas')].entries()) {
+    const source = canvases[index];
+    if (source.width && source.height) node.getContext('2d')?.drawImage(source, 0, 0);
+  }
+  const photos = root.querySelectorAll('.album-photo img[data-art]');
+  for (const [index, node] of [...copy.querySelectorAll('.album-photo img[data-art]')].entries()) {
+    const source = photos[index];
+    if (!source.complete || !source.naturalWidth) continue;
+    const scale = Math.min(1, 2 * source.clientWidth / source.naturalWidth, 2 * source.clientHeight / source.naturalHeight);
+    const image = texture(Math.max(1, Math.round(source.naturalWidth * scale)), Math.max(1, Math.round(source.naturalHeight * scale)));
+    image.className = 'book-turn-photo';
+    image.style.filter = getComputedStyle(source).filter;
+    image.getContext('2d')?.drawImage(source, 0, 0, image.width, image.height);
+    node.replaceWith(image);
+  }
+  return { copy, scroll, scrollables, jacket: copy.querySelectorAll(jackets)[jacketIndex] };
 }
 
 function vertices(angle, bend, width, height) {
@@ -219,8 +293,9 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   const canvas = texture(Math.round(width * density), Math.round(height * density));
   overlay.append(surface.copy, dim, canvas);
   document.body.append(overlay);
-  const copyScroll = surface.copy.querySelector('.book-leaf-scroll');
-  if (copyScroll) copyScroll.scrollTop = surface.scrollPosition || 0;
+  for (const [index, node] of [...surface.copy.querySelectorAll(surface.scrollables)].entries()) {
+    [node.scrollLeft, node.scrollTop] = surface.scroll[index];
+  }
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / width, canvas.height / height);
   const paperHeight = Math.round(240 * rect.height / rect.width);
@@ -299,7 +374,9 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     motion.removeEventListener('change', finish);
     overlay.remove();
     if (target) target.style.removeProperty('opacity');
-    canvas.width = canvas.height = 0;
+    for (const bitmap of [canvas, print.canvas, lining, printed, paper, title, ...surface.copy.querySelectorAll('canvas')]) {
+      bitmap.width = bitmap.height = 0;
+    }
     onFinish();
   }
   overlay.addEventListener('wheel', event => event.preventDefault(), { passive: false });
