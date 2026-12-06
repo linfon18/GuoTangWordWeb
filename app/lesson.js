@@ -353,9 +353,9 @@ function letterTiles(term, spelling) {
   }
   return `<div class="letter-header"><strong>${icon('mail')} 字母邮票</strong>
     <button type="button" class="btn practice-show-term" data-action="letter-keyboard" aria-label="使用系统键盘">键盘</button>
-    ${iconButton('退格', 'letter-delete', 'delete', spelling ? '' : 'disabled')}</div>
+    ${iconButton('撤回一个字母', 'letter-delete', 'delete', spelling ? '' : 'disabled')}</div>
     <div class="letter-tiles">${[...letters].sort().map(letter =>
-      `<button type="button" data-action="letter/${enc(letter)}" ${letter === ' ' ? 'aria-label="空格"' : ''}>${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
+      `<button type="button" data-action="letter/${enc(letter)}" aria-label="${letter === ' ' ? '空格' : `字母 ${esc(letter)}`}">${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
 }
 
 export function hasSpelling(value) {
@@ -367,8 +367,13 @@ function acceptsSpelling(value, word) {
     .replace(/\u2019/g, "'").replace(/[ \t\n\v\f\r]+/g, ' ');
   if (word.caseSensitiveSpelling) return input === word.term;
   const spellings = Array.isArray(word.spellings) ? word.spellings : [];
-  return [word.term.replace(/\u2019/g, "'"), ...spellings]
-    .some(answer => input.toLowerCase() === answer.toLowerCase());
+  // Java's case-insensitive comparison also groups the dotted and dotless I.
+  const foldedInput = input.replace(/[\u0130\u0131]/g, 'i');
+  return [word.term.replace(/\u2019/g, "'"), ...spellings].some(answer => {
+    if (answer.length !== input.length) return false;
+    const pattern = answer.replace(/[\u0130\u0131]/g, 'i').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`^${pattern}$`, 'iu').test(foldedInput);
+  });
 }
 
 function missedLight(lesson, key) {
