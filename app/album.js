@@ -1,6 +1,6 @@
 import { createAlbumCurl } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
-import { decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
+import { allWords, decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { tapFeedback } from './sound.js';
 import { dateKey, restore, state, wordKey } from './store.js';
 import { art, dialog, esc, icon, showDialog, toast } from './ui.js';
@@ -50,6 +50,7 @@ export function setupAlbum(root, book, design, stations) {
   const drawn = (canvas, glyph, size, color) => drawStamp(canvas, glyph, { ink: color, size: Math.round(size * ratio) });
   const stamped = row => Boolean(state.stations[wordKey(book.id, row.id)]);
   const loads = new Map();
+  let volume;
   let page = 0;
   let pages;
   let earnedOnly = false;
@@ -57,6 +58,7 @@ export function setupAlbum(root, book, design, stations) {
   let gesture;
   let suppressClick = false;
   let dialogType;
+  let restorePreview;
 
   drawn(view.querySelector('.album-heading canvas'), coverGlyph(book.id), 41, gold);
   drawn(view.querySelector('.album-emblem canvas'), coverGlyph(book.id), 19, ink);
@@ -70,6 +72,17 @@ export function setupAlbum(root, book, design, stations) {
       loads.set(row.id, pending);
     }
     return loads.get(row.id);
+  }
+
+  async function pictureWord(row, info) {
+    const selected = state.albumPictures?.[wordKey(book.id, row.id)];
+    const first = info?.byId.get(row.words[0]);
+    if (!selected) return first;
+    const current = info?.byId.get(selected);
+    if (current) return current;
+    volume ||= allWords(book.id, { includeRemoved: true }).then(words =>
+      new Map(words.map(word => [word.id, word]))).catch(() => null);
+    return (await volume)?.get(selected) || first;
   }
 
   function syncPageNumber() {
@@ -100,13 +113,15 @@ export function setupAlbum(root, book, design, stations) {
             <h2>${esc(row.title)}</h2><small>${stamp ? (Number.isFinite(date.valueOf()) ? dateKey(date).replaceAll('-', '.') : '') : '待盖章'}</small></div>
         </article>`;
       }).join('') || '<p class="album-empty">还没有收集到印章</p>'}`;
-    Promise.all(rows.map(station)).then(contents => {
+    Promise.all(rows.map(async row => {
+      const info = await station(row);
+      return { info, word: await pictureWord(row, info) };
+    })).then(contents => {
       if (signal.aborted || !sheet.isConnected) return;
       const clippings = sheet.querySelectorAll('.album-clipping');
       for (const [index, row] of rows.entries()) {
-        const info = contents[index];
+        const { info, word } = contents[index];
         const item = clippings[index];
-        const word = info?.byId.get(state.albumPictures?.[wordKey(book.id, row.id)]) || info?.byId.get(row.words[0]);
         const photo = item.querySelector('.album-photo');
         const canvas = item.querySelector('canvas');
         photo.innerHTML = art(word?.art || row.art || `jacket-${book.id}`);
@@ -210,19 +225,34 @@ export function setupAlbum(root, book, design, stations) {
   async function showPicture(row, word, info) {
     const phonetics = state.settings.phonetics === false ? {} : await json('data/widget-phonetics.json').catch(() => ({}));
     if (signal.aborted) return;
+    openPicture(row, word, info, phonetics);
+  }
+
+  function openPicture(row, word, info, phonetics) {
     const ipa = wordPhonetic(phonetics, word);
+    const choices = info?.words.filter(candidate => candidate.art) || [];
     open('picture', row.title, `<div class="album-preview">
-      ${art(word.art, '', '', true)}
+      ${art(word.art || row.art || `jacket-${book.id}`, '', '', true)}
       <h3><span lang="en">${esc(word.term)}</span>${ipa ? ` <small>/${esc(ipa)}/</small>` : ''}</h3>
       <p>${esc(word.meaning)}</p>
       <button type="button" class="btn primary" data-album="change">更换本站插画</button>
     </div>`);
     dialog.querySelector('[data-album="change"]').onclick = () => {
-      const choices = info.words.filter(candidate => candidate.art);
-      open('picker', '本站插画', `<div class="album-picture-choices">${choices.map((candidate, index) =>
-        `<button type="button" data-choice="${index}" aria-pressed="${candidate.id === word.id}">
-          ${art(candidate.art)}<span lang="en">${esc(candidate.term)}</span>
-        </button>`).join('')}</div>`);
+      restorePreview = () => openPicture(row, word, info, phonetics);
+      open('picker', '本站插画', `<div class="album-picture-choices check-in-art-grid">${choices.map((candidate, index) => {
+        const selected = candidate.id === word.id;
+        const phonetic = wordPhonetic(phonetics, candidate);
+        return `<button type="button" data-choice="${index}" aria-pressed="${selected}">
+          <span class="check-in-art-preview">${art(candidate.art)}${selected ? icon('check') : ''}</span>
+          <strong lang="en">${esc(candidate.term)}</strong>${phonetic ? `<span class="phonetic" lang="en">/${esc(phonetic)}/</span>` : ''}
+        </button>`;
+      }).join('')}</div>`);
+      const done = dialog.querySelector('header button');
+      done.className = 'check-in-original';
+      done.removeAttribute('aria-label');
+      done.removeAttribute('title');
+      done.textContent = '完成';
+      dialog.scrollTop = 0;
       dialog.querySelector('.album-picture-choices').onclick = event => {
         const control = event.target.closest('[data-choice]');
         if (!control) return;
@@ -233,11 +263,18 @@ export function setupAlbum(root, book, design, stations) {
           toast(error.message);
           return;
         }
+        restorePreview = undefined;
         dialog.close();
         showPage(page);
       };
     };
   }
+  dialog.addEventListener('close', () => {
+    if (dialog.open || dialog.dataset.view !== 'album-picker' || !restorePreview) return;
+    const reopen = restorePreview;
+    restorePreview = undefined;
+    reopen();
+  }, { signal });
 
   function go(target) {
     if (beginTurn(target)) {

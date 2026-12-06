@@ -339,7 +339,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     }
     else if (page === 'journal' && arg === 'album') {
       const book = catalog.find(item => item.id === extra) || active;
-      const [stations, design] = await Promise.all([groups(book.id), atlas()]);
+      const [stations, design] = await Promise.all([groups(book.id, { includeRemoved: true }), atlas()]);
       const spec = design.books[book.id];
       markup = albumView(book, spec, stations);
       setup = () => { stopAlbum = setupAlbum(main, book, spec, stations); };
