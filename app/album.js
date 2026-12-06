@@ -1,7 +1,6 @@
 import { createAlbumCurl, drawAlbumPaper } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
-import { tapFeedback } from './sound.js';
 import { dateKey, restore, state, undatedStamp, wordKey } from './store.js';
 import { art, dialog, esc, icon, showDialog, toast } from './ui.js';
 
@@ -320,7 +319,6 @@ export function setupAlbum(root, book, design, stations) {
     const action = event.target.closest('[data-album]')?.dataset.album;
     if (activeTurn) return;
     if (action === 'prev' || action === 'next') {
-      tapFeedback();
       go(page + (action === 'prev' ? -1 : 1));
     } else if (action === 'filter') {
       earnedOnly = !earnedOnly;
