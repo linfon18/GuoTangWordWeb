@@ -317,10 +317,12 @@ export function setupAlbum(root, book, design, stations) {
 
   view.addEventListener('click', event => {
     const action = event.target.closest('[data-album]')?.dataset.album;
-    if (activeTurn) return;
     if (action === 'prev' || action === 'next') {
       go(page + (action === 'prev' ? -1 : 1));
     } else if (action === 'filter') {
+      const pointer = gesture?.id;
+      gesture = undefined;
+      if (pointer !== undefined && pager.hasPointerCapture(pointer)) pager.releasePointerCapture(pointer);
       earnedOnly = !earnedOnly;
       filters[0].textContent = earnedOnly ? '显示全部' : '只看已收集';
       for (const control of filters) control.setAttribute('aria-pressed', earnedOnly);
