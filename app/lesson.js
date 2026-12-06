@@ -194,7 +194,7 @@ const voiceWave = `<span class="study-voice-wave" aria-hidden="true">${[.23, .42
 export async function lessonSentence(lesson) {
   const word = lesson?.queue[lesson.position];
   if (!word || (lesson.phase === 'quiz' && !lesson.answer)) return null;
-  const picture = lesson.phase === 'quiz' && lesson.answer.correct && word.review && word.review !== word.example
+  const picture = lesson.phase === 'quiz' && lesson.type === 'review' && word.review && word.review !== word.example
     ? reviewArtKey(word, await json('data/review-art.json').catch(() => [])) : '';
   if (picture) return { type: 'review', text: word.review, translation: word.reviewTranslation, art: picture };
   if (!word.example) return null;
