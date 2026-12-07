@@ -605,9 +605,11 @@ export async function decodeAndroidBackup(archive) {
   const retiredPictures = new Map(retired.filter(illustration).map(word => [familiarityKey(word), word]));
   for (const word of customSource) {
     if (removed.has(word.id)) continue;
-    const original = [...byBook.values()].map(({ ids }) => ids.get(word.id)).find(value => value?.book !== 'custom');
+    const term = familiarityKey(word);
+    const original = [...byBook.values()].map(({ ids }) => ids.get(word.id))
+      .find(value => value && value.book !== 'custom' && familiarityKey(value) === term);
     if (original) saved[wordKey(original.book, original.id)] = wordSnapshot(original, original.book);
-    else custom[familiarityKey(word)] = wordSnapshot(word, 'custom');
+    custom[term] = { ...wordSnapshot(word, 'custom'), sourceBook: original?.book };
   }
   const personalStations = customGroups(customSource);
   const visibleStations = editedGroups(personalStations, { extras: [], removed: [...removed] });
