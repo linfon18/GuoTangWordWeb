@@ -196,6 +196,46 @@ export async function setupReference(mode, book, showWords) {
 }
 
 let wordDetailRequest = 0;
+let stopWordCardTitle;
+
+function layoutWordCardTitle() {
+  stopWordCardTitle?.();
+  const title = dialog.querySelector('.word-card-header > div');
+  const term = title.querySelector('h2');
+  const phonetic = title.querySelector('.phonetic');
+  if (!phonetic) return;
+  const context = document.createElement('canvas').getContext('2d');
+  const textWidth = element => {
+    const style = getComputedStyle(element);
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return context.measureText(element.textContent).width;
+  };
+  const update = () => {
+    if (stopWordCardTitle !== stop) return;
+    if (!dialog.open || !title.isConnected) {
+      stop();
+      return;
+    }
+    // Phonetics.title reserves 12dp before choosing a horizontal title.
+    title.classList.toggle('word-card-title-stacked', textWidth(term) + textWidth(phonetic) + 12 > title.clientWidth);
+  };
+  const observer = new ResizeObserver(update);
+  const stop = () => {
+    observer.disconnect();
+    if (stopWordCardTitle === stop) stopWordCardTitle = undefined;
+  };
+  stopWordCardTitle = stop;
+  observer.observe(title);
+  document.fonts.ready.then(() => {
+    if (stopWordCardTitle === stop) update();
+  });
+  update();
+}
+
+dialog.addEventListener('close', () => {
+  if (!dialog.open) stopWordCardTitle?.();
+});
+window.addEventListener('pagehide', () => stopWordCardTitle?.());
 
 export async function wordDetail(word, book, canReview = false, { paper = false } = {}) {
   const request = ++wordDetailRequest;
@@ -208,6 +248,7 @@ export async function wordDetail(word, book, canReview = false, { paper = false 
   ]);
   if (request !== wordDetailRequest || location.hash !== address || dialog.open !== wasOpen ||
       dialog.firstElementChild !== previousContent) return;
+  stopWordCardTitle?.();
   const { aliases, caption, foundation, juniorPage, usage, page, sourceLabel = '课标词表' } = fields;
   const notes = `<div class="word-card-notes">
     ${aliases?.length ? `<p>课标同条收录 · ${esc(aliases.join(' / '))}</p>` : ''}
@@ -240,6 +281,7 @@ export async function wordDetail(word, book, canReview = false, { paper = false 
       </div>${canReview ? button('复习这个词', `review-word/${id}`, '', 'btn word-card-review') : ''}`;
     decorateImages(dialog);
     if (!dialog.open) dialog.showModal();
+    layoutWordCardTitle();
     return;
   }
   const bookmarked = bookmarkedTerms().has(familiarityKey(word));
