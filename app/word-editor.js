@@ -1,7 +1,7 @@
 import { allWords, json, personalWordID, readLocalPhoto, wordPhonetic } from './data.js';
-import { familiarity, familiarityKey, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
+import { bookmarkedTerms, familiarity, familiarityKey, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { button, dialog, enc, esc, icon, iconButton, main, onSearch, showDialog } from './ui.js';
+import { button, dialog, enc, esc, icon, iconButton, main, onSearch, paperBookmark, showDialog } from './ui.js';
 
 export function wordEditorView(book) {
   return `<section class="word-editor">
@@ -33,6 +33,7 @@ export async function setupWordEditor(book, rememberWords) {
 
   function appendRows() {
     const batch = matches.slice(offset, offset + 60);
+    const saved = bookmarkedTerms();
     offset += batch.length;
     region.insertAdjacentHTML('beforeend', batch.map(word => {
       const target = `${book.id}/${enc(word.id)}`;
@@ -43,6 +44,7 @@ export async function setupWordEditor(book, rememberWords) {
           <strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}
           <span>${esc(word.meaning)}</span>
         </button>
+        ${paperBookmark(`save/${target}`, saved.has(familiarityKey(word)))}
         ${iconButton('词条操作', `editor-actions/${target}`, 'menu', 'aria-haspopup="dialog"')}
       </article>`;
     }).join(''));
@@ -93,7 +95,8 @@ export async function setupWordEditor(book, rememberWords) {
     cancelPress();
     longPressed = null;
     const row = rowFor(event);
-    if (!event.isPrimary || event.button !== 0 || !row || event.target.closest('.word-light, [aria-haspopup]')) return;
+    if (!event.isPrimary || event.button !== 0 || !row ||
+        event.target.closest('.word-light, [data-paper-bookmark], [aria-haspopup]')) return;
     press = { x: event.clientX, y: event.clientY, timer: setTimeout(() => {
       if (!row.isConnected) return;
       longPressed = row;

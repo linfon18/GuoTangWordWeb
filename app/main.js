@@ -1480,7 +1480,9 @@ async function act(element) {
     }
     if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
+      const rowID = element.closest('.word-editor-row')?.dataset.wordId;
       refreshWordEditor();
+      if (rowID) popPaperMark(main.querySelector(`[data-word-id="${CSS.escape(rowID)}"] .word-light`), true);
       return;
     }
     if (wordShelf) wordShelf.refresh();
@@ -1534,7 +1536,9 @@ async function act(element) {
       }
       if (element.hasAttribute('data-paper-bookmark')) popPaperMark(element);
       if (dialog.open) await wordDetail(word, id);
-      if (!element.closest('.station-paper-word, .ticket-recovered-row')) toast(saved ? '已收进采词簿' : '已移除书签');
+      if (!element.closest('.station-paper-word, .ticket-recovered-row, .word-editor-row')) {
+        toast(saved ? '已收进采词簿' : '已移除书签');
+      }
     } else if (action === 'review-word') {
       const candidate = reviewWords(await books()).find(entry => familiarityKey(entry) === familiarityKey(word));
       await closeWordCard();
