@@ -744,7 +744,9 @@ export async function decodeAndroidBackup(archive) {
     }
     for (const id of list(journal.saved)) {
       const word = ids.get(id);
-      if (word && (book !== 'custom' || !removed.has(id))) saved[wordKey(book, id)] = wordSnapshot(word, book);
+      if (word && !retiredTerms.has(familiarityKey(word)) && (book !== 'custom' || !removed.has(id))) {
+        saved[wordKey(book, id)] = wordSnapshot(word, book);
+      }
     }
     for (const id of list(journal.today)) {
       const word = ids.get(id);

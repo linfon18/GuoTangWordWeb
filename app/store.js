@@ -417,7 +417,8 @@ export function reviewWords(catalog) {
   const priority = new Map([...new Set([state.book, ...catalog.map(book => book.id)])].map((book, index) => [book, index]));
   const words = new Map();
   for (const [key, record] of Object.entries(state.records)) {
-    if (typeof record?.term !== 'string' || !priority.has(record.book) || excluded.get(record.book)?.has(record.id)) continue;
+    if (typeof record?.term !== 'string' || !priority.has(record.book) ||
+        excluded.get(record.book)?.has(record.id) || excluded.get(record.book)?.has(record.sourceId)) continue;
     const term = familiarityKey(record);
     const sharedKey = Object.hasOwn(state.lights, term) ? state.lights[term] : undefined;
     const shared = state.records[sharedKey];

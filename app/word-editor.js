@@ -1,5 +1,5 @@
 import { allWords, json, readLocalPhoto, wordPhonetic } from './data.js';
-import { familiarity, mapStudyDrafts, restore, state, wordKey } from './store.js';
+import { familiarity, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
 import { button, dialog, enc, esc, icon, iconButton, main, onSearch, showDialog } from './ui.js';
 
@@ -50,7 +50,11 @@ export async function setupWordEditor(book, rememberWords) {
 
   function update(reset = false) {
     const removed = new Set(state.bookChanges[book.id]?.removed);
-    matches = rows.filter(word => !removed.has(word.id) && known === (familiarity(word)?.light === 'blue') &&
+    if (book.id === 'custom') {
+      for (const word of state.androidCustom?.retired || []) removed.add(word.id);
+    }
+    matches = rows.filter(word => !removed.has(word.id) && !removed.has(word.sourceId) &&
+      known === (familiarity(word)?.light === 'blue') &&
       (!query || word.term.toLowerCase().includes(query) || (word.meaning || '').includes(query)));
     const previous = region.scrollTop;
     const active = document.activeElement;
@@ -197,7 +201,12 @@ export function editorRemove(book, word) {
     delete updated.results[key];
     return updated;
   });
-  saveChanges(book, { ...edit, removed: [...edit.removed, word.id] }, patch);
+  if (book === 'custom') {
+    removeBookmark(word);
+    restore({ ...state, ...patch });
+  } else {
+    saveChanges(book, { ...edit, removed: [...edit.removed, word.id] }, patch);
+  }
 }
 
 export async function editorPicture(book, id, file) {

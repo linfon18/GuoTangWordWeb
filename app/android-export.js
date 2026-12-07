@@ -220,13 +220,14 @@ async function makeArchive(state, editions) {
     seenCustom.set(personalWordID(word), { word, id });
   }
   const customByID = new Map([...seenCustom.values()].map(({ word, id }) => [id, word]));
-  const retired = [];
+  const retired = new Set();
   for (const word of state.androidCustom?.retired || []) {
     if (customByID.has(word.id)) continue;
     customByID.set(word.id, word);
     retiredCustomIDs.set(personalWordID(word), word.id);
-    retired.push(word.id);
+    retired.add(word.id);
   }
+  for (const id of state.bookChanges.custom?.removed || []) retired.add(idFor('custom', id));
   if (customByID.size) {
     const order = new Set([...(state.androidCustom?.order || []), ...customByID.keys()]);
     const ids = [...order].filter(id => customByID.has(id));
@@ -234,7 +235,7 @@ async function makeArchive(state, editions) {
       const word = customByID.get(id);
       return { ...extra(word, id), ...await completeWordNotes(word) };
     }));
-    changes.custom = { extras, removed: retired };
+    changes.custom = { extras, removed: [...retired].filter(id => customByID.has(id)) };
   }
   for (const word of Object.values(state.saved)) {
     if (ok(word.book) && word.id) journal(word.book).saved.push(idFor(word.book, word.id));
