@@ -190,4 +190,25 @@
 </symbol><symbol id="luggage" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
   <rect x="3" y="7" width="18" height="13" rx="2" />
   <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M8 7v13m8-13v13" />
+</symbol><symbol id="paper-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 9H6L12 4V20L6 15H2Z" fill="currentColor" stroke="none"/>
+  <path d="M15.65677 8.59001A5 5 0 0 1 15.65677 15.40999M18.58218 5.86201A9 9 0 0 1 18.58218 18.13799"/>
+</symbol><symbol id="paper-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="5" width="20" height="14" rx="2"/>
+  <path d="M3 6L12 13L21 6"/>
+</symbol><symbol id="paper-tray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 13L6 6H18L22 13V19H2V13H9L10 15H14L15 13H22"/>
+</symbol><symbol id="paper-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 12H20L13 5"/>
+  <path d="M20 12L13 19"/>
+</symbol><symbol id="paper-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="9"/>
+  <path d="M8 12L11 15L16 9"/>
+</symbol><symbol id="paper-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8.08565 15.71778A7 7.5 0 1 1 15.70943 15.86036"/>
+  <path d="M9 18H15"/>
+  <path d="M10 21H14"/>
+  <path d="M3 3L21 21"/>
+</symbol><symbol id="paper-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M5 9L12 16L19 9"/>
 </symbol></svg>

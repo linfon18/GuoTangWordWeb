@@ -241,13 +241,13 @@ export async function lessonView(lesson, sentence) {
   let content;
   if (!quiz) {
     dock = `<div class="actions">${button('这些词我熟悉，直接测', 'card-quiz')}
-      ${button('记好了', 'card-next', 'arrow-right', 'btn primary')}</div>`;
+      ${button('记好了', 'card-next', 'paper-arrow', 'btn primary')}</div>`;
     content = `${lessonArt(wordCardArt(word))}
       <div class="lesson-card-text"><div class="practice-term"><h1 lang="en">${esc(word.term)}</h1>${pronunciation}</div>
       <div class="lesson-word-notes"><p class="meaning">${esc(meaning)}</p>
-        ${button('听发音', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div>
+        ${button('听发音', 'lesson-audio/term', 'paper-speaker', 'btn practice-listen')}</div>
       ${sentence ? `<blockquote><p lang="en">${esc(sentence.text)}</p><small>${esc(sentence.translation)}</small>
-        ${button('听例句', `lesson-audio/${sentence.type}`, 'volume-2', 'btn practice-listen')}</blockquote>` : ''}</div>`;
+        ${button('听例句', `lesson-audio/${sentence.type}`, 'paper-speaker', 'btn practice-listen')}</blockquote>` : ''}</div>`;
   } else {
     const answered = Boolean(chosen);
     const context = word.context || word.example?.replace(new RegExp(`\\b${word.term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '____');
@@ -276,18 +276,18 @@ export async function lessonView(lesson, sentence) {
         : mode === 'meaning' || flip ? word.term : word.meaning)}</h1>
         ${mode === 'meaning' ? pronunciation : ''}
         ${mode === 'context' && context && word.translation ? `<p class="quiz-context-translation">${esc(word.translation)}</p>` : ''}</div>`;
-    const next = button(answered && !chosen.correct ? '待会儿再试' : '继续', 'quiz-next', 'arrow-right', 'btn primary');
-    const unknown = `<button type="button" data-action="remember/no" aria-label="想不起来，看看答案" class="btn secondary">${icon('lightbulb')}想不起来</button>`;
+    const next = button(answered && !chosen.correct ? '待会儿再试' : '继续', 'quiz-next', 'paper-arrow', 'btn primary');
+    const unknown = `<button type="button" data-action="remember/no" aria-label="想不起来，看看答案" class="btn secondary">${icon('paper-bulb')}想不起来</button>`;
     if (answered) dock = `<div class="actions turn-dock">${next}</div>`;
     else if (!flip) dock = `<div class="actions check-dock">${unknown}${spelling
-      ? `<button type="submit" form="spell-form" class="btn primary" ${hasSpelling(lesson.spelling) ? '' : 'disabled'}>${icon('check')}检查</button>`
-      : `<button type="button" class="btn primary" data-action="check-answer" ${lesson.selection == null ? 'disabled' : ''}>${icon('check')}检查</button>`}</div>`;
+      ? `<button type="submit" form="spell-form" class="btn primary" ${hasSpelling(lesson.spelling) ? '' : 'disabled'}>${icon('paper-check')}检查</button>`
+      : `<button type="button" class="btn primary" data-action="check-answer" ${lesson.selection == null ? 'disabled' : ''}>${icon('paper-check')}检查</button>`}</div>`;
     content = `<div class="quiz">
       ${!answered ? `<div class="quiz-question"><div class="quiz-question-copy">
         <h2 class="quiz-heading">${esc(heading)}</h2><div class="quiz-prompt">${reaction}${prompt}</div></div>
         <div class="quiz-answer-area">
           ${optionsView ? `<div class="quiz-reply${lesson.selection ? ' selected' : ''}" role="status">
-            ${icon('inbox')}<span>${esc(lesson.selection || '选一张回给我')}</span></div>` : ''}
+            ${icon('paper-tray')}<span>${esc(lesson.selection || '选一张回给我')}</span></div>` : ''}
           ${spelling ? `<form id="spell-form" class="actions"><input name="answer" autocomplete="off" autocorrect="off" spellcheck="false"
             inputmode="none" autocapitalize="none" enterkeyhint="done" aria-label="拼写答案" placeholder="点字母拼词" required value="${esc(lesson.spelling)}"></form>
             ${letterTiles(word.term, lesson.spelling || '')}` : ''}
@@ -303,11 +303,11 @@ export async function lessonView(lesson, sentence) {
         <p class="feedback-meaning">${esc(meaning)}</p>
           ${chosen.correct && lesson.streak >= 3 ? `<p class="feedback-streak">连续答对 ${lesson.streak} 道题</p>` : ''}
           ${!chosen.correct ? `<p class="feedback-given">刚才的回答 · ${esc(chosen.value || '想不起来')}</p>` : ''}
-          ${button('听单词', 'lesson-audio/term', 'volume-2', 'btn practice-listen')}</div></div>
+          ${button('听单词', 'lesson-audio/term', 'paper-speaker', 'btn practice-listen')}</div></div>
         ${sentence ? `<section class="quiz-example">${lessonArt(sentence.art)}
           <blockquote><p lang="en">${esc(sentence.text)}</p><small>${esc(sentence.translation)}</small>
-          ${button('听例句', `lesson-audio/${sentence.type}`, 'volume-2', 'btn practice-listen')}</blockquote></section>` : ''}
-        ${!chosen.correct && optionsView ? `<details class="quiz-options-review"><summary>查看本题选项${icon('chevron-right')}</summary>
+          ${button('听例句', `lesson-audio/${sentence.type}`, 'paper-speaker', 'btn practice-listen')}</blockquote></section>` : ''}
+        ${!chosen.correct && optionsView ? `<details class="quiz-options-review"><summary>查看本题选项${icon('paper-down')}</summary>
           <div class="options">${optionsView}</div></details>` : ''}
         ` : ''}</div>`;
   }
@@ -351,7 +351,7 @@ function letterTiles(term, spelling) {
     letters.add(letter);
     if (letters.size === count) break;
   }
-  return `<div class="letter-header"><strong>${icon('mail')} 字母邮票</strong>
+  return `<div class="letter-header"><strong>${icon('paper-mail')} 字母邮票</strong>
     <button type="button" class="btn practice-show-term" data-action="letter-keyboard" aria-label="使用系统键盘">键盘</button>
     ${iconButton('撤回一个字母', 'letter-delete', 'delete', spelling ? '' : 'disabled')}</div>
     <div class="letter-tiles">${[...letters].sort().map(letter =>

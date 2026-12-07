@@ -925,8 +925,7 @@ html:has(.word-turn-overlay) { overflow-x: clip; }
   cursor: pointer; list-style: none; background: var(--panel); color: var(--study-blue); font-weight: 700;
 }
 .quiz-options-review > summary::-webkit-details-marker { display: none; }
-.quiz-options-review > summary .icon { flex: none; width: 16px; height: 16px; transform: rotate(90deg); }
-.quiz-options-review[open] > summary .icon { transform: rotate(-90deg); }
+.quiz-options-review > summary .icon { flex: none; width: 16px; height: 16px; }
 html:has(.quiz-frame) {
   scroll-padding-top: calc(100px + env(safe-area-inset-top));
   scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
@@ -948,6 +947,7 @@ main[data-study-keyboard] .portrait-lesson.has-dock { padding-bottom: calc(76px 
 .practice-dock .check-dock .secondary { background: var(--sand); border-color: transparent; }
 .practice-dock .turn-dock .primary, .practice-dock.learn-dock .primary { justify-content: space-between; padding-inline: 20px; }
 .practice-dock .primary .icon { width: 20px; height: 20px; }
+.practice-dock .turn-dock .primary .icon, .practice-dock.learn-dock .primary .icon { width: 21px; height: 21px; }
 .practice-dock .turn-dock .primary .icon, .practice-dock.learn-dock .primary .icon { order: 2; }
 .practice-dock.learn-dock .actions { display: flex; flex-direction: column; gap: 0; align-items: stretch; }
 .practice-dock.learn-dock .secondary { border: 0; min-height: 44px; }
@@ -955,6 +955,8 @@ main[data-study-keyboard] .portrait-lesson.has-dock { padding-bottom: calc(76px 
 .practice-dock .primary:disabled { opacity: .72; cursor: default; }
 .portrait-lesson .practice-listen, .portrait-lesson .practice-show-term { min-height: 48px; border: 0; border-radius: 28px; padding: 8px 10px; font-size: 15px; }
 .portrait-lesson .practice-listen { color: var(--study-blue); background: var(--blue); }
+.portrait-lesson .practice-listen > .icon { width: 18px; height: 18px; }
+.portrait-lesson .quiz-reply > .icon { width: 19px; height: 19px; }
 .portrait-lesson .practice-show-term { color: var(--ink); background: var(--sand); }
 .study-voice-wave { display: grid; grid-template-columns: repeat(11, 1fr); place-items: center; flex: 0 0 21px; width: 21px; height: 28px; }
 .study-voice-wave i { display: block; width: .88px; height: var(--bar-height); border-radius: 1px; background: currentColor; }
