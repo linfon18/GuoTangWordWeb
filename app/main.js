@@ -233,6 +233,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopTicketList = undefined;
   wordCatalog?.stop();
   wordCatalog = null;
+  wordShelf?.stop();
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   const version = ++renderVersion;
@@ -1478,6 +1479,19 @@ async function act(element) {
       await updated;
       return;
     }
+    if (wordShelf) {
+      const holder = document.createElement('template');
+      holder.innerHTML = lightPicker(word, id, kind, true);
+      const marker = holder.content.firstElementChild;
+      const focused = document.activeElement === element;
+      for (const animation of element.querySelector('svg')?.getAnimations() || []) animation.cancel();
+      element.replaceWith(marker);
+      if (focused) marker.focus({ preventScroll: true });
+      const updated = wordShelf.afterMark(word, marker, popPaperMark(marker, true));
+      if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
+      await updated;
+      return;
+    }
     if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
       const rowID = element.closest('.word-editor-row')?.dataset.wordId;
@@ -1485,9 +1499,7 @@ async function act(element) {
       if (rowID) popPaperMark(main.querySelector(`[data-word-id="${CSS.escape(rowID)}"] .word-light`), true);
       return;
     }
-    if (wordShelf) wordShelf.refresh();
     if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, page === 'review');
-    else if (wordShelf) return;
     else if (main.querySelector('#familiarity')?.value) main.querySelector('#familiarity').dispatchEvent(new Event('change'));
     else if (element.isConnected) {
       const restoreFocus = document.activeElement === element;
@@ -1517,16 +1529,6 @@ async function act(element) {
     else if (action === 'save') {
       const saved = toggleSaved(word, id);
       playCue(saved ? 'bookmark-in' : 'bookmark-out');
-      if (wordShelf) {
-        if (id === 'custom' && !saved) await render(true);
-        else {
-          wordShelf.refresh();
-          if (element.hasAttribute('data-paper-bookmark')) {
-            popPaperMark(main.querySelector(`[data-action="${CSS.escape(element.dataset.action)}"]`));
-          }
-        }
-        return;
-      }
       for (const control of document.querySelectorAll('button[aria-pressed]')) {
         if (control.dataset.action !== element.dataset.action) continue;
         control.setAttribute('aria-pressed', String(saved));
@@ -1534,7 +1536,19 @@ async function act(element) {
         control.setAttribute('aria-label', label);
         control.title = label;
       }
-      if (element.hasAttribute('data-paper-bookmark')) popPaperMark(element);
+      const animation = element.hasAttribute('data-paper-bookmark') ? popPaperMark(element) : null;
+      if (wordShelf) {
+        const shelf = wordShelf;
+        if (id === 'custom' && !saved) {
+          try {
+            await animation?.finished;
+          } catch {
+            return;
+          }
+          if (wordShelf === shelf && element.isConnected) await render(true);
+        } else await shelf.afterMark(word, element, animation);
+        return;
+      }
       if (dialog.open) await wordDetail(word, id);
       if (!element.closest('.station-paper-word, .ticket-recovered-row, .word-editor-row')) {
         toast(saved ? '已收进采词簿' : '已移除书签');

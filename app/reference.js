@@ -79,8 +79,12 @@ async function setupWordShelf(book, showWords) {
   let bookmarks = new Set();
   let matches = [];
   let offset = 0;
+  const stopMarks = () => {
+    for (const animation of region.getAnimations({ subtree: true })) animation.cancel();
+  };
   function appendRows() {
     const batch = matches.slice(offset, offset + 60);
+    bookmarks = bookmarkedTerms();
     offset += batch.length;
     region.insertAdjacentHTML('beforeend', batch.map(word => {
       const id = `${book.id}/${enc(word.id)}`;
@@ -115,6 +119,7 @@ async function setupWordShelf(book, showWords) {
     const previous = region.scrollTop;
     const active = region.contains(document.activeElement) ? document.activeElement : null;
     const loaded = reset ? 60 : offset;
+    stopMarks();
     region.replaceChildren();
     offset = 0;
     while (offset < Math.min(loaded, matches.length)) appendRows();
@@ -142,7 +147,19 @@ async function setupWordShelf(book, showWords) {
   const cardDue = word => state.records[wordKey(book.id, word.id)]?.legacyCard?.due || 0;
   return {
     book: book.id,
-    refresh: () => update(false),
+    stop: stopMarks,
+    async afterMark(word, control, animation) {
+      if (shelfFilter === 'all') return;
+      try {
+        await animation?.finished;
+      } catch {
+        return;
+      }
+      if (!region.isConnected || !control.isConnected) return;
+      const excluded = shelfFilter === 'saved' ? !bookmarkedTerms().has(familiarityKey(word)) :
+        shelfFilter === 'difficult' && familiarity(word)?.light !== 'red';
+      if (excluded) update(false);
+    },
     setTier(tier) {
       if (!shelfTiers[book.id]?.some(([id]) => id === tier)) return;
       shelfTier = tier;
