@@ -62,6 +62,7 @@ export async function setupWordEditor(book, rememberWords) {
     const active = document.activeElement;
     const id = active.closest('.word-editor-row')?.dataset.wordId;
     const loaded = reset ? 60 : Math.max(60, offset);
+    for (const animation of region.getAnimations({ subtree: true })) animation.cancel();
     region.replaceChildren();
     offset = 0;
     while (offset < Math.min(loaded, matches.length)) appendRows();
@@ -121,7 +122,11 @@ export async function setupWordEditor(book, rememberWords) {
     showActions(row);
   });
   update();
-  return update;
+  return word => {
+    if (word && known === (familiarity(word)?.light === 'blue')) return false;
+    update();
+    return true;
+  };
 }
 
 function changesFor(book) {

@@ -234,6 +234,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   wordCatalog?.stop();
   wordCatalog = null;
   wordShelf?.stop();
+  for (const animation of main.querySelector('.word-editor-list')?.getAnimations({ subtree: true }) || []) animation.cancel();
   cancelArtSchedule?.();
   cancelArtSchedule = null;
   const version = ++renderVersion;
@@ -1492,13 +1493,21 @@ async function act(element) {
       await updated;
       return;
     }
-    if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (refreshWordEditor) {
-      const rowID = element.closest('.word-editor-row')?.dataset.wordId;
-      refreshWordEditor();
-      if (rowID) popPaperMark(main.querySelector(`[data-word-id="${CSS.escape(rowID)}"] .word-light`), true);
+      if (!refreshWordEditor(word)) {
+        const holder = document.createElement('template');
+        holder.innerHTML = lightPicker(word, id, kind, true);
+        const marker = holder.content.firstElementChild;
+        const focused = document.activeElement === element;
+        for (const animation of element.querySelector('svg')?.getAnimations() || []) animation.cancel();
+        element.replaceWith(marker);
+        if (focused) marker.focus({ preventScroll: true });
+        popPaperMark(marker, true);
+      }
+      if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
       return;
     }
+    if (kind === 'blue') await awardForWord({ ...word, book: id }).catch(console.error);
     if (dialog.open && dialog.querySelector('.detail-card')) await wordDetail(word, id, page === 'review');
     else if (main.querySelector('#familiarity')?.value) main.querySelector('#familiarity').dispatchEvent(new Event('change'));
     else if (element.isConnected) {
