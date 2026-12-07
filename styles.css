@@ -1078,7 +1078,7 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
   .portrait-lesson { max-width: none; }
   .portrait-lesson .lesson-body { max-width: 600px; margin-inline: auto; }
   .portrait-lesson .lesson-card { border-radius: 18px; background: var(--study-card, var(--panel)); }
-  .portrait-lesson .lesson-card img { max-height: none; }
+  .portrait-lesson :is(.lesson-card, .quiz-example) img { max-height: none; }
   .portrait-lesson .practice-term h1 {
     font: 850 34px/41px ui-rounded, system-ui, sans-serif;
     overflow-wrap: anywhere;
