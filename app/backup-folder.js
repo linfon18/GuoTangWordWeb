@@ -50,7 +50,12 @@ export async function backupStatus() {
 export async function chooseBackupDestination() {
   const folder = typeof window.showDirectoryPicker === 'function'
     ? await window.showDirectoryPicker(pickerOptions) : null;
-  return runBackupOperation(async () => put(await writeBackup({ folder, auto: true }, true)));
+  return runBackupOperation(async () => {
+    const previous = await read();
+    const sameFolder = folder && previous?.folder && await folder.isSameEntry(previous.folder);
+    const destination = sameFolder ? { ...previous, folder } : { folder, auto: true };
+    await put(await writeBackup(destination, true));
+  });
 }
 
 export function setAutomaticBackup(auto) {
@@ -65,9 +70,11 @@ async function writeBackup(destination, manual) {
   const snapshot = await file.text();
   if (!manual && snapshot === destination.snapshot && !destination.error) return null;
   const { folder } = destination;
+  const slot = destination.slot === 0 ? 1 : 0;
+  const activeFile = `果糖旅行存档-${slot === 0 ? 'A' : 'B'}.json`;
   if (folder) {
     if (await folder.queryPermission(pickerOptions) !== 'granted') throw new Error('请重新选择备份文件夹');
-    const target = await folder.getFileHandle(automaticFileName, { create: true });
+    const target = await folder.getFileHandle(activeFile, { create: true });
     const writable = await target.createWritable();
     try {
       await writable.write(file);
@@ -76,8 +83,10 @@ async function writeBackup(destination, manual) {
       await writable.abort().catch(() => {});
       throw error;
     }
+    const written = await target.getFile();
+    if (written.size !== file.size || await written.text() !== snapshot) throw new Error('备份写入后校验失败');
   }
-  return { ...destination, last: Date.now(), error: '', snapshot };
+  return { ...destination, last: Date.now(), error: '', snapshot, slot, activeFile };
 }
 
 export function backupNow(manual) {
@@ -99,7 +108,7 @@ export async function readLatestBackup() {
   const destination = await read();
   if (!destination?.last) return null;
   if (!destination.folder) return destination.snapshot;
-  const target = await destination.folder.getFileHandle(automaticFileName);
+  const target = await destination.folder.getFileHandle(destination.activeFile || automaticFileName);
   const file = await target.getFile();
   if (file.size > 25000000) throw new Error('存档超过 25 MB');
   return file.text();
