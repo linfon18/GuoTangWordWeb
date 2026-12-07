@@ -16,7 +16,7 @@ let shelfEntry;
 
 const shelfOrigins = ['map', 'tools', 'catalog'];
 
-function portraitWordShelf(book, origin) {
+function wordShelfView(book, origin) {
   const entry = `${book.id}/${origin || ''}`;
   if (document.body.dataset.page !== 'words' || shelfEntry !== entry) {
     shelfEntry = entry;
@@ -43,7 +43,7 @@ function portraitWordShelf(book, origin) {
 
 export async function referenceView(mode, book, origin) {
   const heading = { words: '随身词册', dictionary: '图解词典', custom: '我的采词簿', curriculum: '课标词表', tools: '旅行手册' }[mode];
-  if (mode === 'words' && portraitMap.matches) return portraitWordShelf(book, origin);
+  if (mode === 'words') return wordShelfView(book, origin);
   if (mode === 'tools') {
     return `${title(heading)}<div class="manual-links">
       ${link('图解词典', 'dictionary', 'search', 'btn secondary')}

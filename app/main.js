@@ -1504,7 +1504,7 @@ async function act(element) {
   } else if (['word', 'speak', 'save', 'review-word', 'remove'].includes(action)) {
     if (action === 'review-word' && route()[0] !== 'review') return;
     const page = route()[0];
-    const paper = ['station', 'word-editor'].includes(page) || Boolean(element.closest('.calendar-word'));
+    const paper = ['station', 'word-editor', 'words'].includes(page) || Boolean(element.closest('.calendar-word'));
     if (action === 'word') {
       playCue(portraitMap.matches || paper || ['book', 'review'].includes(page) ? 'paper-open' : 'choice-tap');
     }
@@ -1989,7 +1989,7 @@ window.addEventListener('pagehide', event => {
 });
 portraitMap.addEventListener('change', () => {
   const [page] = route();
-  if (['map', 'review', 'settings', 'words'].includes(page)) {
+  if (['map', 'review', 'settings'].includes(page)) {
     render();
   }
 });
