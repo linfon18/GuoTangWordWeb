@@ -133,7 +133,7 @@ function saveChanges(book, changes, patch = {}) {
 }
 
 export function editorAdd(book) {
-  showDialog('采一个词', `<form id="editor-add" class="form" data-book="${esc(book)}">
+  showDialog('采一个词', `<form id="editor-add" class="form" data-book="${esc(book)}" novalidate>
     <input name="term" lang="en" placeholder="英语单词" aria-label="英语单词" required>
     <input name="meaning" placeholder="中文释义" aria-label="中文释义" required>
     <input name="example" lang="en" placeholder="英文例句" aria-label="英文例句">
