@@ -831,7 +831,8 @@ html:has(.word-turn-overlay) { overflow-x: clip; }
   max-height: 355px; width: 100%; height: auto; aspect-ratio: auto 3 / 2;
   object-fit: contain; border-radius: 0; background: transparent;
 }
-.practice-term { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
+.practice-term { display: flex; align-items: baseline; gap: 2px 9px; min-width: 0; }
+.practice-term > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .practice-term h1 { font: 700 34px/1.1 var(--sans, system-ui); }
 .practice-term .phonetic { margin: 0; }
 .lesson-word-notes { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; margin-top: 10px; }
@@ -899,9 +900,10 @@ html:has(.word-turn-overlay) { overflow-x: clip; }
 .portrait-lesson .feedback .quiz-reaction { width: 76px; height: 76px; }
 .portrait-lesson .feedback.right { background: var(--ink); color: var(--panel); }
 .portrait-lesson .feedback.wrong { background: var(--study-wrong); color: var(--ink); }
-.portrait-lesson .feedback > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
-.feedback-term { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; min-width: 0; }
+.portrait-lesson .feedback > div { display: grid; flex: 1; gap: 8px; justify-items: start; min-width: 0; }
+.feedback-term { display: flex; width: 100%; align-items: baseline; gap: 2px 9px; min-width: 0; }
 .feedback-term > * { min-width: 0; }
+.portrait-lesson :is(.practice-term, .feedback-term).phonetic-title-stacked { flex-direction: column; align-items: flex-start; gap: 2px; }
 .portrait-lesson .feedback h2 { font: 850 28px/35px ui-rounded, system-ui, sans-serif; }
 .portrait-lesson .feedback .phonetic { color: var(--study-ipa); font-size: 15px; line-height: 19px; }
 .portrait-lesson .feedback.right .phonetic { color: var(--study-ipa-inverse); }

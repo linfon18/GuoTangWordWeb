@@ -2,7 +2,7 @@ import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStu
   markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordsAt, wordCardArt } from './data.js';
-import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, link, main, showDialog, toast } from './ui.js';
+import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, layoutPhoneticTitle, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { setupDock } from './dock.js';
@@ -64,6 +64,7 @@ let pocketScroll;
 let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
+let stopLessonTitle;
 let pendingArtPreload;
 let cancelArtSchedule;
 let turningWord;
@@ -161,6 +162,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
+  stopLessonTitle?.();
+  stopLessonTitle = undefined;
   stopGuide?.();
   stopGuide = undefined;
   stopBookTurn?.();
@@ -352,6 +355,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         markup = view.markup;
         setup = () => {
           view.setupMeaning?.(main);
+          stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
           scheduleLessonVoice(lesson, sentence);
@@ -1963,6 +1967,8 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopLessonTitle?.();
+  stopLessonTitle = undefined;
   stopBookTurn?.();
   clearMilestone();
   stopTicketFlight?.();
@@ -1984,6 +1990,10 @@ window.addEventListener('pagehide', () => {
 });
 window.addEventListener('pageshow', event => {
   const [page, view] = route();
+  if (event.persisted && page === 'study') {
+    stopLessonTitle?.();
+    stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
+  }
   if (event.persisted && (page === 'catalog' || (page === 'journal' && ['album', 'tickets'].includes(view)))) render(true);
 });
 window.addEventListener('resize', () => {

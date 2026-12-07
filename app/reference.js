@@ -1,7 +1,7 @@
 import { bookmarkedTerms, draftChapter, mapStationDraft, state, save, familiarity, familiarityKey, wordKey } from './store.js';
 import { allWords, books, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
-import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, link, main, onSearch, paperBookmark, search, showDialog, title } from './ui.js';
+import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, layoutPhoneticTitle, link, main, onSearch, paperBookmark, search, showDialog, title } from './ui.js';
 import { collectedTickets, ticketWidgetFace } from './tickets.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
@@ -217,36 +217,7 @@ let stopWordCardTitle;
 
 function layoutWordCardTitle() {
   stopWordCardTitle?.();
-  const title = dialog.querySelector('.word-card-header > div');
-  const term = title.querySelector('h2');
-  const phonetic = title.querySelector('.phonetic');
-  if (!phonetic) return;
-  const context = document.createElement('canvas').getContext('2d');
-  const textWidth = element => {
-    const style = getComputedStyle(element);
-    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    return context.measureText(element.textContent).width;
-  };
-  const update = () => {
-    if (stopWordCardTitle !== stop) return;
-    if (!dialog.open || !title.isConnected) {
-      stop();
-      return;
-    }
-    // Phonetics.title reserves 12dp before choosing a horizontal title.
-    title.classList.toggle('word-card-title-stacked', textWidth(term) + textWidth(phonetic) + 12 > title.clientWidth);
-  };
-  const observer = new ResizeObserver(update);
-  const stop = () => {
-    observer.disconnect();
-    if (stopWordCardTitle === stop) stopWordCardTitle = undefined;
-  };
-  stopWordCardTitle = stop;
-  observer.observe(title);
-  document.fonts.ready.then(() => {
-    if (stopWordCardTitle === stop) update();
-  });
-  update();
+  stopWordCardTitle = layoutPhoneticTitle(dialog.querySelector('.word-card-header > div'), 'word-card-title-stacked');
 }
 
 dialog.addEventListener('close', () => {

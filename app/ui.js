@@ -75,6 +75,34 @@ export const empty = (name, heading, action = '') =>
   `<div class="empty">${icon(name)}<h2>${esc(heading)}</h2>${action}</div>`;
 export const search = (placeholder, value = '') => `<label class="search">${icon('search')}<input type="search" id="search" aria-label="${esc(placeholder)}" placeholder="${esc(placeholder)}" value="${esc(value)}"></label>`;
 
+export function layoutPhoneticTitle(title, stackedClass = 'phonetic-title-stacked') {
+  const term = title?.querySelector('h1, h2');
+  const phonetic = title?.querySelector('.phonetic');
+  if (!term || !phonetic) return () => {};
+  const context = document.createElement('canvas').getContext('2d');
+  const textWidth = element => {
+    const style = getComputedStyle(element);
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    return context.measureText(element.textContent).width;
+  };
+  let active = true;
+  const stop = () => {
+    active = false;
+    observer.disconnect();
+  };
+  const update = () => {
+    if (!active) return;
+    if (!title.isConnected) return stop();
+    // Phonetics.title reserves 12dp before choosing a horizontal title.
+    title.classList.toggle(stackedClass, textWidth(term) + textWidth(phonetic) + 12 > title.clientWidth);
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(title);
+  document.fonts.ready.then(update);
+  update();
+  return stop;
+}
+
 let timer;
 export function toast(message) {
   const notice = document.querySelector('#toast');
