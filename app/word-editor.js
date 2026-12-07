@@ -1,5 +1,5 @@
-import { allWords, json, readLocalPhoto, wordPhonetic } from './data.js';
-import { familiarity, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
+import { allWords, json, personalWordID, readLocalPhoto, wordPhonetic } from './data.js';
+import { familiarity, familiarityKey, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
 import { button, dialog, enc, esc, icon, iconButton, main, onSearch, showDialog } from './ui.js';
 
@@ -170,7 +170,7 @@ export async function editorSave(form) {
 
 export function editorActions(book, word) {
   const target = `${book}/${enc(word.id)}`;
-  const picture = changesFor(book).extras.some(entry => entry.id === word.id);
+  const picture = (word.sourceId || word.id).startsWith('user-');
   showDialog(word.term, `<div class="word-editor-menu">
     ${button('从本书移除', `editor-confirm/${target}`, '')}
     ${picture ? button('更换配图', `editor-picture/${target}`, '') : ''}
@@ -209,23 +209,45 @@ export function editorRemove(book, word) {
   }
 }
 
+function editablePictureWord(book, id) {
+  const word = book === 'custom'
+    ? [...Object.values(state.saved), ...Object.values(state.custom)].reverse()
+      .find(entry => personalWordID(entry) === id)
+    : changesFor(book).extras.find(entry => entry.id === id);
+  return (word?.sourceId || word?.id)?.startsWith('user-') ? word : undefined;
+}
+
 export async function editorPicture(book, id, file) {
-  if (!file || book !== state.book || !changesFor(book).extras.some(word => word.id === id)) return false;
+  const word = editablePictureWord(book, id);
+  if (!file || book !== state.book || !word) return false;
   const src = await readLocalPhoto(file, 1100);
+  if (book !== state.book || editablePictureWord(book, id) !== word) return false;
   const edit = changesFor(book);
-  const word = edit.extras.find(entry => entry.id === id);
-  if (!word || book !== state.book) return false;
-  const art = word.art?.startsWith('drawing-') ? word.art : `drawing-${crypto.randomUUID()}`;
+  const art = `drawing-${crypto.randomUUID()}`;
   const extras = edit.extras.map(entry => entry.id === id ? { ...entry, art } : entry);
+  const matches = entry => entry.book === book && entry.id === id;
   const patch = {
     pictures: { ...state.pictures, [art]: src },
-    ...mapStudyDrafts(state, draft => draft?.queue.some(entry => entry.book === book && entry.id === id)
-      ? { ...draft, queue: draft.queue.map(entry => entry.book === book && entry.id === id ? { ...entry, art } : entry) } : draft)
+    ...mapStudyDrafts(state, draft => {
+      if (!draft || (!draft.queue.some(matches) && !draft.receiptWords?.some(matches))) return draft;
+      const update = entry => matches(entry) ? { ...entry, art } : entry;
+      return { ...draft, queue: draft.queue.map(update),
+        ...(draft.receiptWords ? { receiptWords: draft.receiptWords.map(update) } : {}) };
+    })
   };
   const key = wordKey(book, id);
   for (const collection of ['records', 'saved']) {
     if (state[collection][key]) patch[collection] = { ...state[collection], [key]: { ...state[collection][key], art } };
   }
-  saveChanges(book, { ...edit, extras }, patch);
+  const term = familiarityKey(word);
+  if (book === 'custom') {
+    patch.custom = { ...state.custom, [term]: { ...word, book, sourceBook: word.sourceBook || word.book, art } };
+    restore({ ...state, ...patch });
+  } else {
+    if (state.saved[key] && !Object.hasOwn(state.custom, term)) {
+      patch.custom = { ...state.custom, [term]: { ...state.saved[key], book: 'custom', sourceBook: book } };
+    }
+    saveChanges(book, { ...edit, extras }, patch);
+  }
   return true;
 }
