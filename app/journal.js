@@ -271,14 +271,16 @@ export function journalView(tab, selection) {
     ${title('最近收藏', `连续学习 ${streak()} 天`)}${links}${content}`;
 }
 
+const settingsChevron = '<span class="settings-chevron" aria-hidden="true">  ›</span>';
+
 function reviewGoalRow(goal) {
   return `<button class="settings-row" type="button" data-action="review-goal">
-    <span>每日复习目标</span><span><span data-review-goal-value>${esc(goal)} 个词</span> ${icon('chevron-right')}</span></button>`;
+    <span>每日复习目标</span><span><span data-review-goal-value>${esc(goal)} 个词</span>${settingsChevron}</span></button>`;
 }
 
 function settingsAction(label, name, value = '') {
   return `<button class="settings-row" type="button" data-action="${name}">
-    <span>${label}</span><span><span data-setting-value>${esc(value)}</span> ${icon('chevron-right')}</span></button>`;
+    <span>${label}</span><span><span data-setting-value>${esc(value)}</span>${settingsChevron}</span></button>`;
 }
 
 function readingRateRow(rate) {
@@ -287,10 +289,18 @@ function readingRateRow(rate) {
 
 function settingsPassport() {
   return `<div class="settings-passport">
-    <button class="passport-avatar" type="button" data-action="settings-avatar" title="更换头像" aria-label="更换头像">${art(playerAvatar())}</button>
+    <svg class="passport-outline" aria-hidden="true"><rect x="5.5" y="5.5" rx="16"/></svg>
+    <button class="passport-avatar" type="button" data-action="settings-avatar" title="更换头像" aria-label="更换头像">${art(playerAvatar())}
+      <svg class="passport-avatar-ring" viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r="29.5"/><circle cx="30" cy="30" r="26.5" stroke-dasharray="2 2"/>
+      </svg>
+    </button>
     <div class="passport-name"><span>旅人证</span><strong>${esc(state.settings.name)}</strong></div>
-    ${iconButton('编辑旅人名称', 'settings-name', 'pencil')}
-    <span class="passport-mark" aria-hidden="true"></span>
+    <button class="passport-edit" type="button" data-action="settings-name" title="编辑旅人名称" aria-label="编辑旅人名称"><span aria-hidden="true">✎</span></button>
+    <svg class="passport-mark" viewBox="0 0 14 44" aria-hidden="true">
+      <circle cx="7" cy="13" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      ${[3, 5, 8, 11, 13].map(offset => `<rect x="3" y="${22 + offset}" width="8" height="1"/>`).join('')}
+    </svg>
   </div>`;
 }
 
@@ -315,18 +325,18 @@ export function settingsView(offline, book, needsVoice, origin) {
   const toggle = (label, name, checked) => `<label class="settings-row">
     <span>${label}</span><input name="${name}" type="checkbox" role="switch" ${checked ? 'checked' : ''}></label>`;
   const section = (group, label, glyph, markup) =>
-    `<section class="settings-${group}"><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
+    `<section class="settings-${group}"><h2>${esc(glyph)}  ${label}</h2>${markup}</section>`;
   return `<div class="settings-paper">
     <header class="check-in-header">${glassBack(origin.replace(/^#/, ''))}<h1>设置</h1></header>
     ${settingsPassport()}
     <div class="settings-sheet">
-      ${section('appearance', '外观', 'sun', settingsAppearance())}
-      ${section('learning', '学习', 'book-open', `
-        <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款 ${icon('chevron-right')}</span></a>
+      ${section('appearance', '外观', '☀', settingsAppearance())}
+      ${section('learning', '学习', '▣', `
+        <a class="settings-row" href="#widgets"><span>桌面小组件</span><span>8 款${settingsChevron}</span></a>
         ${settingsAction('当前词书', 'settings-books', book.label)}
         ${reviewGoalRow(goal)}
         ${toggle('显示音标', 'phonetics', phonetics !== false)}`)}
-      ${section('sound', '声音与动效', 'volume-2', `
+      ${section('sound', '声音与动效', '♫', `
         ${toggle('认词时自动朗读', 'autoplay', autoplay)}
         ${toggle('自动播放例句', 'sentences', sentences !== false)}
         ${toggle('交互与答题音效', 'effects', effects !== false)}
@@ -334,13 +344,13 @@ export function settingsView(offline, book, needsVoice, origin) {
         ${readingRateRow(rate)}
         ${settingsAction('声线试听', 'voice-samples')}
         ${toggle('减弱动画', 'reduceMotion', reduceMotion)}`)}
-      ${section('manual', '旅行手册', 'compass', `
+      ${section('manual', '旅行手册', '▤', `
         ${settingsAction('使用帮助', 'guide-open')}
-        <a class="settings-row" href="#transfer"><span>存档备份与转移</span>${icon('chevron-right')}</a>`)}
-      ${section('feedback', '问题反馈', 'mail', `
-        <a class="settings-row" href="${feedbackMailto}" data-action="settings-feedback"><span>发送反馈邮件</span>${icon('chevron-right')}</a>`)}
-      ${section('offline', '离线词书', 'download', `
-        <a class="settings-row" href="#books"><span>前往书架</span><span>${icon('chevron-right')}</span></a>
+        <a class="settings-row" href="#transfer"><span>存档备份与转移</span><span>${settingsChevron}</span></a>`)}
+      ${section('feedback', '问题反馈', '✉', `
+        <a class="settings-row" href="${feedbackMailto}" data-action="settings-feedback"><span>发送反馈邮件</span><span>${settingsChevron}</span></a>`)}
+      ${section('offline', '离线词书', '↓', `
+        <a class="settings-row" href="#books"><span>前往书架</span><span>${settingsChevron}</span></a>
         ${settingsAction(offline.includes('all') ? '更新完整词库' : '下载完整词库', 'offline/all',
           offline.includes('all') ? '已下载' : offline.length ? `已下载 ${offline.length} 本` : '')}
         ${book.id !== 'custom' ? settingsAction(offline.includes('all') || offline.includes(book.id) ? '更新当前词书' : '下载当前词书', `offline/${book.id}`, book.label) : ''}

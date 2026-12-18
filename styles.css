@@ -1564,7 +1564,10 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
   #navigation[data-dock] .icon { width: 21px; height: 21px; }
   body[data-page="books"] main { max-width: 640px; padding: calc(16px + env(safe-area-inset-top)) 20px calc(84px + env(safe-area-inset-bottom)); }
   body[data-page="journal"] main { padding: calc(16px + env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom)); }
-  body[data-page="settings"] main { max-width: 640px; padding-top: calc(12px + env(safe-area-inset-top)); }
+  body[data-page="settings"] main {
+    max-width: 640px;
+    padding: calc(10px + env(safe-area-inset-top)) 20px calc(10px + env(safe-area-inset-bottom));
+  }
   .book-shelf-view h1 { font-size: 34px; }
   .book-shelf-view .page-title { margin-bottom: 18px; }
   .book-shelf-view .page-title .btn {
@@ -2620,7 +2623,8 @@ body[data-page="word-editor"] {
   .word-editor-row [aria-haspopup] { position: absolute; opacity: 0; pointer-events: none; }
   .word-editor-row [aria-haspopup]:focus-visible { position: static; opacity: 1; pointer-events: auto; }
 }
-.settings-paper .check-in-header { margin-bottom: 15px; }
+.settings-paper .check-in-header { min-height: 44px; margin-bottom: 15px; }
+.settings-paper .check-in-header h1 { line-height: 19px; }
 .icon-sprite { position: absolute; overflow: hidden; pointer-events: none; }
 .transfer-view { max-width: 680px; margin-inline: auto; }
 .transfer-content { display: grid; gap: 18px; align-items: start; }
@@ -2672,35 +2676,35 @@ body[data-page="word-editor"] {
   background: linear-gradient(to bottom right, var(--goal-tint), var(--passport-paper)); color: var(--goal-ink);
   box-shadow: 0 1px 3px #0002;
 }
-.settings-passport::before {
-  content: ""; position: absolute; inset: 5px; border: 1px dashed var(--goal-blue); border-radius: 16px;
-  opacity: .29; pointer-events: none;
+.passport-outline {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none;
+}
+.passport-outline rect {
+  width: calc(100% - 11px); height: calc(100% - 11px); fill: none;
+  stroke: var(--goal-blue); stroke-opacity: .290196; stroke-width: 1px; stroke-dasharray: 3px 3px;
 }
 .settings-passport .passport-avatar {
   position: relative; display: grid; place-items: center; flex: 0 0 60px; width: 60px; height: 60px; padding: 0;
-  margin-right: 14px; border: 1px solid var(--goal-blue); border-radius: 50%; background: #fff; transform: rotate(-7deg);
+  margin-right: 14px; border: 0; border-radius: 50%; background: #fff; transform: rotate(-7deg);
 }
-.passport-avatar::before {
-  content: ""; position: absolute; inset: 2px; border: 1px dashed var(--goal-blue); border-radius: 50%; pointer-events: none;
+.passport-avatar-ring {
+  position: absolute; inset: 0; width: 60px; height: 60px; fill: none;
+  stroke: var(--goal-blue); stroke-width: 1px; pointer-events: none;
 }
 .passport-avatar img { width: 46px; height: 46px; object-fit: cover; border-radius: 50%; }
 .passport-name { flex: 1; min-width: 0; }
-.passport-name span { display: block; margin-bottom: 5px; color: var(--goal-blue); font-size: 12px; font-weight: 700; }
+.passport-name span { display: block; margin-bottom: 5px; color: var(--goal-blue); font-size: 12px; line-height: 16px; font-weight: 700; }
 .passport-mark {
-  position: relative; width: 14px; height: 44px; flex: 0 0 14px; color: var(--goal-blue); opacity: .6;
-}
-.passport-mark::before {
-  content: ""; position: absolute; top: 10px; left: 4px; width: 6px; height: 6px; border: 1.5px solid; border-radius: 50%;
-}
-.passport-mark::after {
-  content: ""; position: absolute; top: 25px; left: 3px; width: 8px; height: 1px; background: currentColor;
-  box-shadow: 0 2px currentColor, 0 5px currentColor, 0 8px currentColor, 0 10px currentColor;
+  width: 14px; height: 44px; flex: 0 0 14px; fill: currentColor; color: var(--goal-blue); opacity: .6;
 }
 .passport-name strong {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: 22px; font-weight: 750; overflow-wrap: anywhere;
+  font-size: 22px; line-height: 27px; font-weight: 700; overflow-wrap: anywhere;
 }
-.settings-passport .icon-btn { color: inherit; }
+.passport-edit {
+  flex: none; min-height: 46px; padding: 7px 14px; border: 0; border-radius: 36px;
+  color: inherit; background: transparent; font-size: 15px; line-height: 19px; font-weight: 700;
+}
 .travel-sheet[data-view="passport-name"][open] {
   top: var(--passport-viewport-top, 0px); bottom: auto; height: var(--passport-viewport-height, 100%);
 }
@@ -2725,46 +2729,58 @@ body[data-page="word-editor"] {
   --settings-orange: #fd893f;
   --settings-red: #b22c3a;
   --settings-track: #c9c9cd;
-  margin-top: 17px; border: 1px solid var(--stroke); border-radius: 8px; background: var(--panel);
+  --settings-paper: #fff; --settings-margin: #eac8c3;
+  --settings-rule: calc(1px / var(--art-pixel-ratio, 1));
+  margin-top: 17px; padding-block: 3px; border: 0; border-radius: 15px;
+  background: linear-gradient(to right, transparent 17px, var(--settings-margin) 17px, var(--settings-margin) 18px, transparent 18px), var(--settings-paper);
+  box-shadow: inset 0 0 0 1px var(--stroke); overflow: hidden;
 }
 :root[data-theme="dark"] .settings-sheet {
   --settings-orange: #ff9d63; --settings-red: #ff9aa4; --settings-track: #606064;
+  --settings-paper: #1d1d1d; --settings-margin: #604345;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] .settings-sheet {
     --settings-orange: #ff9d63; --settings-red: #ff9aa4; --settings-track: #606064;
+    --settings-paper: #1d1d1d; --settings-margin: #604345;
   }
 }
 .settings-sheet section {
   min-width: 0;
   padding: 14px 15px 10px 28px;
-  background: linear-gradient(to right, transparent 17px, var(--stroke) 17px, var(--stroke) 18px, transparent 18px);
 }
-.settings-sheet section + section { border-top: 1px solid var(--stroke); }
+.settings-sheet section + section { position: relative; padding-top: calc(14px + var(--settings-rule)); }
+.settings-sheet section + section::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: var(--settings-rule); background: var(--stroke);
+}
 .settings-sheet h2 {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 15px; color: var(--settings-heading, var(--goal-blue));
+  display: table; max-width: 100%; font-size: 15px; line-height: 19px; font-weight: 700;
+  white-space: pre-wrap; color: var(--settings-heading, var(--goal-blue));
   padding: 4px 9px; margin-bottom: 8px; border-radius: 6px;
   background: var(--goal-tint);
   background: color-mix(in srgb, currentColor 13.33%, transparent);
 }
-.settings-sheet h2 .icon { width: 15px; height: 15px; }
 .settings-appearance { --settings-heading: var(--settings-orange); }
 .settings-sound { --settings-heading: var(--settings-red); }
 @media (orientation: landscape) and (min-width: 560px) {
   .settings-sheet {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "appearance sound" "learning sound" "manual feedback" "offline offline";
+    background: var(--settings-paper);
   }
   .settings-sheet section {
     padding-inline: 20px 11px;
-    background: linear-gradient(to right, transparent 10px, var(--stroke) 10px, var(--stroke) 11px, transparent 11px);
+    background: linear-gradient(to right, transparent 10px, var(--settings-margin) 10px, var(--settings-margin) 11px, transparent 11px);
   }
   .settings-sheet .settings-modes { grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)); }
   .settings-sheet .settings-appearance { grid-area: appearance; }
   .settings-sheet .settings-learning { grid-area: learning; }
-  .settings-sheet .settings-sound { grid-area: sound; border-top: 0; border-left: 1px solid var(--stroke); }
+  .settings-sheet .settings-sound {
+    grid-area: sound; padding-top: 14px; box-shadow: inset var(--settings-rule) 0 var(--stroke);
+  }
+  .settings-sheet .settings-sound::before { display: none; }
   .settings-sheet .settings-manual { grid-area: manual; }
-  .settings-sheet .settings-feedback { grid-area: feedback; border-left: 1px solid var(--stroke); }
+  .settings-sheet .settings-feedback { grid-area: feedback; box-shadow: inset var(--settings-rule) 0 var(--stroke); }
   .settings-sheet .settings-offline { grid-area: offline; }
 }
 .settings-harbor {
@@ -2799,14 +2815,19 @@ body[data-page="word-editor"] {
 }
 .settings-modes button[aria-pressed=true] { background: var(--goal-ink); color: var(--passport-paper); }
 .settings-row {
-  display: flex; width: 100%; min-height: 50px; align-items: center; justify-content: space-between;
-  gap: 8px; text-align: left; padding: 5px 0; border: 0; border-bottom: 1px solid var(--stroke);
-  background: transparent; font-size: 17px; color: var(--ink);
+  position: relative;
+  display: flex; width: 100%; min-height: calc(50px + var(--settings-rule)); align-items: center; justify-content: space-between;
+  text-align: left; padding: 0 0 var(--settings-rule); border: 0;
+  background: transparent; font-size: 17px; line-height: 22px; font-weight: 400; color: var(--ink);
+}
+.settings-row::before {
+  content: ""; position: absolute; inset: auto 0 0; height: var(--settings-rule); background: var(--stroke);
 }
 .settings-row > * { min-width: 0; overflow-wrap: anywhere; }
+.settings-row > :first-child { flex: 1; }
 .settings-row > :nth-child(2) { color: var(--goal-blue); }
 .settings-row > span:nth-child(2) { text-align: right; }
-.settings-row .icon { width: 15px; height: 15px; }
+.settings-chevron { white-space: pre; }
 label.settings-row { cursor: pointer; }
 .settings-row [role=switch] {
   appearance: none; flex: 0 0 39px; width: 39px; height: 23px; margin: 0;
