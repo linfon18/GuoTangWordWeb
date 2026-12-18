@@ -65,11 +65,16 @@ function coverTexture(rect) {
   const width = Math.max(1, Math.round(rect.width * density));
   const height = Math.max(1, Math.round(rect.height * density));
   const scale = Math.min(1, float(650 / Math.max(width, height)));
-  return texture(Math.max(1, Math.round(float(width * scale))), Math.max(1, Math.round(float(height * scale))));
+  const canvas = texture(Math.max(1, Math.round(float(width * scale))), Math.max(1, Math.round(float(height * scale))));
+  canvas.getContext('2d').scale(density * scale, density * scale);
+  return canvas;
 }
 
 function captureLabel(ctx, element, rect) {
   const style = getComputedStyle(element);
+  const top = element.getBoundingClientRect().top;
+  // Preserve inline leading while matching the page's vertical paint snapping.
+  const paintOffset = Math.round(top) - top;
   ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   ctx.fillStyle = style.color;
   ctx.textBaseline = 'alphabetic';
@@ -87,7 +92,7 @@ function captureLabel(ctx, element, rect) {
   }
   for (const { text, bounds } of lines) {
     const ascent = ctx.measureText(text).fontBoundingBoxAscent;
-    ctx.fillText(text, bounds.left - rect.left, bounds.top - rect.top + ascent);
+    ctx.fillText(text, bounds.left - rect.left, bounds.top - rect.top + ascent + paintOffset);
   }
 }
 
@@ -97,22 +102,32 @@ function captureJacket(jacket, rect) {
   ctx.imageSmoothingQuality = 'high';
   const image = jacket.querySelector('img');
   const cloth = getComputedStyle(jacket).getPropertyValue('--jacket-cloth').trim();
-  ctx.scale(canvas.width / rect.width, canvas.height / rect.height);
   ctx.beginPath();
   ctx.roundRect(0, 0, rect.width, rect.height, parseFloat(getComputedStyle(jacket).borderTopLeftRadius) || 0);
   ctx.clip();
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, rect.width, rect.height);
   const imageRect = image.getBoundingClientRect();
-  // Match the painted CSS image bounds when the layout has fractional coordinates.
-  const imageLeft = Math.round(imageRect.left), imageTop = Math.round(imageRect.top);
-  const imageWidth = Math.round(imageRect.right) - imageLeft;
-  const imageHeight = Math.round(imageRect.bottom) - imageTop;
-  const zoom = Math.max(imageWidth / image.naturalWidth, imageHeight / image.naturalHeight);
-  const sourceWidth = imageWidth / zoom;
-  const sourceHeight = imageHeight / zoom;
-  ctx.drawImage(image, (image.naturalWidth - sourceWidth) / 2, (image.naturalHeight - sourceHeight) / 2,
-    sourceWidth, sourceHeight, imageLeft - rect.left, imageTop - rect.top, imageWidth, imageHeight);
+  const zoom = Math.max(imageRect.width / image.naturalWidth, imageRect.height / image.naturalHeight);
+  const fittedWidth = image.naturalWidth * zoom, fittedHeight = image.naturalHeight * zoom;
+  const fittedX = imageRect.left + (imageRect.width - fittedWidth) / 2;
+  const fittedY = imageRect.top + (imageRect.height - fittedHeight) / 2;
+  // Snap the fitted image before mapping its visible crop, as the page painter does.
+  const x = Math.round(fittedX), y = Math.round(fittedY);
+  const w = Math.round(fittedX + fittedWidth) - x, h = Math.round(fittedY + fittedHeight) - y;
+  const left = Math.max(x, Math.round(imageRect.left)), top = Math.max(y, Math.round(imageRect.top));
+  const right = Math.min(x + w, Math.round(imageRect.right)), bottom = Math.min(y + h, Math.round(imageRect.bottom));
+  ctx.save();
+  ctx.beginPath();
+  const imageStyle = getComputedStyle(image);
+  ctx.roundRect(imageRect.left - rect.left, imageRect.top - rect.top, imageRect.width, imageRect.height,
+    [imageStyle.borderTopLeftRadius, imageStyle.borderTopRightRadius, imageStyle.borderBottomRightRadius,
+      imageStyle.borderBottomLeftRadius].map(radius => parseFloat(radius) || 0));
+  ctx.clip();
+  ctx.drawImage(image, (left - x) * image.naturalWidth / w, (top - y) * image.naturalHeight / h,
+    (right - left) * image.naturalWidth / w, (bottom - top) * image.naturalHeight / h,
+    left - rect.left, top - rect.top, right - left, bottom - top);
+  ctx.restore();
   const label = jacket.querySelector('.jacket-label');
   const bounds = label.getBoundingClientRect();
   const labelTop = bounds.top - rect.top;
@@ -137,7 +152,6 @@ function captureAlbumCover(cover, rect) {
   ctx.imageSmoothingQuality = 'high';
   const { width, height, left, top } = rect;
   const cloth = getComputedStyle(cover).getPropertyValue('--album').trim();
-  ctx.scale(canvas.width / width, canvas.height / height);
   ctx.beginPath();
   ctx.roundRect(0, 0, width, height, 6);
   ctx.clip();
