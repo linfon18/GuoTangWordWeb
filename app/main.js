@@ -1155,7 +1155,7 @@ async function openMapToday(element, bookId) {
   const fallback = stations.length ? 'review' : 'books';
   const caption = station ? `第 ${station.id} 站  ·  ${station.title}` : book?.label;
   const captionAction = station ? label : stations.length ? '去复习' : '去书架找单词';
-  const glyph = station ? 'plane' : stations.length ? 'rotate-ccw' : 'library-big';
+  const glyph = station ? 'travel-plane' : stations.length ? 'travel-review' : 'travel-books';
   openTravelSheet({
     view: 'map-today',
     title: '今日还未学习',

@@ -222,4 +222,27 @@
   <circle cx="8" cy="9" r="1"/>
 </symbol><symbol id="paper-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 3H18L16 6V11L20 15H4L8 11V6L6 3M12 15V22"/>
+</symbol><symbol id="travel-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M2 10L22 3L16 21L11 15L2 10Z"/>
+  <path d="M11 15L18 7"/>
+</symbol><symbol id="travel-review" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M4 15L3 6Q3 3 6 3L13 2Q16 2 16 5"/>
+  <rect x="6" y="6" width="15" height="15" rx="4"/>
+  <g fill="currentColor" stroke="none"><circle cx="10.5" cy="11" r=".9"/><circle cx="16.5" cy="11" r=".9"/></g>
+  <path d="M15.849231552 14.684040287A2.5 2 0 0 1 11.150768448 14.684040287"/>
+</symbol><symbol id="travel-books" viewBox="0 0 24 24" fill="currentColor">
+  <rect x="1.7" y="4" width="2.7" height="17" rx="1"/>
+  <rect x="5.7" y="2" width="5.1" height="19" rx="1"/>
+  <path fill-rule="evenodd" d="M13 5H14.8A1 1 0 0 1 15.8 6V20A1 1 0 0 1 14.8 21H13A1 1 0 0 1 12 20V6A1 1 0 0 1 13 5ZM13.2 7.5H14.6A.5 .5 0 0 1 15.1 8V8.4A.5 .5 0 0 1 14.6 8.9H13.2A.5 .5 0 0 1 12.7 8.4V8A.5 .5 0 0 1 13.2 7.5Z"/>
+  <rect x="18.7" y="3.6" width="3.8" height="17.4" rx="1" transform="rotate(-10 20 21)"/>
+</symbol><symbol id="travel-sun" viewBox="0 0 24 24" fill="currentColor">
+  <circle cx="12" cy="12" r="5.5"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(45 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(90 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(135 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(180 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(225 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(270 12 12)"/>
+  <rect x="11" y="1" width="2" height="3.5" rx="1" transform="rotate(315 12 12)"/>
 </symbol></svg>

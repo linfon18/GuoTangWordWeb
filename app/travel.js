@@ -210,8 +210,8 @@ export function mapView(book, stations, page, terms, catalog, target) {
   const due = portrait ? 0 : reviewWords(catalog).length;
   const { station: next, focus, active, label } = target;
   const continueClasses = 'btn primary atlas-continue';
-  const continueAction = active ? link(label, 'study', 'plane', continueClasses)
-    : next ? button(label, `start/${book.id}/${next.id}`, 'plane', continueClasses) : '';
+  const continueAction = active ? link(label, 'study', 'travel-plane', continueClasses)
+    : next ? button(label, `start/${book.id}/${next.id}`, 'travel-plane', continueClasses) : '';
   const sheetCount = Math.ceil(stations.length / 5);
   const requested = /^\d+$/.test(page || '') ? Number(page) : Math.floor(stations.indexOf(focus) / 5);
   const sheet = Math.max(0, Math.min(requested, sheetCount - 1));
@@ -255,7 +255,7 @@ export function mapView(book, stations, page, terms, catalog, target) {
       ${art(terrain(book.id, sheet), 'atlas-art')}
       <header class="atlas-header"><h1 class="atlas-title">
         <button type="button" class="atlas-book" data-action="map-today/${book.id}">
-          <strong>${esc(book.label)}</strong><small>${icon('sun')} ${today ? `今日学习 ${today} 词` : '今日还未学习'}</small>
+          <strong>${esc(book.label)}</strong><small>${icon('travel-sun')} ${today ? `今日学习 ${today} 词` : '今日还未学习'}</small>
         </button>
       </h1></header>
       <div class="${portrait ? 'atlas-scroll' : 'atlas-route'}" ${portrait ? 'tabindex="0" aria-label="滚动旅行路线"' : ''}>
@@ -267,7 +267,7 @@ export function mapView(book, stations, page, terms, catalog, target) {
         <a href="#map/${Math.min(sheet + 1, sheetCount - 1)}" class="icon-btn" aria-label="下一张地图" ${sheet + 1 === sheetCount ? 'aria-disabled="true" tabindex="-1"' : ''}>${icon('chevron-right')}</a>
       </div>`}
       <footer class="atlas-actions">
-        ${link('复习模式', 'review', 'rotate-ccw')}
+        ${link('复习模式', 'review', 'travel-review')}
         ${continueAction}
       </footer>
     </section>
