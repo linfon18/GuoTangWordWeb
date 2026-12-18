@@ -2,6 +2,7 @@ import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wor
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { art, bookmarkLabel, cover, esc, enc, glassBack, icon, iconButton, button, lampFace, paperBookmark, link, title, empty, search, number, main, onSearch } from './ui.js';
 import { drawStationMarkers } from './station-marker.js';
+import { setupMapGlass } from './map-glass.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
   cet6: 'map-cet6', '01': 'cover', ielts: 'scene-ielts', toefl: 'scene-toefl',
@@ -108,9 +109,13 @@ export function setupMap(book, stations, target) {
     if (listing) listing.innerHTML = stationRows(book, stations, query, target);
   });
   const stopMarkers = drawStationMarkers(main);
+  const glass = setupMapGlass(main.querySelector('.atlas'));
   const route = main.querySelector('.atlas-scroll');
   const sheet = route?.querySelector('[data-current]');
-  if (!sheet) return stopMarkers;
+  if (!sheet) return () => {
+    stopMarkers?.();
+    glass.stop();
+  };
   let image = main.querySelector('.atlas-art');
   const sections = Array.from(route.children);
   let selected = sheet.dataset.art;
@@ -145,6 +150,7 @@ export function setupMap(book, stations, target) {
     finishTransition?.();
     const previous = image;
     image = next;
+    glass.terrain(next);
     if (!previous.naturalWidth || state.settings.reduceMotion || reducedMotion.matches || !next.animate) {
       previous.replaceWith(next);
       return;
@@ -173,6 +179,7 @@ export function setupMap(book, stations, target) {
   updateTerrain();
   return () => {
     stopMarkers?.();
+    glass.stop();
     route.removeEventListener('scroll', updateTerrain);
     discardPending();
     finishTransition?.();
