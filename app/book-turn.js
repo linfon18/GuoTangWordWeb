@@ -487,7 +487,9 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     const { x, y, width: w, height: h } = layout;
     ctx.save();
     ctx.translate(x, y);
-    ctx.shadowBlur = layout.shadow[0] * canvas.width / width;
+    // Android converts radius to sigma; Canvas uses twice sigma as shadowBlur.
+    const shadowSigma = float(float(float(.57735) * layout.shadow[0]) + float(.5));
+    ctx.shadowBlur = 2 * shadowSigma * canvas.width / width;
     ctx.shadowOffsetX = layout.shadow[1] * canvas.width / width;
     ctx.shadowOffsetY = layout.shadow[2] * canvas.height / height;
     ctx.shadowColor = color(dark ? -1124073472 : 2031030296);
