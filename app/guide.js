@@ -5,6 +5,7 @@ import { drawStationMarker } from './station-marker.js';
 import { catalogMeaning, decorateImages, groups, json, wordPhonetic, wordsAt } from './data.js';
 import { drawStamp, stampGlyph } from './album-mark.js';
 import { drawTicketMark, guideTicketWidth, setupTicketPocket, ticketFace } from './tickets.js';
+import { setupJournalStock } from './journal-stock.js';
 import { captureTicketScene, flyTickets } from './ticket-flight.js';
 import { art, button, esc, icon, lampFace } from './ui.js';
 
@@ -139,7 +140,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <div class="guide-ticket-viewport" data-open="${opened}">
         <div class="journal-pocket guide-ticket-pocket" ${opened ? 'aria-hidden="true"' : ''}>
           <div class="journal-pocket-fan" aria-hidden="true">${slots}</div>
-          <div class="journal-pocket-tab">${icon('luggage')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div>
+          <div class="journal-pocket-tab guide-pocket-label"><canvas class="journal-stock" data-journal-stock="pocket" aria-hidden="true"></canvas><span>票根收藏     ${tickets.length} 张  ›</span></div>
         </div>
         <div class="ticket-cabinet guide-ticket-drawer" ${opened ? '' : 'aria-hidden="true"'}>${drawer}</div>
         <button type="button" class="guide-ticket-toggle" data-guide-beat="${beatAction}"
@@ -416,6 +417,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   let pocketAnimation;
   let pocketAnimations = [];
   let stopTicketLayout;
+  let stopStock;
   const timers = [];
   const pulses = new WeakMap();
   const pulse = control => {
@@ -442,6 +444,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pulse(control);
   };
   const paint = () => {
+    if (panel.querySelector('[data-journal-stock]')) stopStock = setupJournalStock(panel);
     const marker = panel.querySelector('.guide-review-stop');
     if (marker) drawStationMarker(marker);
     for (const canvas of panel.querySelectorAll('.guide-stamp')) {
@@ -542,6 +545,8 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     const previousBeat = Number(panel.querySelector('.guide-ticket-viewport')?.dataset.open === 'true');
     const pocketChange = step === 5 && ((beat === 3 && previousBeat === 0) || (beat === 2 && previousBeat === 1));
     const before = pocketChange ? captureTicketScene(panel, !previousBeat, true) : null;
+    stopStock?.();
+    stopStock = undefined;
     flightCleanup?.();
     pocketAnimations.forEach(animation => animation.cancel());
     pocketAnimations = [];
@@ -589,6 +594,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     pocketAnimations.forEach(animation => animation.cancel());
     panel.getAnimations({ subtree: true }).forEach(animation => animation.cancel());
     stopTicketLayout?.();
+    stopStock?.();
     window.removeEventListener('resize', onResize);
   };
   const onResize = () => {

@@ -69,6 +69,23 @@ function stock(context, kind, width, height, night) {
       context.stroke();
     }
     context.setLineDash([]);
+  } else if (kind === 'pocket') {
+    const gradient = context.createLinearGradient(0, 0, width, height);
+    gradient.addColorStop(0, '#286774');
+    gradient.addColorStop(1, '#10343d');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+    context.fillStyle = '#d4af70';
+    context.fillRect(0, 2, width, 2);
+    context.strokeStyle = '#c1a66ab5';
+    context.lineWidth = .8;
+    context.setLineDash([1, 3]);
+    context.beginPath();
+    context.roundRect(6, 8, width - 12, height - 13, 6);
+    context.stroke();
+    context.setLineDash([]);
+    rounded('#e6bf77', width / 2 - 11, 0, 22, 10, 2);
+    rounded('#896b3f', width / 2 - 4, 4, 8, 2, 1);
   }
 }
 

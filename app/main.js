@@ -183,8 +183,6 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopBookTurn?.();
   stopMap?.();
   stopMap = undefined;
-  stopJournalStock?.();
-  stopJournalStock = undefined;
   stopBookDirectory?.();
   stopBookDirectory = undefined;
   cancelWordTurn?.();
@@ -244,6 +242,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   if (openingPocket) pocketScroll = window.scrollY;
   const ticketScene = !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
     && (openingPocket || closingPocket) ? captureTicketScene(main, openingPocket, true) : null;
+  stopJournalStock?.();
+  stopJournalStock = undefined;
   stopTicketPocket?.();
   stopTicketPocket = undefined;
   stopAlbum?.();

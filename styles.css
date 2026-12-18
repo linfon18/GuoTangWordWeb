@@ -1209,10 +1209,10 @@ body:has(.journal-home) {
 .journal-check-in-caption b { font-size: 9px; line-height: 11px; font-weight: 700; }
 .journal-check-in-next { font-size: 25px; line-height: 30px; font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduce"]) .journal-home :is(.journal-shop, .journal-thanks, .journal-week-head, .journal-week-days button, .journal-week-check-in) {
+  :root:not([data-motion="reduce"]) .journal-home :is(.journal-shop, .journal-thanks, .journal-week-head, .journal-week-days button, .journal-week-check-in, .journal-album, .journal-pocket) {
     transition: transform 255ms cubic-bezier(.333333, 1.373333, .666667, 1);
   }
-  :root:not([data-motion="reduce"]) .journal-home :is(.journal-shop, .journal-thanks, .journal-week-head, .journal-week-days button, .journal-week-check-in):active {
+  :root:not([data-motion="reduce"]) .journal-home :is(.journal-shop, .journal-thanks, .journal-week-head, .journal-week-days button, .journal-week-check-in, .journal-album, .journal-pocket):active {
     transform: scale(.973); transition: transform 82ms cubic-bezier(.16, .75, .3, 1);
   }
   :root:not([data-motion="reduce"]) .journal-home :is(.journal-week-head, .journal-week-days button):active { transform: scale(.943); }
@@ -1241,12 +1241,12 @@ body:has(.journal-home) {
 .journal-album-label {
   display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%;
   padding: 5px 4px; border: 1px solid #8a754e88; border-radius: 2px;
-  font-size: 12px; font-weight: 700; line-height: 1.22;
+  font-size: 12px; font-weight: 700; line-height: 16px;
 }
-.journal-album-label strong { margin-top: 3px; font-size: 16px; }
-.journal-album-label small { font-size: 10px; }
-.journal-album-label small:last-child { margin-top: 8px; font-size: 11px; }
-.journal-album-mark { display: block; width: 40px; height: 36px; margin-top: 6px; object-fit: contain; }
+.journal-album-label strong { margin-top: 3px; font-size: 16px; line-height: 20px; }
+.journal-album-label small { font-size: 10px; line-height: 12px; }
+.journal-album-label small:last-child { margin-top: 8px; font-size: 11px; line-height: 13px; }
+.journal-album-mark { display: block; box-sizing: content-box; width: 36px; height: 36px; padding-inline: 2px; margin-top: 6px; }
 .journal-calendar {
   --calendar-paper: #fffdfa;
   --calendar-studied: #e7f4ff;
@@ -1338,11 +1338,11 @@ body:has(.journal-home) {
 }
 .journal-pocket {
   position: relative; display: block; isolation: isolate; height: 148px;
-  border-radius: 20px; overflow: hidden; background: #122c36; color: #fff;
+  border-radius: 20px; overflow: hidden; background: #122c36; color: #fff; box-shadow: 0 4px 8px #0003;
 }
 .journal-pocket-fan {
   position: absolute; inset: 0; display: grid; place-items: start center;
-  text-align: center; font-size: 13px;
+  text-align: center; font-size: 13px; line-height: 17px;
 }
 .journal-pocket-fan p { display: grid; place-items: center; height: 90px; margin: 0; padding-inline: 14px; }
 .journal-ticket-slot { position: absolute; }
@@ -1351,22 +1351,14 @@ body:has(.journal-home) {
   transform: scale(var(--ticket-scale, var(--flight-scale, 1)));
 }
 .journal-pocket-tab {
-  position: absolute; inset: auto 0 0; display: flex; align-items: center; height: 58px;
+  position: absolute; isolation: isolate; inset: auto 0 0; display: flex; align-items: center; height: 58px;
   padding: 0 18px; gap: 10px;
-  background: linear-gradient(#d4af70, #d4af70) 0 2px / 100% 2px no-repeat,
-    linear-gradient(109deg, #286774, #10343d);
-}
-.journal-pocket-tab::before {
-  content: ""; position: absolute; inset: 8px 6px 5px;
-  border: 1px dashed #c2c0ae; border-radius: 6px; pointer-events: none;
-}
-.journal-pocket-tab::after {
-  content: ""; position: absolute; top: 0; left: calc(50% - 11px); width: 22px; height: 10px;
-  border-radius: 2px; background: linear-gradient(#896c3f, #896c3f) center / 8px 2px no-repeat, #e6bf77;
 }
 .journal-pocket-tab > .icon { width: 23px; height: 23px; color: #f7d69b; }
-.journal-pocket-tab strong { flex: 1; font-size: 22px; }
-.journal-pocket-tab span { white-space: nowrap; }
+.journal-pocket-tab strong { flex: 1; font-size: 22px; line-height: 27px; }
+.journal-pocket-tab > span { white-space: pre; font-size: 15px; line-height: 19px; font-weight: 700; }
+.guide-pocket-label { padding: 8px 13px; }
+.guide-pocket-label > span { font-size: 17px; line-height: 22px; }
 .ticket-flight, .ticket-flight-cards { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
 .ticket-flight { z-index: 9; }
 .ticket-flight-pocket, .ticket-flight-card { position: absolute; }

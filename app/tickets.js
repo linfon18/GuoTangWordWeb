@@ -248,7 +248,7 @@ export function ticketPocket(books) {
     faces,
     markup: `<a class="journal-pocket" href="#journal/tickets" aria-label="票根收藏">
       <div class="journal-pocket-fan" aria-hidden="true">${slots.join('') || '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}</div>
-      <div class="journal-pocket-tab">${icon('luggage')}<strong>票根收藏</strong><span>${tickets.length} 张 ${icon('chevron-right')}</span></div>
+      <div class="journal-pocket-tab"><canvas class="journal-stock" data-journal-stock="pocket" aria-hidden="true"></canvas>${icon('travel-suitcase')}<strong>票根收藏</strong><span>${tickets.length} 张  ›</span></div>
     </a>`
   };
 }
