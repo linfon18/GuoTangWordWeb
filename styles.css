@@ -302,6 +302,9 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 }
 #dialog[data-view="word-card"]::backdrop { background: rgb(0 0 0 / 38%); }
 :root[data-motion="reduce"] #dialog[data-view="word-card"] { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #dialog[data-view="word-card"][open] { animation: none; }
+}
 @keyframes word-card-open { from { opacity: 0; transform: translateY(30px) scale(.92); } }
 .word-card-header { flex: none; gap: 8px; padding: 4px 10px; margin-bottom: 0; }
 #dialog > .word-card-header { margin-bottom: 0; }
