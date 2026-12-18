@@ -3,7 +3,7 @@ import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wo
 import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
 import { lightPicker, portraitMap } from './travel.js';
-import { art, button, dialog, drawArt, empty, enc, esc, icon, link, loadArt, paperBookmark, showDialog } from './ui.js';
+import { art, button, dialog, drawArt, empty, enc, esc, glassBack, icon, link, loadArt, paperBookmark, showDialog } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
 
@@ -349,7 +349,7 @@ export async function ticketList(books, requestedCategory) {
   return {
     faces,
     markup: `<section class="ticket-cabinet">
-      <div class="cabinet-back"><a href="#journal" class="icon-btn" aria-label="返回旅行手帐">${icon('arrow-left')}</a></div>
+      <div class="cabinet-back">${glassBack('journal', '返回旅行手帐')}</div>
       <header><h1>票根收藏</h1>
         ${collected.length ? '' : '<p>当完全完成特定地图关卡时，才会获取到对应票根</p>'}
         <nav class="cabinet-categories" aria-label="票根分类">${categories.map(([id, label]) =>
@@ -453,7 +453,7 @@ function thanksView(key, ticket, returnRoute) {
   return {
     ...face, key, ticket, illustrations: [],
     markup: `<section class="ticket-detail-view">
-      <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
+      <header class="check-in-header">${glassBack(returnRoute)}<h1>果糖的感谢信</h1></header>
       <div class="ticket-detail-preview">
         ${ticketFace({ ...face, full: true, paper: true })}
         <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'paper-save', 'btn ticket-action ticket-action-save')}</div>
@@ -502,7 +502,7 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
   return {
     key, ticket, label, name, serial, mark, glyph, source, illustrations, byId, phonetics, selectedArt: word?.id,
     markup: `<section class="ticket-detail-view">
-      <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>票根详情</h1></header>
+      <header class="check-in-header">${glassBack(returnRoute)}<h1>票根详情</h1></header>
       <div class="ticket-detail-preview">
         ${ticketFace({ source, label, name, serial, mark, glyph, full: true, paper: true })}
         <div class="ticket-detail-actions">

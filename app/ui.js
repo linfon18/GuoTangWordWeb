@@ -16,6 +16,35 @@ export const enc = value => encodeURIComponent(value);
 export const bookmarkLabel = saved => saved ? '移除书签' : '添加书签';
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 
+let glassButtonID = 0;
+export function glassBack(href, label = '返回') {
+  const id = `glass-back-${++glassButtonID}`;
+  return `<a class="icon-btn glass-back" href="#${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}">
+    <svg viewBox="0 0 44 44" aria-hidden="true">
+      <defs>
+        <linearGradient id="${id}-sheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="3.08" y2="44">
+          <stop offset="0" style="stop-color:var(--glass-sheen-0)"/>
+          <stop offset=".36" style="stop-color:var(--glass-sheen-1)"/>
+          <stop offset=".78" style="stop-color:var(--glass-sheen-2)"/>
+          <stop offset="1" style="stop-color:var(--glass-sheen-3)"/>
+        </linearGradient>
+        <linearGradient id="${id}-rim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="15.84" y2="44">
+          <stop offset="0" style="stop-color:var(--glass-rim-0)"/>
+          <stop offset=".32" style="stop-color:var(--glass-rim-1)"/>
+          <stop offset=".73" style="stop-color:var(--glass-rim-2)"/>
+          <stop offset="1" style="stop-color:var(--glass-rim-3)"/>
+        </linearGradient>
+      </defs>
+      <circle cx="22" cy="22" r="22" fill="var(--glass-base)"/>
+      <circle cx="22" cy="22" r="22" fill="url(#${id}-sheen)"/>
+      <circle class="glass-pressed" cx="22" cy="22" r="22" fill="var(--glass-press)"/>
+      <circle cx="22" cy="22" r="21.65" fill="none" stroke="url(#${id}-rim)" stroke-width=".7"/>
+      <path transform="translate(22 22)" d="M3.2 -7.3 L-3.85 -.3 Q-4.2 0 -3.85 .3 L3.2 7.3"
+        fill="none" stroke="var(--glass-ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </a>`;
+}
+
 // External SVG references can bypass the service worker on an offline reload.
 fetch(url('assets/icons.svg')).then(async response => {
   if (!response.ok) throw new Error(`Icon sprite: ${response.status}`);

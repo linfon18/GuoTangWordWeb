@@ -2185,15 +2185,15 @@ dialog[data-view="album-picker"] .check-in-original { min-height: 46px; padding:
   .check-in-share { margin-top: 0; }
   .check-in-view .station-paper-dock { margin-top: 14px; }
 }
-body[data-view="ticket-detail"] {
+body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
   --bg: var(--passport-paper); --panel: var(--passport-paper); --ink: var(--goal-ink);
   --muted: var(--passport-muted); --stroke: #dadbde; --ticket-note: #f4f8fa;
   --leaf: var(--goal-blue); --leaf-text: var(--passport-paper); --mint: var(--goal-tint);
   --sand: var(--goal-fill); background: var(--bg); color: var(--ink);
 }
-:root[data-theme="dark"] body[data-view="ticket-detail"] { --stroke: #464a52; --ticket-note: #151c20; }
+:root[data-theme="dark"] body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) { --stroke: #464a52; --ticket-note: #151c20; }
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] body[data-view="ticket-detail"] { --stroke: #464a52; --ticket-note: #151c20; }
+  :root[data-theme="system"] body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) { --stroke: #464a52; --ticket-note: #151c20; }
 }
 .ticket-detail-view { width: min(100%, 604px); margin-inline: auto; }
 .ticket-detail-preview, .ticket-detail-content { display: contents; }
@@ -2210,7 +2210,40 @@ body[data-view="ticket-detail"] {
 }
 .ticket-cabinet { width: min(100%, 1024px); margin-inline: auto; }
 .cabinet-back { display: flex; align-items: center; min-height: 44px; }
-.cabinet-back .icon-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--sand); color: var(--ink); }
+.glass-back {
+  --glass-base: #f5f8fdf2; --glass-opaque: #f9fbff; --glass-ink: #202124; --glass-press: #00000010;
+  --glass-sheen-0: #ffffff96; --glass-sheen-1: #ffffff08; --glass-sheen-2: #2b58720a; --glass-sheen-3: #ffffff64;
+  --glass-rim-0: #fffffff2; --glass-rim-1: #ffffff88; --glass-rim-2: #737a8317; --glass-rim-3: #96a0ab55;
+}
+:root[data-theme="dark"] .glass-back {
+  --glass-base: #222630f0; --glass-opaque: #252933; --glass-ink: #f6f6f6; --glass-press: #ffffff17;
+  --glass-sheen-0: #dbeaff30; --glass-sheen-1: #baccdf05; --glass-sheen-2: #0005130b; --glass-sheen-3: #d0e6ff20;
+  --glass-rim-0: #ffffff68; --glass-rim-1: #ffffff28; --glass-rim-2: #757e8518; --glass-rim-3: #d0d8e340;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .glass-back {
+    --glass-base: #222630f0; --glass-opaque: #252933; --glass-ink: #f6f6f6; --glass-press: #ffffff17;
+    --glass-sheen-0: #dbeaff30; --glass-sheen-1: #baccdf05; --glass-sheen-2: #0005130b; --glass-sheen-3: #d0e6ff20;
+    --glass-rim-0: #ffffff68; --glass-rim-1: #ffffff28; --glass-rim-2: #757e8518; --glass-rim-3: #d0d8e340;
+  }
+}
+@media (prefers-contrast: more) {
+  :root .icon-btn.glass-back { --glass-base: var(--glass-opaque); }
+}
+.icon-btn.glass-back, .icon-btn.glass-back:hover {
+  width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; background: transparent;
+}
+.glass-back > svg { display: block; width: 44px; height: 44px; flex: none; }
+.glass-back .glass-pressed { visibility: hidden; }
+.glass-back:active .glass-pressed { visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .glass-back {
+    transition: transform 255ms cubic-bezier(.333333, 1.373333, .666667, 1);
+  }
+  :root:not([data-motion="reduce"]) .glass-back:active {
+    transform: scale(.973); transition: transform 82ms cubic-bezier(.16, .75, .3, 1);
+  }
+}
 .ticket-cabinet > header { margin: 12px 0 14px; }
 .ticket-cabinet h1 { margin: 0 0 16px; font-size: 32px; line-height: 1.15; }
 .ticket-cabinet header p, .cabinet-row > p { margin: 0; color: var(--muted); font-size: 13px; }
@@ -2248,7 +2281,7 @@ body[data-view="ticket-detail"] {
 }
 .ticket-thanks-motif canvas { width: 25px; height: 25px; }
 @media (orientation: portrait) {
-  .ticket-cabinet { max-width: 600px; }
+  .ticket-cabinet { width: 100%; }
   .cabinet-back {
     position: sticky; z-index: 2; top: 0;
     padding-top: calc(3px + env(safe-area-inset-top)); background: var(--panel);
@@ -2256,7 +2289,8 @@ body[data-view="ticket-detail"] {
   .cabinet-section > div { grid-template-columns: minmax(0, 1fr); }
   body[data-view="ticket-cabinet"] .sidebar { display: none; }
   body[data-view="ticket-cabinet"] main {
-    min-height: 100dvh; padding: 0 20px calc(22px + env(safe-area-inset-bottom)); background: var(--panel);
+    width: 100%; min-height: 100dvh;
+    padding: 0 20px calc(22px + env(safe-area-inset-bottom)); background: var(--panel);
   }
 }
 .ticket-face {
@@ -2895,7 +2929,7 @@ label.settings-row { cursor: pointer; }
   .check-in-view .station-paper-dock { background: var(--panel); }
   body[data-view="ticket-detail"] .sidebar { display: none; }
   body[data-view="ticket-detail"] main {
-    background: var(--panel); min-height: 100dvh;
+    width: 100%; background: var(--panel); min-height: 100dvh;
     padding: env(safe-area-inset-top) 18px calc(34px + env(safe-area-inset-bottom));
   }
   .ticket-detail-view { width: 100%; }
