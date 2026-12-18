@@ -76,9 +76,9 @@ const topbar = document.querySelector('#topbar');
 const sidebar = document.querySelector('#sidebar-bottom');
 let upgrade;
 const nav = [
-  ['books', '词书', 'library-big', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum']],
-  ['map', '地图', 'map', ['map', 'station', 'study', 'review']],
-  ['journal', '手帐', 'notebook-pen', ['journal', 'check-in', 'settings', 'transfer', 'word-editor', 'widgets']]
+  ['books', '词书', 'travel-books', ['books', 'book', 'words', 'catalog', 'tools', 'custom', 'dictionary', 'curriculum']],
+  ['map', '地图', 'travel-map', ['map', 'station', 'study', 'review']],
+  ['journal', '手帐', 'travel-journal', ['journal', 'check-in', 'settings', 'transfer', 'word-editor', 'widgets']]
 ];
 navigation.innerHTML = nav.map(([path, label, name]) => `
   <a href="#${path}">${icon(name)}<span>${label}</span></a>`).join('');
