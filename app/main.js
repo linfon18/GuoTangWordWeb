@@ -6,6 +6,7 @@ import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, glassBac
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { setupDock } from './dock.js';
+import { setupJournalStock } from './journal-stock.js';
 import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
@@ -55,6 +56,7 @@ let ticketListScroll;
 let stopTicketPocket;
 let stopTicketFlight;
 let stopMap;
+let stopJournalStock;
 let stopBookDirectory;
 let stopBookTurn;
 let stopWidgetGallery;
@@ -181,6 +183,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopBookTurn?.();
   stopMap?.();
   stopMap = undefined;
+  stopJournalStock?.();
+  stopJournalStock = undefined;
   stopBookDirectory?.();
   stopBookDirectory = undefined;
   cancelWordTurn?.();
@@ -385,6 +389,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       const pocket = ticketPocket(catalog);
       markup = journalHome(catalog, await atlas(), pocket.markup);
       setup = () => {
+        stopJournalStock = setupJournalStock(main);
         drawJournalCovers(main);
         if (returningAlbum) {
           main.querySelector('.journal-albums').scrollLeft = returningAlbum.left;
@@ -429,7 +434,10 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       };
     } else if (page === 'journal') {
       markup = await journalView(arg, extra);
-      if (arg === 'days') setup = () => drawCalendarRings(main);
+      if (arg === 'days') setup = () => {
+        drawCalendarRings(main);
+        stopJournalStock = setupJournalStock(main);
+      };
     }
     else if (page === 'settings') {
       const savedBooks = await offlineBooks().catch(() => []);
@@ -1983,6 +1991,8 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopJournalStock?.();
+  stopJournalStock = undefined;
   stopLessonTitle?.();
   stopLessonTitle = undefined;
   stopBookTurn?.();
@@ -2012,7 +2022,7 @@ window.addEventListener('pageshow', event => {
     stopLessonTitle?.();
     stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
   }
-  if (event.persisted && (page === 'catalog' || page === 'guide' || (page === 'journal' && ['album', 'tickets', 'ticket'].includes(view)))) render(true);
+  if (event.persisted && (page === 'catalog' || page === 'guide' || (page === 'journal' && (!view || ['album', 'tickets', 'ticket', 'days'].includes(view))))) render(true);
 });
 window.addEventListener('resize', () => {
   syncArtworkDensity();

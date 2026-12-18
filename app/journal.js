@@ -1,7 +1,7 @@
 import { bookmarkedTerms, dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { json, wordPhonetic } from './data.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
-import { art, button, empty, enc, esc, glassBack, icon, iconButton, link, paperBookmark, title } from './ui.js';
+import { art, button, empty, enc, esc, glassBack, glassSettings, icon, iconButton, link, paperBookmark, title } from './ui.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
@@ -10,9 +10,9 @@ const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', 
 function journalCheckIn(label, day, count, origin) {
   const date = new Date(`${day}T12:00:00`);
   return `<button type="button" class="journal-week-check-in" data-action="check-in/${day}/${origin}" aria-label="${label}">
-    <span class="journal-check-in-print" aria-hidden="true"><span>${art('journal-counter')}${icon('check')}</span></span>
+    <span class="journal-check-in-print" aria-hidden="true"><span>${art('journal-counter')}<span class="journal-check-in-caption"><i></i><b>✓</b></span></span></span>
     <span><strong>${label}</strong><small>${date.getMonth() + 1}月${date.getDate()}日 星期${'日一二三四五六'[date.getDay()]} · ${count} 词</small></span>
-    ${icon('chevron-right')}</button>`;
+    <span class="journal-check-in-next" aria-hidden="true">›</span></button>`;
 }
 
 export function journalHome(catalog, atlas, pocket) {
@@ -42,14 +42,17 @@ export function journalHome(catalog, atlas, pocket) {
   }).join('');
   return `<div class="journal-home">
     <header class="journal-heading"><h1>旅行手帐</h1>
-      <a href="#settings" data-settings-entry class="icon-btn" aria-label="设置" title="设置">${icon('settings')}</a></header>
+      ${glassSettings()}</header>
     <button type="button" class="journal-shop" data-action="journal-shop">${art('01-07')}
-      <strong>果糖杂货铺</strong>${icon('arrow-right')}</button>
-    <button type="button" class="journal-thanks" data-action="journal-thanks"><strong>赞助果糖单词</strong><span>选一张感谢票 ${icon('arrow-right')}</span></button>
+      <strong>果糖杂货铺</strong><span class="journal-shop-arrow" aria-hidden="true">↗</span></button>
+    <button type="button" class="journal-thanks" data-action="journal-thanks">
+      <canvas class="journal-stock" data-journal-stock="envelope" aria-hidden="true"></canvas>
+      <strong>赞助果糖单词</strong><span>选一张感谢票  →</span></button>
     <section class="journal-week">
+      <canvas class="journal-stock" data-journal-stock="week" aria-hidden="true"></canvas>
       <a href="#journal/days" class="journal-week-head" aria-label="学习周历，打开日历"><div><small>${now.getFullYear()} 年 ${now.getMonth() + 1} 月</small>
-      <h2>${icon('moon')} 学习周历</h2></div><span>日历 ${icon('chevron-right')}</span></a>
-      <div class="journal-week-days">${days}</div>
+      <h2>${icon('travel-moon')}<span>学习周历</span></h2></div><span>日历  ›</span></a>
+      <div class="journal-week-days"><canvas class="journal-stock" data-journal-stock="route" aria-hidden="true"></canvas>${days}</div>
       <div class="journal-week-foot">${checkIn}</div>
     </section>
     <div class="journal-albums" role="group" aria-label="旅行集章册">${albums}</div>

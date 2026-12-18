@@ -17,7 +17,17 @@ export const bookmarkLabel = saved => saved ? '移除书签' : '添加书签';
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 
 let glassButtonID = 0;
-function glassBackFace() {
+function gearPath() {
+  const angles = [-.39, -.25, -.18, -.13, .13, .18, .25];
+  const radii = [7.4, 7.55, 8.1, 9.55, 9.55, 8.1, 7.55];
+  const points = Array.from({ length: 8 }, (_, tooth) => angles.map((angle, i) => {
+    const theta = tooth * Math.PI / 4 + angle;
+    return `${(Math.cos(theta) * radii[i]).toFixed(6)} ${(Math.sin(theta) * radii[i]).toFixed(6)}`;
+  })).flat();
+  return `M${points.join('L')}Z` + [5.15, 4.08, 2.45].map(radius =>
+    `M${radius} 0A${radius} ${radius} 0 1 1 -${radius} 0A${radius} ${radius} 0 1 1 ${radius} 0Z`).join('');
+}
+function glassFace(gear = false) {
   const id = `glass-back-${++glassButtonID}`;
   return `<svg viewBox="0 0 44 44" aria-hidden="true">
       <defs>
@@ -38,14 +48,17 @@ function glassBackFace() {
       <circle cx="22" cy="22" r="22" fill="url(#${id}-sheen)"/>
       <circle class="glass-pressed" cx="22" cy="22" r="22" fill="var(--glass-press)"/>
       <circle cx="22" cy="22" r="21.65" fill="none" stroke="url(#${id}-rim)" stroke-width=".7"/>
-      <path transform="translate(22 22)" d="M3.2 -7.3 L-3.85 -.3 Q-4.2 0 -3.85 .3 L3.2 7.3"
-        fill="none" stroke="var(--glass-ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      ${gear ? `<path class="glass-gear" transform="translate(22 22)" d="${gearPath()}" fill="var(--glass-ink)" fill-rule="evenodd"/>`
+        : `<path transform="translate(22 22)" d="M3.2 -7.3 L-3.85 -.3 Q-4.2 0 -3.85 .3 L3.2 7.3"
+        fill="none" stroke="var(--glass-ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`}
     </svg>`;
 }
 export const glassBack = (href, label = '返回', cls = '') =>
-  `<a class="icon-btn glass-back${cls ? ` ${esc(cls)}` : ''}" href="#${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}">${glassBackFace()}</a>`;
+  `<a class="icon-btn glass-back${cls ? ` ${esc(cls)}` : ''}" href="#${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}">${glassFace()}</a>`;
 export const glassBackButton = (action, label = '返回') =>
-  `<button class="icon-btn glass-back" type="button" data-action="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}">${glassBackFace()}</button>`;
+  `<button class="icon-btn glass-back" type="button" data-action="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}">${glassFace()}</button>`;
+export const glassSettings = () =>
+  `<a href="#settings" data-settings-entry class="icon-btn glass-back" aria-label="设置" title="设置">${glassFace(true)}</a>`;
 
 // External SVG references can bypass the service worker on an offline reload.
 fetch(url('assets/icons.svg')).then(async response => {
