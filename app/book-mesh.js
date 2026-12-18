@@ -1,4 +1,7 @@
-export function createMeshRenderer(canvas, width, height) {
+export function createMeshRenderer(canvas, width, height, pixelRatio) {
+  const fullWidth = canvas.width, fullHeight = canvas.height;
+  const scaleX = pixelRatio ? 1 / pixelRatio : width / fullWidth;
+  const scaleY = pixelRatio ? 1 / pixelRatio : height / fullHeight;
   let gl;
   const textures = new Map();
   const shaders = [];
@@ -33,6 +36,11 @@ export function createMeshRenderer(canvas, width, height) {
       preserveDrawingBuffer: false
     });
     if (!gl) { stop(); return; }
+    const viewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const maximum = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    if (fullWidth > Math.min(viewport[0], maximum) || fullHeight > Math.min(viewport[1], maximum)) {
+      stop(); return;
+    }
     program = gl.createProgram();
     if (!program) throw new Error('Book program unavailable');
     gl.attachShader(program, shader(gl.VERTEX_SHADER, `
@@ -100,10 +108,23 @@ export function createMeshRenderer(canvas, width, height) {
     if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) throw new Error('Book graphics unavailable');
     return {
       gl,
-      begin() {
+      begin(bounds) {
         if (stopped || gl.isContextLost()) return false;
+        const left = bounds ? Math.max(0, Math.min(fullWidth - 1, Math.floor(bounds[0] * fullWidth / width) - 2)) : 0;
+        const top = bounds ? Math.max(0, Math.min(fullHeight - 1, Math.floor(bounds[1] * fullHeight / height) - 2)) : 0;
+        const right = bounds ? Math.max(left + 1, Math.min(fullWidth, Math.ceil(bounds[2] * fullWidth / width) + 2)) : fullWidth;
+        const bottom = bounds ? Math.max(top + 1, Math.min(fullHeight, Math.ceil(bounds[3] * fullHeight / height) + 2)) : fullHeight;
+        const cw = right - left, ch = bottom - top;
+        if (canvas.width !== cw) canvas.width = cw;
+        if (canvas.height !== ch) canvas.height = ch;
+        // A transform keeps device pixels aligned without CSS layout rounding.
+        Object.assign(canvas.style, {
+          inset: 'auto', left: '0', top: '0', width: `${cw}px`, height: `${ch}px`, transformOrigin: '0 0',
+          transform: `matrix(${scaleX},0,0,${scaleY},${left * scaleX},${top * scaleY})`
+        });
+        gl.viewport(-left, ch + top - fullHeight, fullWidth, fullHeight);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        return true;
+        return !gl.isContextLost() && gl.drawingBufferWidth === cw && gl.drawingBufferHeight === ch;
       },
       leaf(bitmap, points, shades, x, y, clipping = [0, 0, width, height]) {
         let texture = textures.get(bitmap);

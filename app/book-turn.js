@@ -10,6 +10,35 @@ function ease(progress, start, end) {
   return value * value * (3 - 2 * value);
 }
 
+function frameBlend(from, to, amount) {
+  return float(float(from) + float(float(float(to) - float(from)) * float(amount)));
+}
+
+function frameEase(progress, start, end) {
+  const value = clamp(float(float(float(progress) - float(start)) / float(float(end) - float(start))));
+  return float(float(value * value) * float(3 - float(value * 2)));
+}
+
+function bookFrame(progress, width, height, origin, unit) {
+  const approach = frameEase(progress, 0, .51), expand = frameEase(progress, .59, 1);
+  const spread = Math.min(float(float(width) * float(.43)), float(float(height) * float(.4)));
+  const spreadHeight = float(float(float(origin.height) * spread) / float(origin.width));
+  const w = frameBlend(frameBlend(origin.width, spread, approach), width, expand);
+  const h = frameBlend(frameBlend(origin.height, spreadHeight, approach), height, expand);
+  const x = frameBlend(frameBlend(origin.left, float(float(width) * float(.5)), approach), 0, expand);
+  const y = frameBlend(frameBlend(origin.top, float(float(float(height) - spreadHeight) * float(.44)), approach), 0, expand);
+  const contact = float(frameEase(progress, 0, .25) * float(1 - expand));
+  return {
+    x, y, width: w, height: h,
+    shadow: [float(float(float(10 * contact) + 2) * float(unit)), float(float(unit) * contact),
+      float(float(unit) * float(float(contact * 6) + 2))],
+    backing: [1, 3, float(w + 2), float(h + 4), 5, 5],
+    clips: [[float(-w * float(1.5)), float(-h), 0, float(h * 2)],
+      [0, float(-h), float(w * float(1.5)), float(h * 2)]],
+    leaves: [frameEase(progress, .065, .675), frameEase(progress, .34, .835), frameEase(progress, .45, .93)]
+  };
+}
+
 function color(argb) {
   const hex = (argb >>> 0).toString(16).padStart(8, '0');
   return `#${hex.slice(2)}${hex.slice(0, 2)}`;
@@ -380,9 +409,12 @@ function drawLeaf(ctx, bitmap, progress, bend, width, height, cache) {
 }
 
 export function turnBook(passage, surface, opening, target, onFinish) {
-  const { rect, print } = passage;
-  const width = document.documentElement.clientWidth;
-  const height = innerHeight;
+  const { print } = passage;
+  const viewWidth = document.documentElement.clientWidth, viewHeight = innerHeight;
+  // Android's view bounds and animation coordinates use physical pixels.
+  const unit = devicePixelRatio || 1;
+  const width = Math.round(viewWidth * unit), height = Math.round(viewHeight * unit);
+  const rect = Object.fromEntries(['left', 'top', 'width', 'height'].map(key => [key, Math.round(passage.rect[key] * unit)]));
   const dark = getComputedStyle(document.documentElement).colorScheme === 'dark';
   const overlay = document.createElement('div');
   overlay.className = 'book-turn';
@@ -390,9 +422,13 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   const dim = document.createElement('div');
   dim.className = 'book-turn-dim';
   const density = Math.min(2, devicePixelRatio || 1);
-  const canvas = texture(Math.round(width * density), Math.round(height * density));
-  const meshCanvas = texture(canvas.width, canvas.height);
-  let meshRenderer = createMeshRenderer(meshCanvas, width, height);
+  const canvas = texture(Math.round(viewWidth * density), Math.round(viewHeight * density));
+  Object.assign(canvas.style, {
+    inset: 'auto', left: '0', top: '0', width: `${canvas.width}px`, height: `${canvas.height}px`, transformOrigin: '0 0',
+    transform: `matrix(${width / (canvas.width * unit)},0,0,${height / (canvas.height * unit)},0,0)`
+  });
+  const meshCanvas = texture(width, height);
+  let meshRenderer = createMeshRenderer(meshCanvas, width, height, unit);
   const paint = document.createElement('div');
   paint.className = 'book-turn-paint';
   paint.append(canvas);
@@ -415,9 +451,8 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   }
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / width, canvas.height / height);
-  const paperHeight = Math.max(220, Math.min(420, Math.round(240 * rect.height / rect.width)));
+  const paperHeight = Math.max(220, Math.min(420, Math.round(float(float(240 * rect.height) / rect.width))));
   const shadeCache = new Map();
-  const pixel = 1 / (devicePixelRatio || 1);
   const ink = color(dark ? -2033861719 : 1431783737);
   const lining = stock(paperHeight, print.cloth, color(-2130706433), .47);
   const printed = stock(paperHeight, color(dark ? -14079958 : -330263), ink, .47);
@@ -447,56 +482,62 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     paint.style.opacity = opacity;
     paint.style.visibility = opacity ? 'visible' : 'hidden';
     ctx.clearRect(0, 0, width, height);
-    if (meshRenderer && !meshRenderer.begin()) releaseMesh();
     if (!opacity) return;
-    const approach = ease(progress, 0, .51);
-    const expand = ease(progress, .59, 1);
-    const spread = Math.min(width * .43, height * .4);
-    const spreadHeight = rect.height * spread / rect.width;
-    const w = mix(mix(rect.width, spread, approach), width, expand);
-    const h = mix(mix(rect.height, spreadHeight, approach), height, expand);
-    const x = mix(mix(rect.left, width / 2, approach), 0, expand);
-    const y = mix(mix(rect.top, (height - spreadHeight) * .44, approach), 0, expand);
+    const layout = bookFrame(progress, width, height, rect, unit);
+    const { x, y, width: w, height: h } = layout;
     ctx.save();
     ctx.translate(x, y);
-    const contact = ease(progress, 0, .25) * (1 - expand);
-    ctx.shadowBlur = (contact * 10 + 2) * density;
-    ctx.shadowOffsetX = contact * density;
-    ctx.shadowOffsetY = (contact * 6 + 2) * density;
+    ctx.shadowBlur = layout.shadow[0] * canvas.width / width;
+    ctx.shadowOffsetX = layout.shadow[1] * canvas.width / width;
+    ctx.shadowOffsetY = layout.shadow[2] * canvas.height / height;
     ctx.shadowColor = color(dark ? -1124073472 : 2031030296);
     ctx.fillStyle = color(dark ? -13488336 : -1186086);
     ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 5 * pixel);
+    ctx.roundRect(0, 0, w, h, 5);
     ctx.fill();
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = color(dark ? -11713216 : -924470);
     ctx.beginPath();
-    ctx.roundRect(pixel, 3 * pixel, w + pixel, h + pixel, 5 * pixel);
+    ctx.roundRect(layout.backing[0], layout.backing[1], layout.backing[2] - layout.backing[0],
+      layout.backing[3] - layout.backing[1], layout.backing[4]);
     ctx.fill();
     ctx.drawImage(title, 0, 0, w, h);
-    const covers = ease(progress, .065, .675);
+    const [covers, printedProgress, paperProgress] = layout.leaves;
     const leaves = [
       [covers < .5 ? print.canvas : lining, covers, false],
-      [printed, ease(progress, .34, .835), true],
-      [paper, ease(progress, .45, .93), true]
+      [printed, printedProgress, true],
+      [paper, paperProgress, true]
     ];
+    const meshLeaves = meshRenderer ? leaves.map(([bitmap, amount, bend]) => {
+      const angle = float(float(Math.PI) * float(amount));
+      const base = Math.round(float(255 - float((bend ? 43 : 27) * float(Math.sin(angle)))));
+      return {
+        bitmap, points: vertices(angle, bend, w, h),
+        shades: Array.from({ length: strips + 1 }, (_, i) => base + Math.trunc((255 - base) * i / strips))
+      };
+    }) : [];
+    if (meshRenderer) {
+      const points = meshLeaves.flatMap(leaf => leaf.points.flat());
+      const xs = points.map(point => x + point[0]), ys = points.map(point => y + point[1]);
+      const bounds = [Math.max(x + layout.clips[0][0], Math.min(...xs)), Math.max(y + layout.clips[0][1], Math.min(...ys)),
+        Math.min(x + layout.clips[1][2], Math.max(...xs)), Math.min(y + layout.clips[0][3], Math.max(...ys))];
+      if (!meshRenderer.begin(bounds)) releaseMesh();
+    }
     function paintLeaves() {
       for (const left of [true, false]) {
+        const clip = layout.clips[left ? 0 : 1];
         if (!meshRenderer) {
           ctx.save();
           ctx.beginPath();
-          ctx.rect(left ? -1.5 * w : 0, -h, w * 1.5, h * 3);
+          ctx.rect(clip[0], clip[1], clip[2] - clip[0], clip[3] - clip[1]);
           ctx.clip();
         }
         try {
           for (const index of left ? [0, 1, 2] : [2, 1, 0]) {
             if (!meshRenderer) { drawLeaf(ctx, ...leaves[index], w, h, shadeCache); continue; }
-            const [bitmap, amount, bend] = leaves[index];
-            const angle = float(float(Math.PI) * float(amount));
-            const base = Math.round(float(255 - float((bend ? 43 : 27) * float(Math.sin(angle)))));
-            const shades = Array.from({ length: strips + 1 }, (_, i) => base + Math.trunc((255 - base) * i / strips));
-            meshRenderer.leaf(bitmap, vertices(angle, bend, w, h), shades, x, y,
-              [x + (left ? -1.5 * w : 0), y - h, x + (left ? 0 : 1.5 * w), y + 2 * h]);
+            const { bitmap, points, shades } = meshLeaves[index];
+            meshRenderer.leaf(bitmap, points, shades, x, y,
+              [x + clip[0], y + clip[1], x + clip[2], y + clip[3]]);
           }
         } finally {
           if (!meshRenderer) ctx.restore();
