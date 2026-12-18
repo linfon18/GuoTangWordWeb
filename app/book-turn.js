@@ -1,3 +1,5 @@
+import { createMeshRenderer } from './book-mesh.js';
+
 const strips = 18;
 const float = Math.fround;
 const mix = (from, to, amount) => from + (to - from) * amount;
@@ -389,12 +391,18 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   dim.className = 'book-turn-dim';
   const density = Math.min(2, devicePixelRatio || 1);
   const canvas = texture(Math.round(width * density), Math.round(height * density));
+  const meshCanvas = texture(canvas.width, canvas.height);
+  let meshRenderer = createMeshRenderer(meshCanvas, width, height);
+  const paint = document.createElement('div');
+  paint.className = 'book-turn-paint';
+  paint.append(canvas);
+  if (meshRenderer) paint.append(meshCanvas);
   // Fade the entire dimmed backdrop on entry; on return the dim stays behind the detail page.
   surface.copy.classList.add('book-turn-scene');
   if (opening) {
     surface.copy.append(dim);
-    overlay.append(surface.copy, canvas);
-  } else overlay.append(dim, surface.copy, canvas);
+    overlay.append(surface.copy, paint);
+  } else overlay.append(dim, surface.copy, paint);
   document.body.append(overlay);
   const cover = target || surface.jacket;
   const navigation = opening ? surface.navigation : document.querySelector('#navigation[data-dock]')?.parentElement;
@@ -424,6 +432,11 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   });
   let frame;
   let finished = false;
+  function releaseMesh() {
+    meshRenderer?.stop();
+    meshRenderer = null;
+    meshCanvas.remove();
+  }
   function draw(progress) {
     surface.copy.style.opacity = opening ? 1 - ease(progress, .67, .95) : ease(progress, .67, .95);
     if (navigation) navigation.style.opacity = 1 - ease(progress, 0, .14);
@@ -431,9 +444,10 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     const coverFade = cover ? ease(progress, 0, .08) : 1;
     if (cover) cover.style.opacity = (1 - coverFade) * coverAlpha;
     const opacity = coverFade * (1 - ease(progress, .82, 1));
-    canvas.style.opacity = opacity;
-    canvas.style.visibility = opacity ? 'visible' : 'hidden';
+    paint.style.opacity = opacity;
+    paint.style.visibility = opacity ? 'visible' : 'hidden';
     ctx.clearRect(0, 0, width, height);
+    if (meshRenderer && !meshRenderer.begin()) releaseMesh();
     if (!opacity) return;
     const approach = ease(progress, 0, .51);
     const expand = ease(progress, .59, 1);
@@ -466,13 +480,33 @@ export function turnBook(passage, surface, opening, target, onFinish) {
       [printed, ease(progress, .34, .835), true],
       [paper, ease(progress, .45, .93), true]
     ];
-    for (const left of [true, false]) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(left ? -1.5 * w : 0, -h, w * 1.5, h * 3);
-      ctx.clip();
-      for (const index of left ? [0, 1, 2] : [2, 1, 0]) drawLeaf(ctx, ...leaves[index], w, h, shadeCache);
-      ctx.restore();
+    function paintLeaves() {
+      for (const left of [true, false]) {
+        if (!meshRenderer) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(left ? -1.5 * w : 0, -h, w * 1.5, h * 3);
+          ctx.clip();
+        }
+        try {
+          for (const index of left ? [0, 1, 2] : [2, 1, 0]) {
+            if (!meshRenderer) { drawLeaf(ctx, ...leaves[index], w, h, shadeCache); continue; }
+            const [bitmap, amount, bend] = leaves[index];
+            const angle = float(float(Math.PI) * float(amount));
+            const base = Math.round(float(255 - float((bend ? 43 : 27) * float(Math.sin(angle)))));
+            const shades = Array.from({ length: strips + 1 }, (_, i) => base + Math.trunc((255 - base) * i / strips));
+            meshRenderer.leaf(bitmap, vertices(angle, bend, w, h), shades, x, y,
+              [x + (left ? -1.5 * w : 0), y - h, x + (left ? 0 : 1.5 * w), y + 2 * h]);
+          }
+        } finally {
+          if (!meshRenderer) ctx.restore();
+        }
+      }
+    }
+    try { paintLeaves(); } catch (error) {
+      if (!meshRenderer) throw error;
+      releaseMesh();
+      paintLeaves();
     }
     ctx.restore();
   }
@@ -488,6 +522,7 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     clock.cancel();
     window.removeEventListener('resize', finish);
     motion.removeEventListener('change', finish);
+    releaseMesh();
     overlay.remove();
     for (const { element, opacity, priority } of originals) {
       if (opacity) element.style.setProperty('opacity', opacity, priority);
