@@ -97,7 +97,7 @@ export function setupCatalog(page, books) {
         const picture = kind === 'review' && reviewArtKey(source, reviewArt);
         sentences.push(`<section class="catalog-example">${picture ? art(picture, '', '', true) : ''}
           <strong lang="en">${esc(text)}</strong><p>${esc(source[translation])}</p>
-          ${button('听例句', `speak/${actionID(source)}/${kind}`, 'volume-2', 'btn practice-listen')}</section>`);
+          ${button('听例句', `speak/${actionID(source)}/${kind}`, 'paper-speaker', 'btn practice-listen')}</section>`);
       }
     }
     const picture = wordCardArt(word);
@@ -113,7 +113,7 @@ export function setupCatalog(page, books) {
         <div class="catalog-term"><div><h2 lang="en">${esc(word.term)}</h2>${ipa ? `<p class="phonetic">/${esc(ipa)}/</p>` : ''}</div>
           ${lightPicker(word, word.book, undefined, true)}
           ${paperBookmark(`catalog-save/${id}`, saved)}</div>
-        <div class="catalog-meaning"><p>${esc(full(word))}</p>${button('听发音', `speak/${id}/term`, 'volume-2', 'btn practice-listen')}</div>
+        <div class="catalog-meaning"><p>${esc(full(word))}</p>${button('听发音', `speak/${id}/term`, 'paper-speaker', 'btn practice-listen')}</div>
         ${sentences.join('')}
       </div></article>`;
     cards.set(position, { scroll, words });

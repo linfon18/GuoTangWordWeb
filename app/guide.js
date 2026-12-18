@@ -74,7 +74,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <button type="button" class="icon-btn" data-guide-beat="${beat ? 0 : 1}" aria-label="${beat ? '取消示范书签' : '试着收藏 ticket'}"
         aria-pressed="${Boolean(beat)}">${icon('bookmark')}</button></div>
       <div class="guide-demo-notes"><strong>${esc(word?.catalogMeaning || '车票')}</strong>
-        <button type="button" class="btn guide-demo-listen" data-guide-audio="term">${icon('volume-2')}听发音</button></div>
+        <button type="button" class="btn guide-demo-listen" data-guide-audio="term">${icon('paper-speaker')}听发音</button></div>
     </div></div>
     <div class="guide-demo-row guide-demo-saved" data-saved="${Boolean(beat)}">${icon('library-big')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
   if (step === 4) {

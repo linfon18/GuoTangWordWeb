@@ -706,6 +706,7 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 .guide-demo-notes { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-top: 10px; }
 .guide-demo-notes strong { white-space: pre-line; font-size: 17px; }
 .guide-demo-listen { flex-shrink: 0; min-height: 36px; padding-inline: 9px; background: #e8f2ff; border: 0; color: #195390; font-size: 14px; }
+.guide-demo-listen .icon { width: 18px; height: 18px; }
 .guide-demo-saved { padding-bottom: 0; margin-top: 4px; }
 .guide-demo-saved[data-saved="true"] span { color: #195495; }
 .guide-review-banner, .guide-review-map { position: relative; overflow: hidden; height: 128px; border-radius: 19px; background: #f2f3f4; }
@@ -1855,6 +1856,7 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
 .catalog-term .word-light { border: 0; }
 .catalog-meaning { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
 .catalog-meaning p { flex: 1; min-width: 0; white-space: pre-line; font-size: 17px; font-weight: 700; }
+.catalog-card .practice-listen .icon { width: 18px; height: 18px; }
 .catalog-card .practice-listen {
   flex: none; min-height: 44px; border: 0; border-radius: 28px; padding: 8px 12px;
   background: var(--blue); color: var(--leaf); font-size: 15px;
