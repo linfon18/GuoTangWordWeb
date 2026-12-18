@@ -1,4 +1,5 @@
 const strips = 18;
+const float = Math.fround;
 const mix = (from, to, amount) => from + (to - from) * amount;
 const clamp = value => Math.max(0, Math.min(1, value));
 
@@ -25,15 +26,16 @@ function stock(height, fill, line, crestY, title) {
   ctx.fillStyle = fill;
   ctx.fillRect(0, 0, 240, height);
   ctx.strokeStyle = line;
-  ctx.strokeRect(13, 14, 214, height - 28);
+  ctx.beginPath();
+  ctx.roundRect(13, 14, 214, height - 28, 3);
+  ctx.stroke();
   if (crestY) {
     const y = height * crestY;
-    ctx.beginPath();
-    for (const radius of [19, 23]) {
-      ctx.moveTo(120 + radius, y);
+    for (const radius of [23, 19]) {
+      ctx.beginPath();
       ctx.arc(120, y, radius, 0, 2 * Math.PI);
+      ctx.stroke();
     }
-    ctx.stroke();
     for (let i = 0; i < 8; i++) {
       ctx.save();
       ctx.translate(120, y);
@@ -41,6 +43,9 @@ function stock(height, fill, line, crestY, title) {
       ctx.beginPath();
       ctx.moveTo(-3, 1);
       ctx.lineTo(0, i % 2 ? -14 : -31);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i % 2 ? -14 : -31);
       ctx.lineTo(3, -1);
       ctx.stroke();
       ctx.restore();
@@ -192,18 +197,50 @@ export function captureSurface(root, sourceJacket) {
 }
 
 function vertices(angle, bend, width, height) {
-  const sine = Math.sin(angle);
+  const sine = float(Math.sin(angle));
+  width = float(width);
+  height = float(height);
   return [0, 1].map(row => {
     let x = 0, depth = 0;
     return Array.from({ length: strips + 1 }, (_, i) => {
-      const perspective = 1 / (1 - .21 * depth);
-      const point = [width * x * perspective, height * ((row - .5) * perspective + .5)];
-      const rotation = angle + (bend ? (((i + .5) / strips) * 1.18 - .34 + (1 - row) * .34) * sine : 0);
-      x += Math.cos(rotation) / strips;
-      depth += Math.sin(rotation) / strips;
+      const perspective = float(1 / float(1 - float(float(.21) * depth)));
+      const point = [float(float(width * x) * perspective),
+        float(height * float(float((row - .5) * perspective) + .5))];
+      const curvature = float(float(float(float((i + .5) / strips) * float(1.18)) - float(.34)) +
+        float((1 - row) * float(.34)));
+      const rotation = float(angle + (bend ? float(curvature * sine) : 0));
+      x = float(x + Math.cos(rotation) / strips);
+      depth = float(depth + Math.sin(rotation) / strips);
       return point;
     });
   });
+}
+
+function shadeLeaf(bitmap, angle, bend, cache) {
+  const base = Math.round(float(255 - float((bend ? 43 : 27) * float(Math.sin(angle)))));
+  if (base === 255) return bitmap;
+  let entry = cache.get(bitmap);
+  if (!entry) {
+    entry = { canvas: texture(bitmap.width, bitmap.height) };
+    cache.set(bitmap, entry);
+  }
+  if (entry.base !== base) {
+    const ctx = entry.canvas.getContext('2d');
+    ctx.clearRect(0, 0, bitmap.width, bitmap.height);
+    ctx.drawImage(bitmap, 0, 0);
+    const shadow = ctx.createLinearGradient(0, 0, bitmap.width, 0);
+    for (let i = 0; i <= strips; i++) {
+      const gray = base + Math.trunc((255 - base) * i / strips);
+      shadow.addColorStop(i / strips, `rgb(0 0 0 / ${1 - gray / 255})`);
+    }
+    // Tint in texture space so the native vertex shades follow each bent strip.
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = shadow;
+    ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+    ctx.globalCompositeOperation = 'source-over';
+    entry.base = base;
+  }
+  return entry.canvas;
 }
 
 function drawTriangle(ctx, bitmap, slice, index, points, origin, right, bottom) {
@@ -231,34 +268,32 @@ function drawTriangle(ctx, bitmap, slice, index, points, origin, right, bottom) 
   ctx.restore();
 }
 
-function drawLeaf(ctx, bitmap, progress, bend, width, height) {
-  const angle = Math.PI * progress;
+function drawLeaf(ctx, bitmap, progress, bend, width, height, cache) {
+  const angle = float(float(Math.PI) * float(progress));
   const [top, bottom] = vertices(angle, bend, width, height);
   if (top.every(point => Math.abs(point[0]) < .1) && bottom.every(point => Math.abs(point[0]) < .1)) return;
   const slice = bitmap.width / strips;
-  const shade = Math.sin(angle) * (bend ? 43 : 27) / 255;
+  bitmap = shadeLeaf(bitmap, angle, bend, cache);
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(...top[0]);
-  for (const point of top.slice(1)) ctx.lineTo(...point);
-  for (let i = strips; i >= 0; i--) ctx.lineTo(...bottom[i]);
-  ctx.closePath();
+  // A bent mesh can fold over itself; clip to the union of its triangles.
+  for (let i = 0; i < strips; i++) {
+    for (const points of [[top[i], bottom[i], bottom[i + 1]], [top[i], bottom[i + 1], top[i + 1]]]) {
+      let [a, b, c] = points;
+      if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0) [b, c] = [c, b];
+      ctx.moveTo(...a);
+      ctx.lineTo(...b);
+      ctx.lineTo(...c);
+      ctx.closePath();
+    }
+  }
   ctx.clip();
   for (let i = 0; i < strips; i++) {
     const a = top[i], b = top[i + 1], c = bottom[i], d = bottom[i + 1];
-    drawTriangle(ctx, bitmap, slice, i, [a, b, c], a, b, c);
-    const corner = [b[0] + c[0] - d[0], b[1] + c[1] - d[1]];
-    drawTriangle(ctx, bitmap, slice, i, [b, d, c], corner, b, c);
-  }
-  if (shade) {
-    const edge = (top[strips][0] + bottom[strips][0]) / 2;
-    if (Math.abs(edge) > 1) {
-      const shadow = ctx.createLinearGradient(0, 0, edge, 0);
-      shadow.addColorStop(0, `rgb(0 0 0 / ${shade})`);
-      shadow.addColorStop(1, 'transparent');
-      ctx.fillStyle = shadow;
-    } else ctx.fillStyle = `rgb(0 0 0 / ${shade / 2})`;
-    ctx.fillRect(-1.5 * width, -height, 3 * width, 3 * height);
+    const right = [a[0] + d[0] - c[0], a[1] + d[1] - c[1]];
+    drawTriangle(ctx, bitmap, slice, i, [a, c, d], a, right, c);
+    const lower = [a[0] + d[0] - b[0], a[1] + d[1] - b[1]];
+    drawTriangle(ctx, bitmap, slice, i, [a, d, b], a, b, lower);
   }
   ctx.restore();
 }
@@ -282,7 +317,9 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   }
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / width, canvas.height / height);
-  const paperHeight = Math.round(240 * rect.height / rect.width);
+  const paperHeight = Math.max(220, Math.min(420, Math.round(240 * rect.height / rect.width)));
+  const shadeCache = new Map();
+  const pixel = 1 / (devicePixelRatio || 1);
   const ink = color(dark ? -2033861719 : 1431783737);
   const lining = stock(paperHeight, print.cloth, color(-2130706433), .47);
   const printed = stock(paperHeight, color(dark ? -14079958 : -330263), ink, .47);
@@ -318,15 +355,19 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     ctx.save();
     ctx.translate(x, y);
     const contact = ease(progress, 0, .25) * (1 - expand);
-    ctx.shadowBlur = contact * 10 + 2;
-    ctx.shadowOffsetX = contact;
-    ctx.shadowOffsetY = contact * 6 + 2;
+    ctx.shadowBlur = (contact * 10 + 2) * density;
+    ctx.shadowOffsetX = contact * density;
+    ctx.shadowOffsetY = (contact * 6 + 2) * density;
     ctx.shadowColor = color(dark ? -1124073472 : 2031030296);
     ctx.fillStyle = color(dark ? -13488336 : -1186086);
-    ctx.fillRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, 5 * pixel);
+    ctx.fill();
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = color(dark ? -11713216 : -924470);
-    ctx.fillRect(1, 3, w + 1, h + 1);
+    ctx.beginPath();
+    ctx.roundRect(pixel, 3 * pixel, w + pixel, h + pixel, 5 * pixel);
+    ctx.fill();
     ctx.drawImage(title, 0, 0, w, h);
     const covers = ease(progress, .065, .675);
     const leaves = [
@@ -339,7 +380,7 @@ export function turnBook(passage, surface, opening, target, onFinish) {
       ctx.beginPath();
       ctx.rect(left ? -1.5 * w : 0, -h, w * 1.5, h * 3);
       ctx.clip();
-      for (const index of left ? [0, 1, 2] : [2, 1, 0]) drawLeaf(ctx, ...leaves[index], w, h);
+      for (const index of left ? [0, 1, 2] : [2, 1, 0]) drawLeaf(ctx, ...leaves[index], w, h, shadeCache);
       ctx.restore();
     }
     ctx.restore();
@@ -358,9 +399,11 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     motion.removeEventListener('change', finish);
     overlay.remove();
     if (target) target.style.removeProperty('opacity');
-    for (const bitmap of [canvas, print.canvas, lining, printed, paper, title, ...surface.copy.querySelectorAll('canvas')]) {
+    for (const bitmap of [canvas, print.canvas, lining, printed, paper, title,
+      ...[...shadeCache.values()].map(entry => entry.canvas), ...surface.copy.querySelectorAll('canvas')]) {
       bitmap.width = bitmap.height = 0;
     }
+    shadeCache.clear();
     onFinish();
   }
   overlay.addEventListener('wheel', event => event.preventDefault(), { passive: false });

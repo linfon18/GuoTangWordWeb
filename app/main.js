@@ -502,8 +502,15 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       window.scrollTo({ top: returningBook.y, behavior: 'instant' });
       const jacket = jacketFor(returningBook.id);
       if (jacket && bookSurface) {
-        const passage = captureBookPassage(jacket);
+        await jacket.querySelector('img')?.decode().catch(() => {});
+        if (version !== renderVersion) {
+          for (const canvas of bookSurface.copy.querySelectorAll('canvas')) canvas.width = canvas.height = 0;
+          return;
+        }
+        const passage = portraitMap.matches && !state.settings.reduceMotion &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches && captureBookPassage(jacket);
         if (passage) stopBookTurn = turnBook(passage, bookSurface, false, jacket, () => { stopBookTurn = undefined; });
+        else for (const canvas of bookSurface.copy.querySelectorAll('canvas')) canvas.width = canvas.height = 0;
       }
     } else if (openingBook && page === 'book') {
       stopBookTurn = turnBook(openingBook, bookSurface, true, null, () => { stopBookTurn = undefined; });
