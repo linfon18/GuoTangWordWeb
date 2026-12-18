@@ -1,7 +1,7 @@
 import { bookmarkedTerms, dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { json, wordPhonetic } from './data.js';
 import { coverGlyph, drawStamp } from './album-mark.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, paperBookmark, title } from './ui.js';
+import { art, button, empty, enc, esc, glassBack, icon, iconButton, link, paperBookmark, title } from './ui.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 
 let calendarSelection;
@@ -191,7 +191,7 @@ async function calendarView(selection) {
     : '<p>这一天的旧手帐只记录了数量。</p>';
   return `<div class="journal-calendar">
     <header class="check-in-header">
-      <a href="#journal" class="icon-btn" aria-label="旅行手帐" title="返回">${icon('arrow-left')}</a><h1>学习日历</h1>
+      ${glassBack('journal', '旅行手帐')}<h1>学习日历</h1>
     </header>
     <section class="calendar">
       <div class="calendar-head"><div class="calendar-rings" aria-hidden="true">${'<canvas></canvas>'.repeat(8)}</div>
@@ -317,7 +317,7 @@ export function settingsView(offline, book, needsVoice, origin) {
   const section = (group, label, glyph, markup) =>
     `<section class="settings-${group}"><h2>${icon(glyph)} ${label}</h2>${markup}</section>`;
   return `<div class="settings-paper">
-    <header class="check-in-header"><a href="${esc(origin)}" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>设置</h1></header>
+    <header class="check-in-header">${glassBack(origin.replace(/^#/, ''))}<h1>设置</h1></header>
     ${settingsPassport()}
     <div class="settings-sheet">
       ${section('appearance', '外观', 'sun', settingsAppearance())}

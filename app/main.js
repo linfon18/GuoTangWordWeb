@@ -2,7 +2,7 @@ import { state, dateKey, decodeBackup, familiarityForKey, familiarityKey, mapStu
   markFamiliarity, playerAvatar, readingRates, removeBookmark, restore, reviewWords, save, selectBook, stationDraft,
   studyDayCount, switchStationDraft, takeNextStationDraft, toggleSaved, wordKey } from './store.js';
 import { allWords, atlas, books, decorateImages, groups, json, preloadArt, readLocalPhoto, releaseImages, reviewStation, wordsAt, wordCardArt } from './data.js';
-import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, icon, iconButton, layoutPhoneticTitle, link, main, showDialog, toast } from './ui.js';
+import { art, bookmarkLabel, button, dialog, download, empty, enc, esc, glassBackButton, icon, iconButton, layoutPhoneticTitle, link, main, showDialog, toast } from './ui.js';
 import { bookView, collectTickets, lightPicker, mapStudyTarget, mapView, portraitMap, setupMap, shelfView, stageKey,
   stationFinished, stationLookup, stationProgress, stationStudyWords, stationTerms, stationView } from './travel.js';
 import { setupDock } from './dock.js';
@@ -1331,7 +1331,7 @@ async function act(element) {
     releaseImages(dialog);
     dialog.dataset.view = 'voice-samples';
     dialog.setAttribute('aria-labelledby', 'voice-samples-title');
-    dialog.innerHTML = `<header class="voice-samples-header">${iconButton('返回', 'close', 'arrow-left')}
+    dialog.innerHTML = `<header class="voice-samples-header">${glassBackButton('close')}
       <h2 id="voice-samples-title">声线试听</h2></header>
       <div class="voice-samples">${voiceSamples.map(([file, name, description]) =>
       `<button type="button" data-action="voice-sample/${file}" aria-pressed="false">

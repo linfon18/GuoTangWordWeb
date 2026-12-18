@@ -2,7 +2,7 @@ import { allWords, catalogMeaning, decorateImages, json, releaseImages, reviewAr
 import { playCue, stopAudio } from './sound.js';
 import { bookmarkedTerms, familiarity, familiarityForKey, familiarityKey, markFamiliarity, save, state, toggleSaved, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { art, bookmarkLabel, button, enc, esc, icon, lampFace, paperBookmark } from './ui.js';
+import { art, bookmarkLabel, button, enc, esc, glassBack, icon, lampFace, paperBookmark } from './ui.js';
 
 const filters = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
 export const fold = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu, '')
@@ -29,7 +29,7 @@ export function matchWord({ term, meaning, aliases, details, examples }, query) 
 export function catalogView() {
   return `<section class="catalog-view">
     <div class="catalog-head">
-    <header class="check-in-header"><a class="icon-btn" href="#books" title="返回" aria-label="返回">${icon('arrow-left')}</a><h1>总词录</h1></header>
+    <header class="check-in-header">${glassBack('books')}<h1>总词录</h1></header>
     <div class="catalog-filters">${filters.map(([color, label]) =>
       `<button type="button" data-color="${color}" aria-pressed="false">${lampFace(color)}${label}</button>`).join('')}</div>
     <input class="catalog-search" aria-label="搜索单词、中文或例句" placeholder="搜索单词、中文或例句" type="search" autocomplete="off">

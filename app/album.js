@@ -2,7 +2,7 @@ import { createAlbumCurl, drawAlbumPaper } from './album-curl.js';
 import { coverGlyph, defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { allWords, decorateImages, json, releaseImages, wordPhonetic, wordsAt } from './data.js';
 import { dateKey, restore, state, undatedStamp, wordKey } from './store.js';
-import { art, dialog, esc, icon, showDialog, toast } from './ui.js';
+import { art, dialog, esc, glassBack, glassBackButton, icon, showDialog, toast } from './ui.js';
 
 const gold = [247, 214, 155];
 const number = id => String(id).padStart(2, '0');
@@ -13,7 +13,7 @@ export function albumView(book, design, stations) {
   const total = stations.filter(row => hasStamp(wordKey(book.id, row.id))).length;
   return `<section class="album-view" style="--album:${albumColor(design)}" aria-label="旅行集章册">
     <header class="album-actions">
-      <a class="icon-btn" href="#journal" aria-label="返回旅行手帐">${icon('arrow-left')}</a>
+      ${glassBack('journal', '返回旅行手帐')}
       <button type="button" data-album="filter" aria-pressed="false">只看已收集</button>
       <button type="button" data-album="filter" class="album-emblem" aria-label="筛选已收集印章" aria-pressed="false"><canvas aria-hidden="true"></canvas></button>
     </header>
@@ -254,9 +254,7 @@ export function setupAlbum(root, book, design, stations) {
       </div>
     </div>`);
     const back = dialog.querySelector('header button');
-    back.setAttribute('aria-label', '返回');
-    back.title = '返回';
-    back.innerHTML = icon('arrow-left');
+    back.outerHTML = glassBackButton('close');
     dialog.scrollTop = 0;
     const change = dialog.querySelector('[data-album="change"]');
     change.onclick = () => {

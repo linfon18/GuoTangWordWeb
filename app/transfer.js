@@ -1,5 +1,5 @@
 import { dateKey, restore, state } from './store.js';
-import { esc, icon } from './ui.js';
+import { esc, glassBack, icon } from './ui.js';
 
 const copyCache = 'fructose-restore-point-v1';
 const copyKey = new URL('../restore-point', import.meta.url);
@@ -52,7 +52,7 @@ export function transferView(book, hasCopy, backup) {
     ${icon(symbol, 'transfer-row-symbol')}<span><strong>${label}</strong><small>${hint}</small></span>${icon('chevron-right')}</button>`;
   const last = backup?.last && new Date(backup.last).toLocaleString('zh-CN', { hour12: false });
   return `<div class="transfer-view">
-    <header class="check-in-header"><a href="#settings" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a>
+    <header class="check-in-header">${glassBack('settings')}
       <h1>存档备份与转移</h1></header>
     <div class="transfer-content">
       <div class="transfer-summary">${icon('luggage')}<div><h2>${esc(state.settings.name)}的旅行存档</h2>

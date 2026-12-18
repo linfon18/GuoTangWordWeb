@@ -1,6 +1,6 @@
 import { decorateImages, json, personalWordID, wordIllustrations, wordPhonetic } from './data.js';
 import { dateKey, familiarityKey, playerAvatar, restore, state, streak, studyDayCount } from './store.js';
-import { art, button, dialog, drawArt, esc, icon, loadArt, main, showDialog, toast } from './ui.js';
+import { art, button, dialog, drawArt, esc, glassBack, glassBackButton, icon, loadArt, main, showDialog, toast } from './ui.js';
 
 export function checkInView(day, settlement = false, origin = 'calendar') {
   const entries = state.days[day] || [];
@@ -19,8 +19,8 @@ export function checkInView(day, settlement = false, origin = 'calendar') {
   });
   const returnRoute = { map: 'map', journal: 'journal' }[origin] || `journal/days/${day}`;
   const back = settlement
-    ? `<button class="icon-btn" type="button" data-action="finish" title="返回" aria-label="返回">${icon('arrow-left')}</button>`
-    : `<a class="icon-btn" href="#${esc(returnRoute)}" title="返回" aria-label="返回">${icon('arrow-left')}</a>`;
+    ? glassBackButton('finish')
+    : glassBack(returnRoute);
   return {
     day, choices, count, consecutive,
     markup: `<section class="check-in-view">

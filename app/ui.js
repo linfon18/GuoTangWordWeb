@@ -17,10 +17,9 @@ export const bookmarkLabel = saved => saved ? '移除书签' : '添加书签';
 export const icon = (name, cls = '') => `<svg class="icon ${cls}" aria-hidden="true"><use href="#icon-${name}"></use></svg>`;
 
 let glassButtonID = 0;
-export function glassBack(href, label = '返回') {
+function glassBackFace() {
   const id = `glass-back-${++glassButtonID}`;
-  return `<a class="icon-btn glass-back" href="#${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}">
-    <svg viewBox="0 0 44 44" aria-hidden="true">
+  return `<svg viewBox="0 0 44 44" aria-hidden="true">
       <defs>
         <linearGradient id="${id}-sheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="3.08" y2="44">
           <stop offset="0" style="stop-color:var(--glass-sheen-0)"/>
@@ -41,9 +40,12 @@ export function glassBack(href, label = '返回') {
       <circle cx="22" cy="22" r="21.65" fill="none" stroke="url(#${id}-rim)" stroke-width=".7"/>
       <path transform="translate(22 22)" d="M3.2 -7.3 L-3.85 -.3 Q-4.2 0 -3.85 .3 L3.2 7.3"
         fill="none" stroke="var(--glass-ink)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </a>`;
+    </svg>`;
 }
+export const glassBack = (href, label = '返回', cls = '') =>
+  `<a class="icon-btn glass-back${cls ? ` ${esc(cls)}` : ''}" href="#${esc(href)}" aria-label="${esc(label)}" title="${esc(label)}">${glassBackFace()}</a>`;
+export const glassBackButton = (action, label = '返回') =>
+  `<button class="icon-btn glass-back" type="button" data-action="${esc(action)}" aria-label="${esc(label)}" title="${esc(label)}">${glassBackFace()}</button>`;
 
 // External SVG references can bypass the service worker on an offline reload.
 fetch(url('assets/icons.svg')).then(async response => {

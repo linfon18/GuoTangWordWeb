@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, draftChapter, streak, reviewWords, wordKey, familiarity, familiarityForKey, familiarityKey, legacyFamiliarity, mapStationDraft, recoveredWordKeys, studyDayCount } from './store.js';
 import { allWords, artPath, baseGroups, groups, json, wordPhonetic, wordsAt } from './data.js';
-import { art, bookmarkLabel, cover, esc, enc, icon, iconButton, button, lampFace, paperBookmark, link, title, empty, search, number, main, onSearch } from './ui.js';
+import { art, bookmarkLabel, cover, esc, enc, glassBack, icon, iconButton, button, lampFace, paperBookmark, link, title, empty, search, number, main, onSearch } from './ui.js';
 import { drawStationMarkers } from './station-marker.js';
 
 const maps = { primary: 'board-01', junior: 'map-junior', senior: 'board-senior', cet4: 'map-cet4',
@@ -334,7 +334,7 @@ export function bookView(book, stations, atlas) {
   const hasDirectory = stations.length > 0;
   return `<section class="book-leaf" style="--book-color:#${esc(design.color)};--book-night:#${esc(design.accent)}">
     <header class="check-in-header book-leaf-header">
-      <a class="icon-btn" href="#books" aria-label="返回书架" title="返回书架">${icon('arrow-left')}</a><span>${esc(book.label)}</span>
+      ${glassBack('books', '返回书架')}<span>${esc(book.label)}</span>
     </header>
     ${hasDirectory ? `<form class="book-lookup">
       <input type="search" aria-label="本书速查" placeholder="速查单词、中文或站点" autocomplete="off" enterkeyhint="search">
@@ -415,7 +415,7 @@ export function stationView(book, details, terms, phonetics) {
   const back = book.id === state.book ? 'map' : `book/${book.id}`;
   return `<div class="station-paper" data-locked="${!open}">
     <header class="station-paper-header">
-      <a href="#${back}" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a>
+      ${glassBack(back)}
       <span>${esc(book.label)}</span>
     </header>
     <section class="station-paper-banner">

@@ -809,8 +809,6 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 .portrait-lesson:has(.learn-dock) { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
 .practice-header { position: sticky; top: 0; z-index: 2; padding-block: 4px 6px; background: var(--bg); }
 .practice-bar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; text-align: center; font-size: 15px; }
-.practice-back { display: grid; place-items: center; height: 44px; border: 1px solid var(--study-back-border, #00000014); border-radius: 50%; background: var(--study-back, #f5f5f6); }
-.practice-back .icon { width: 23px; height: 23px; stroke-width: 2.5px; }
 .practice-progress { display: flex; align-items: center; padding: 14px; font-size: 12px; }
 .practice-progress > strong { flex: none; white-space: nowrap; }
 .practice-progress > span { display: flex; gap: 4px; flex: 1; min-width: 0; }
@@ -1468,8 +1466,7 @@ dialog[data-view="album-picture"] > header {
 }
 dialog[data-view="album-picture"] > header h2 { font-size: 15px; text-align: center; }
 dialog[data-view="album-picture"] > header .icon-btn {
-  order: -1; width: 44px; height: 44px; border-radius: 50%;
-  background: var(--album-sheet-fill); color: var(--album-sheet-ink);
+  order: -1;
 }
 .album-preview { display: grid; gap: 12px; }
 .album-preview img { display: block; width: 100%; height: auto; aspect-ratio: auto 3 / 2; object-fit: contain; border-radius: 14px; background: var(--album-sheet-fill); }
@@ -2899,9 +2896,6 @@ label.settings-row { cursor: pointer; }
   align-items: center; text-align: center; margin-bottom: 9px;
 }
 .voice-samples-header h2 { font-size: 15px; }
-.voice-samples-header .icon-btn {
-  width: 44px; height: 44px; color: inherit; border-radius: 50%; background: var(--voice-border);
-}
 .voice-samples {
   display: grid; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
 }

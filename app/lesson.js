@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordCardArt, wordIllustrations, wordPhonetic, wordsAt } from './data.js';
-import { art, button, empty, enc, esc, icon, iconButton, link, paperBookmark } from './ui.js';
+import { art, button, empty, enc, esc, glassBack, icon, iconButton, link, paperBookmark } from './ui.js';
 import { lightPicker } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
@@ -324,8 +324,7 @@ export async function lessonView(lesson, sentence) {
   const back = lesson.returnTo || (lesson.station || lesson.dailyReview ? 'map' : 'review');
   const markup = `<div class="portrait-lesson${dock ? ' has-dock' : ''}">
     <header class="practice-header">
-      <div class="practice-bar"><a class="practice-back" href="#${esc(back)}" aria-label="${lesson.returnTo ? '返回随身词册' : back === 'map' ? '返回地图' : '返回复习'}">
-        ${icon('chevron-left')}</a><strong>${esc(lesson.title || '今日重逢')}</strong></div>
+      <div class="practice-bar">${glassBack(back, lesson.returnTo ? '返回随身词册' : back === 'map' ? '返回地图' : '返回复习', 'practice-back')}<strong>${esc(lesson.title || '今日重逢')}</strong></div>
       <div class="practice-progress"><span aria-hidden="true">${strip}</span><strong>${quiz ? '回忆' : '认词'} ${quiz ? progress : progress + 1}/${count}</strong></div>
     </header>
     <div class="lesson-body"><article class="${quiz ? 'quiz-frame' : 'lesson-card'}">${content}</article></div>
@@ -625,7 +624,7 @@ export async function reviewView(words, book) {
   const phonetics = words.length && state.settings.phonetics !== false
     ? await json('data/widget-phonetics.json').catch(() => ({})) : {};
   return `<section class="review-paper">
-    <header class="check-in-header"><a href="#map" class="icon-btn" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>复习模式</h1></header>
+    <header class="check-in-header">${glassBack('map')}<h1>复习模式</h1></header>
     <div class="review-paper-summary">
       <section class="station-paper-banner review-paper-banner">
         ${art(words[0]?.art || `jacket-${book.id}`)}

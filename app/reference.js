@@ -1,7 +1,7 @@
 import { bookmarkedTerms, draftChapter, mapStationDraft, state, save, familiarity, familiarityKey, wordKey } from './store.js';
 import { allWords, books, completeWordNotes, decorateImages, groups, json, releaseImages, wordPhonetic } from './data.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
-import { art, bookmarkLabel, button, dialog, empty, enc, esc, icon, iconButton, layoutPhoneticTitle, link, main, onSearch, paperBookmark, search, showDialog, title } from './ui.js';
+import { art, bookmarkLabel, button, dialog, empty, enc, esc, glassBack, icon, iconButton, layoutPhoneticTitle, link, main, onSearch, paperBookmark, search, showDialog, title } from './ui.js';
 import { collectedTickets, ticketWidgetFace } from './tickets.js';
 
 const shelfFilters = [['all', '全部'], ['saved', '收藏'], ['difficult', '易错']];
@@ -27,7 +27,7 @@ function wordShelfView(book, origin) {
   const back = shelfOrigins.includes(origin) ? origin : `book/${book.id}`;
   return `<section class="word-shelf">
     <div class="word-shelf-head">
-      <header class="check-in-header"><a class="icon-btn" href="#${back}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>随身词册</h1></header>
+      <header class="check-in-header">${glassBack(back)}<h1>随身词册</h1></header>
       <output id="shelf-count" aria-live="polite"></output>
       <input type="search" id="search" aria-label="搜索英文、中文或同条收录的词" placeholder="搜索英文、中文或同条收录的词" value="${esc(shelfQuery)}">
       <div class="word-shelf-filters">
@@ -464,7 +464,7 @@ async function widgetGalleryView(book) {
   }).join('');
   return {
     markup: `<div class="widget-gallery">
-        <header class="check-in-header"><a href="#settings" class="icon-btn" aria-label="返回设置">${icon('arrow-left')}</a><h1>桌面小组件</h1></header>
+        <header class="check-in-header">${glassBack('settings', '返回设置')}<h1>桌面小组件</h1></header>
         <p class="widget-gallery-notice">由于安卓目前各平台商店未过审，因此无法使用小组件功能，请大家耐心等等</p>
         <h2 class="widget-gallery-title">桌面小组件预览</h2>
         <p class="widget-gallery-hint">${navigator.userAgent.toLowerCase().includes('miui')

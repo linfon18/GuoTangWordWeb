@@ -1,11 +1,11 @@
 import { allWords, json, personalWordID, readLocalPhoto, wordPhonetic } from './data.js';
 import { bookmarkedTerms, familiarity, familiarityKey, mapStudyDrafts, removeBookmark, restore, state, wordKey } from './store.js';
 import { lightPicker } from './travel.js';
-import { button, dialog, enc, esc, icon, iconButton, main, onSearch, paperBookmark, showDialog } from './ui.js';
+import { button, dialog, enc, esc, glassBack, icon, iconButton, main, onSearch, paperBookmark, showDialog } from './ui.js';
 
 export function wordEditorView(book) {
   return `<section class="word-editor">
-    <header class="check-in-header"><a class="icon-btn" href="#settings" aria-label="返回">${icon('arrow-left')}</a>
+    <header class="check-in-header">${glassBack('settings')}
       <h1>编辑${esc(book.label)}</h1></header>
     <input id="search" type="search" placeholder="搜索英文或中文" aria-label="搜索英文或中文">
     <div class="word-editor-filters" role="group" aria-label="熟悉度">
