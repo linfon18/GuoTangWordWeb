@@ -328,8 +328,9 @@ export function shelfView(books, atlas) {
 function bookJacket(book, design, current = false) {
   return `<span class="book-art" style="--jacket-cloth:#${esc(design?.color || '2A6159')}">${art(cover(book.id))}
     <span class="jacket-label"><small>${esc(design?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
-    ${current ? `<span class="book-ribbon" id="current-shelf-book" title="当前词书" aria-label="当前词书">${icon('bookmark')}</span>` : ''}
-    <span class="jacket-edge" aria-hidden="true"></span>
+    <canvas class="jacket-spine" data-journal-stock="jacket-spine" aria-hidden="true"></canvas>
+    ${current ? `<span class="book-ribbon" id="current-shelf-book" title="当前词书" aria-label="当前词书">${icon('bookmark')}<canvas data-journal-stock="jacket-ribbon" aria-hidden="true"></canvas></span>` : ''}
+    <canvas class="jacket-edge" data-journal-stock="edges" aria-hidden="true"></canvas>
   </span>`;
 }
 

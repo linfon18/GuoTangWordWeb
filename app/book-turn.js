@@ -60,67 +60,81 @@ function stock(height, fill, line, crestY, title) {
   return canvas;
 }
 
+function coverTexture(rect) {
+  const density = devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(rect.width * density));
+  const height = Math.max(1, Math.round(rect.height * density));
+  const scale = Math.min(1, float(650 / Math.max(width, height)));
+  return texture(Math.max(1, Math.round(float(width * scale))), Math.max(1, Math.round(float(height * scale))));
+}
+
+function captureLabel(ctx, element, rect) {
+  const style = getComputedStyle(element);
+  ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  ctx.fillStyle = style.color;
+  ctx.textBaseline = 'alphabetic';
+  const range = document.createRange();
+  const lines = [];
+  let offset = 0;
+  for (const letter of element.textContent) {
+    range.setStart(element.firstChild, offset);
+    offset += letter.length;
+    range.setEnd(element.firstChild, offset);
+    const bounds = range.getBoundingClientRect();
+    const previous = lines.at(-1);
+    if (previous && Math.abs(previous.bounds.top - bounds.top) < .5) previous.text += letter;
+    else lines.push({ text: letter, bounds });
+  }
+  for (const { text, bounds } of lines) {
+    const ascent = ctx.measureText(text).fontBoundingBoxAscent;
+    ctx.fillText(text, bounds.left - rect.left, bounds.top - rect.top + ascent);
+  }
+}
+
 function captureJacket(jacket, rect) {
-  const height = Math.round(240 * rect.height / rect.width);
-  const canvas = texture(240, height);
+  const canvas = coverTexture(rect);
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   const image = jacket.querySelector('img');
   const cloth = getComputedStyle(jacket).getPropertyValue('--jacket-cloth').trim();
-  const scale = 240 / rect.width;
+  ctx.scale(canvas.width / rect.width, canvas.height / rect.height);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, rect.width, rect.height, parseFloat(getComputedStyle(jacket).borderTopLeftRadius) || 0);
+  ctx.clip();
   ctx.fillStyle = cloth;
-  ctx.fillRect(0, 0, 240, height);
+  ctx.fillRect(0, 0, rect.width, rect.height);
   const imageRect = image.getBoundingClientRect();
-  const zoom = Math.max(imageRect.width / image.naturalWidth, imageRect.height / image.naturalHeight);
-  const sourceWidth = imageRect.width / zoom;
-  const sourceHeight = imageRect.height / zoom;
+  // Match the painted CSS image bounds when the layout has fractional coordinates.
+  const imageLeft = Math.round(imageRect.left), imageTop = Math.round(imageRect.top);
+  const imageWidth = Math.round(imageRect.right) - imageLeft;
+  const imageHeight = Math.round(imageRect.bottom) - imageTop;
+  const zoom = Math.max(imageWidth / image.naturalWidth, imageHeight / image.naturalHeight);
+  const sourceWidth = imageWidth / zoom;
+  const sourceHeight = imageHeight / zoom;
   ctx.drawImage(image, (image.naturalWidth - sourceWidth) / 2, (image.naturalHeight - sourceHeight) / 2,
-    sourceWidth, sourceHeight, 0, 0, imageRect.width * scale, imageRect.height * scale);
+    sourceWidth, sourceHeight, imageLeft - rect.left, imageTop - rect.top, imageWidth, imageHeight);
   const label = jacket.querySelector('.jacket-label');
-  const labelTop = (label.getBoundingClientRect().top - rect.top) * scale;
-  const shade = ctx.createLinearGradient(0, labelTop, 0, height);
+  const bounds = label.getBoundingClientRect();
+  const labelTop = bounds.top - rect.top;
+  const shade = ctx.createLinearGradient(0, labelTop, 0, labelTop + bounds.height);
   shade.addColorStop(0, 'transparent');
   shade.addColorStop(.5, '#0e152099');
   shade.addColorStop(1, '#141f20e3');
   ctx.fillStyle = shade;
-  ctx.fillRect(0, labelTop, 240, height - labelTop);
-  for (const text of label.children) {
-    const style = getComputedStyle(text);
-    const bounds = text.getBoundingClientRect();
-    ctx.font = `${style.fontWeight} ${parseFloat(style.fontSize) * scale}px ${style.fontFamily}`;
-    ctx.fillStyle = style.color;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text.textContent, (bounds.left - rect.left) * scale,
-      (bounds.top - rect.top + bounds.height / 2) * scale, bounds.width * scale);
-  }
-  const spine = ctx.createLinearGradient(0, 0, 10 * scale, 0);
-  for (const [offset, ink] of [[0, '#0009'], [.28, '#0002'], [.46, '#fff6'], [.62, '#0003'], [1, 'transparent']]) {
-    spine.addColorStop(offset, ink);
-  }
-  ctx.fillStyle = spine;
-  ctx.fillRect(0, 0, 10 * scale, height);
-  ctx.fillStyle = '#f4ebd6';
-  ctx.fillRect(scale, height - 5 * scale, 240 - 2 * scale, 3 * scale);
-  const ribbon = jacket.querySelector('.book-ribbon');
-  if (ribbon) {
-    const bounds = ribbon.getBoundingClientRect();
-    const x = (bounds.left - rect.left) * scale;
-    const w = bounds.width * scale;
-    const h = bounds.height * scale;
-    ctx.fillStyle = getComputedStyle(ribbon).backgroundColor;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + w, 0);
-    ctx.lineTo(x + w, h * .88);
-    ctx.lineTo(x + w / 2, h * .7);
-    ctx.lineTo(x, h * .88);
-    ctx.fill();
+  ctx.fillRect(bounds.left - rect.left, labelTop, bounds.width, bounds.height);
+  for (const text of label.children) if (text.textContent) captureLabel(ctx, text, rect);
+  for (const layer of jacket.querySelectorAll('canvas[data-journal-stock]')) {
+    if (!layer.width || !layer.height) continue;
+    const box = layer.getBoundingClientRect();
+    ctx.drawImage(layer, box.left - rect.left, box.top - rect.top, box.width, box.height);
   }
   return { canvas, cloth, title: label.querySelector('strong').textContent };
 }
 
 function captureAlbumCover(cover, rect) {
-  const canvas = texture(Math.round(rect.width * 2), Math.round(rect.height * 2));
+  const canvas = coverTexture(rect);
   const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   const { width, height, left, top } = rect;
   const cloth = getComputedStyle(cover).getPropertyValue('--album').trim();
   ctx.scale(canvas.width / width, canvas.height / height);

@@ -102,6 +102,24 @@ function stock(context, kind, width, height, night, cloth) {
         context.stroke();
       }
     }
+  } else if (kind === 'jacket-spine') {
+    const gradient = context.createLinearGradient(0, 0, width, 0);
+    for (const [offset, color] of [[0, '#00000067'], [.5, '#ffffff28'], [1, '#ffffff00']]) {
+      gradient.addColorStop(offset, color);
+    }
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
+  } else if (kind === 'jacket-ribbon') {
+    fill('#ff8b2e', path => {
+      path.moveTo(0, 0);
+      path.lineTo(width, 0);
+      path.lineTo(width, height * .88);
+      path.quadraticCurveTo(width, height, width * .86, height * .93);
+      path.lineTo(width * .5, height * .7);
+      path.lineTo(width * .14, height * .93);
+      path.quadraticCurveTo(0, height, 0, height * .88);
+      path.closePath();
+    });
   } else if (kind === 'edges') {
     rounded(cloth, 0, height - 6, width, 6, 3);
     rounded('#e7dfcb', 1, height - 6, width - 2, 4.2, 1.8);
@@ -144,14 +162,22 @@ export function setupJournalStock(root) {
     for (const canvas of canvases) {
       const parent = canvas.parentElement;
       if (!parent?.isConnected) continue;
-      const width = parent.clientWidth;
-      const height = parent.clientHeight;
+      const jacket = canvas.closest('.book-art');
+      if (jacket && !matchMedia('(orientation: portrait)').matches) {
+        canvas.width = canvas.height = 0;
+        continue;
+      }
+      const bounds = jacket ? canvas.getBoundingClientRect() : parent;
+      const width = jacket ? bounds.width : parent.clientWidth;
+      const height = jacket ? bounds.height : parent.clientHeight;
       if (!width || !height) continue;
       canvas.width = Math.round(width * density);
       canvas.height = Math.round(height * density);
       const context = canvas.getContext('2d');
       context.scale(canvas.width / width, canvas.height / height);
-      stock(context, canvas.dataset.journalStock, width, height, night, getComputedStyle(parent).getPropertyValue('--album').trim());
+      const style = getComputedStyle(parent);
+      stock(context, canvas.dataset.journalStock, width, height, night,
+        (style.getPropertyValue('--album') || style.getPropertyValue('--jacket-cloth')).trim());
     }
     for (const canvas of marks) {
       if (!canvas.isConnected) continue;

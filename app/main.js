@@ -497,6 +497,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     releaseImages(main);
     main.innerHTML = markup;
     stopTicketPaper = layoutTicketPaper(main);
+    if (page === 'books' || page === 'book') stopJournalStock = setupJournalStock(main);
     if (page === 'settings') window.scrollTo({ top: settingsPosition, behavior: 'instant' });
     if (returningBook) {
       window.scrollTo({ top: returningBook.y, behavior: 'instant' });
@@ -2028,7 +2029,7 @@ window.addEventListener('pageshow', event => {
     stopLessonTitle?.();
     stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
   }
-  if (event.persisted && (page === 'catalog' || page === 'guide' || (page === 'journal' && (!view || ['album', 'tickets', 'ticket', 'days'].includes(view))))) render(true);
+  if (event.persisted && (['catalog', 'guide', 'books', 'book'].includes(page) || (page === 'journal' && (!view || ['album', 'tickets', 'ticket', 'days'].includes(view))))) render(true);
 });
 window.addEventListener('resize', () => {
   syncArtworkDensity();
