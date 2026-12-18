@@ -438,7 +438,7 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 .atlas-book:has(.map-glass-surface) { color: var(--ink); }
 .atlas-book:has(.map-glass-surface) small { color: var(--muted); }
 .atlas-actions .secondary:has(.map-glass-surface) { border-radius: 999px; }
-.map-glass-surface { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+.map-glass-surface, .dock-glass-surface { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
 .atlas-book[data-map-glass-ready], .atlas-actions .secondary[data-map-glass-ready] {
   border: 0; background: transparent; backdrop-filter: none; box-shadow: 0 2px 6px #0003;
 }
@@ -1560,6 +1560,10 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
   body[data-page="map"] .sidebar:has(> #navigation[data-dock]) {
     background: #f9fdff9c;
     background: light-dark(#f9fdff9c, #15203385);
+  }
+  body[data-page] .sidebar[data-dock-glass-ready]:has(> #navigation[data-dock]) {
+    isolation: isolate; overflow: hidden; background: transparent; backdrop-filter: none;
+    box-shadow: 0 3px 8px #0003;
   }
   #navigation[data-dock] {
     position: relative; isolation: isolate; gap: 0; touch-action: pan-y; user-select: none;

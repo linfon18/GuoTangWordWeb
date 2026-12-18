@@ -1,10 +1,10 @@
 const light = {
-  base: '#f9fdff9c', opaque: '#f9fbff', press: '#00000010',
+  base: '#f9fdff9c', panel: '#f5f8fdf2', opaque: '#f9fbff', press: '#00000010',
   sheen: ['#ffffff96', '#ffffff08', '#2b58720a', '#ffffff64'],
   rim: ['#fffffff2', '#ffffff88', '#737a8317', '#96a0ab55']
 };
 const dark = {
-  base: '#15203385', opaque: '#252933', press: '#ffffff17',
+  base: '#15203385', panel: '#222630f0', opaque: '#252933', press: '#ffffff17',
   sheen: ['#dbeaff30', '#baccdf05', '#0005130b', '#d0e6ff20'],
   rim: ['#ffffff68', '#ffffff28', '#757e8518', '#d0d8e340']
 };
@@ -46,14 +46,24 @@ function frost(image, night) {
 
 export function setupMapGlass(atlas) {
   const controls = [...(atlas?.querySelectorAll('.atlas-book, .atlas-actions .secondary') || [])];
+  return setupGlass(atlas, controls);
+}
+
+export function setupDockGlass(element) {
+  return setupGlass(element, [element], true);
+}
+
+function setupGlass(root, controls, dock = false) {
   if (!controls.length) return { terrain() {}, stop() {} };
+  const onMap = !dock || document.body.dataset.page === 'map';
+  const ready = dock ? 'data-dock-glass-ready' : 'data-map-glass-ready';
   const listeners = new AbortController();
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
   const contrast = matchMedia('(prefers-contrast: more)');
   const forcedColors = matchMedia('(forced-colors: active)');
   const surfaces = controls.map(control => {
     const canvas = document.createElement('canvas');
-    canvas.className = 'map-glass-surface';
+    canvas.className = dock ? 'dock-glass-surface' : 'map-glass-surface';
     canvas.setAttribute('aria-hidden', 'true');
     control.prepend(canvas);
     return { control, canvas, pressed: false };
@@ -70,7 +80,7 @@ export function setupMapGlass(atlas) {
 
   function draw() {
     frame = undefined;
-    if (!active || !atlas.isConnected) return;
+    if (!active || !root.isConnected) return;
     const theme = document.documentElement.dataset.theme;
     const night = theme === 'dark' || theme !== 'light' && systemTheme.matches;
     const palette = night ? dark : light;
@@ -104,7 +114,7 @@ export function setupMapGlass(atlas) {
         const y = (terrain.top - bounds.top + (terrain.height - sampled.height * scale) / 2) * zoom + height / 2 * (1 - zoom);
         context.drawImage(sampled, x, y, sampled.width * scale * zoom, sampled.height * scale * zoom);
       }
-      context.fillStyle = opaque ? palette.opaque : palette.base;
+      context.fillStyle = opaque ? palette.opaque : palette[onMap ? 'base' : 'panel'];
       context.fill(contour);
       const gradient = (ratio, colors, positions) => {
         const paint = context.createLinearGradient(0, 0, width * ratio, height);
@@ -123,7 +133,7 @@ export function setupMapGlass(atlas) {
       context.roundRect(.35, .35, width - .7, height - .7, radius);
       context.stroke();
       context.restore();
-      control.setAttribute('data-map-glass-ready', '');
+      control.setAttribute(ready, '');
     }
   }
 
@@ -136,7 +146,7 @@ export function setupMapGlass(atlas) {
     schedule();
   }
 
-  for (const surface of surfaces) {
+  for (const surface of dock ? [] : surfaces) {
     const press = value => {
       if (surface.pressed === value) return;
       surface.pressed = value;
@@ -163,8 +173,12 @@ export function setupMapGlass(atlas) {
   const themeObserver = new MutationObserver(schedule);
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   const sizeObserver = new ResizeObserver(schedule);
-  for (const control of [...controls, atlas]) sizeObserver.observe(control);
-  terrain(atlas.querySelector('.atlas-art'));
+  for (const control of new Set([...controls, root])) sizeObserver.observe(control);
+  const mapRoot = dock ? document.querySelector('main') : root;
+  const updateTerrain = () => terrain(onMap ? [...mapRoot.querySelectorAll('.atlas-art')].at(-1) : undefined);
+  const terrainObserver = dock && onMap ? new MutationObserver(updateTerrain) : undefined;
+  terrainObserver?.observe(mapRoot, { childList: true, subtree: true });
+  updateTerrain();
   schedule();
   return {
     terrain,
@@ -174,12 +188,13 @@ export function setupMapGlass(atlas) {
       listeners.abort();
       themeObserver.disconnect();
       sizeObserver.disconnect();
+      terrainObserver?.disconnect();
       if (sampled) sampled.width = sampled.height = 0;
       sampled = image = undefined;
       for (const { control, canvas } of surfaces) {
         canvas.width = canvas.height = 0;
         canvas.remove();
-        control.removeAttribute('data-map-glass-ready');
+        control.removeAttribute(ready);
       }
     }
   };

@@ -1,4 +1,5 @@
 import { state } from './store.js';
+import { setupDockGlass } from './map-glass.js';
 
 export function setupDock(element, portrait) {
   const tabs = [...element.querySelectorAll('a')];
@@ -6,6 +7,13 @@ export function setupDock(element, portrait) {
   let selected = -1;
   let drag;
   let suppressClick = false;
+  let enabled = false;
+  let glass;
+
+  function refreshGlass() {
+    glass?.stop();
+    glass = enabled && portrait.matches ? setupDockGlass(element.parentElement) : undefined;
+  }
 
   function position(value) {
     element.style.setProperty('--dock-position', value);
@@ -72,12 +80,22 @@ export function setupDock(element, portrait) {
       event.stopPropagation();
     }
   }, true);
-  portrait.addEventListener('change', endDrag);
-  window.addEventListener('pagehide', endDrag);
-
-  return (index, enabled) => {
+  portrait.addEventListener('change', () => {
     endDrag();
+    refreshGlass();
+  });
+  window.addEventListener('pagehide', () => {
+    endDrag();
+    glass?.stop();
+    glass = undefined;
+  });
+  window.addEventListener('pageshow', refreshGlass);
+
+  return (index, visible) => {
+    endDrag();
+    enabled = visible;
     element.toggleAttribute('data-dock', enabled);
+    refreshGlass();
     element.toggleAttribute('data-dock-motion', !state.settings.reduceMotion && !reducedMotion.matches);
     tabs.forEach((tab, i) => {
       if (i === index) tab.setAttribute('aria-current', 'page');
