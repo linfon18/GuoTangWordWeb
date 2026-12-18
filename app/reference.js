@@ -262,8 +262,8 @@ export async function wordDetail(word, book, canReview = false, { paper = false 
           <p class="word-card-meaning">${esc([word.pos, word.meaning].filter(Boolean).join('  '))}</p>
           <p class="word-card-example" lang="en">${esc(word.example)}</p>
           <p class="word-card-translation">${esc(word.translation)}</p>
-          ${button('听例句', `speak/${id}/example`, 'volume-2', 'btn word-card-pill word-card-listen')}
-          ${button('单词发音', `speak/${id}/term`, 'volume-2', 'btn word-card-pill word-card-listen')}
+          ${button('听例句', `speak/${id}/example`, 'paper-speaker', 'btn word-card-pill word-card-listen')}
+          ${button('单词发音', `speak/${id}/term`, 'paper-speaker', 'btn word-card-pill word-card-listen')}
           ${notes}
         </div>
       </div>${canReview ? button('复习这个词', `review-word/${id}`, '', 'btn word-card-review') : ''}`;
