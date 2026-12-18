@@ -179,25 +179,76 @@ export function captureBookPassage(jacket) {
   return { rect, print: captureJacket(jacket, rect) };
 }
 
+function captureNavigation() {
+  const source = document.querySelector('#navigation[data-dock]')?.parentElement;
+  const rect = source?.getBoundingClientRect();
+  if (!rect?.width || !rect.height) return;
+  const copy = source.cloneNode(true);
+  // Keep the dock's painted layout when routing removes its ID and page-specific styles.
+  const properties = [
+    'display', 'position', 'box-sizing', 'width', 'height', 'min-width', 'min-height', 'max-width', 'max-height',
+    'top', 'right', 'bottom', 'left', 'padding', 'margin', 'border', 'border-radius', 'background', 'box-shadow',
+    'color', 'font-family', 'font-size', 'font-weight', 'line-height', 'text-align', 'text-decoration', 'white-space',
+    'align-items', 'justify-content', 'flex-direction', 'flex', 'gap', 'grid-template-columns', 'grid-template-rows',
+    'transform', 'transform-origin', 'isolation', 'z-index', 'overflow', 'opacity'
+  ];
+  const freeze = (from, to, pseudo) => {
+    const style = getComputedStyle(from, pseudo);
+    for (const property of properties) to.style.setProperty(property, style.getPropertyValue(property));
+    to.style.transition = 'none';
+    to.style.animation = 'none';
+    to.removeAttribute('id');
+  };
+  const originals = [source, ...source.querySelectorAll('*')];
+  const copies = [copy, ...copy.querySelectorAll('*')];
+  originals.forEach((node, index) => {
+    const clone = copies[index];
+    freeze(node, clone);
+    if (node instanceof HTMLCanvasElement && node.width && node.height) clone.getContext('2d')?.drawImage(node, 0, 0);
+    if (node.id === 'navigation') {
+      const indicator = document.createElement('div');
+      freeze(node, indicator, '::before');
+      clone.prepend(indicator);
+    }
+  });
+  copy.className = 'book-turn-navigation';
+  copy.style.position = 'absolute';
+  copy.style.inset = 'auto';
+  copy.style.left = `${rect.left}px`;
+  copy.style.top = `${rect.top}px`;
+  copy.style.width = `${rect.width}px`;
+  copy.style.height = `${rect.height}px`;
+  copy.style.margin = '0';
+  copy.style.transform = 'none';
+  copy.style.zIndex = '0';
+  copy.inert = true;
+  return copy;
+}
+
 export function captureSurface(root, sourceJacket) {
   const rect = root.getBoundingClientRect();
   const copy = document.createElement('div');
-  for (const child of root.children) copy.append(child.cloneNode(true));
-  copy.classList.add('book-turn-surface');
+  copy.className = 'book-turn-scene';
   copy.inert = true;
-  for (const node of copy.querySelectorAll('[id]')) node.removeAttribute('id');
-  copy.style.cssText = `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px; padding:${getComputedStyle(root).padding};`;
+  const sheet = document.createElement('div');
+  copy.append(sheet);
+  const navigation = sourceJacket && captureNavigation();
+  if (navigation) copy.append(navigation);
+  for (const child of root.children) sheet.append(child.cloneNode(true));
+  sheet.className = 'book-turn-surface';
+  for (const node of sheet.querySelectorAll('[id]')) node.removeAttribute('id');
+  sheet.style.cssText = `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px; padding:${getComputedStyle(root).padding};`;
   const jackets = '.book-art, .journal-album';
   const jacketIndex = sourceJacket ? [...root.querySelectorAll(jackets)].indexOf(sourceJacket) : -1;
   const scrollables = '.book-leaf-scroll, .journal-albums, .album-leaf';
   const scroll = [...root.querySelectorAll(scrollables)].map(node => [node.scrollLeft, node.scrollTop]);
   const canvases = root.querySelectorAll('canvas');
-  for (const [index, node] of [...copy.querySelectorAll('canvas')].entries()) {
+  for (const [index, node] of [...sheet.querySelectorAll('canvas')].entries()) {
     const source = canvases[index];
     if (source.width && source.height) node.getContext('2d')?.drawImage(source, 0, 0);
   }
   const photos = root.querySelectorAll('.album-photo img[data-art]');
-  for (const [index, node] of [...copy.querySelectorAll('.album-photo img[data-art]')].entries()) {
+  for (const [index, node] of [...sheet.querySelectorAll('.album-photo img[data-art]')].entries()) {
     const source = photos[index];
     if (!source.complete || !source.naturalWidth) continue;
     const scale = Math.min(1, 2 * source.clientWidth / source.naturalWidth, 2 * source.clientHeight / source.naturalHeight);
@@ -207,7 +258,7 @@ export function captureSurface(root, sourceJacket) {
     image.getContext('2d')?.drawImage(source, 0, 0, image.width, image.height);
     node.replaceWith(image);
   }
-  return { copy, scroll, scrollables, jacket: copy.querySelectorAll(jackets)[jacketIndex] };
+  return { copy, scroll, scrollables, navigation, jacket: sheet.querySelectorAll(jackets)[jacketIndex] };
 }
 
 function vertices(angle, bend, width, height) {
@@ -324,8 +375,19 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   dim.className = 'book-turn-dim';
   const density = Math.min(2, devicePixelRatio || 1);
   const canvas = texture(Math.round(width * density), Math.round(height * density));
-  overlay.append(surface.copy, dim, canvas);
+  // Fade the entire dimmed backdrop on entry; on return the dim stays behind the detail page.
+  surface.copy.classList.add('book-turn-scene');
+  if (opening) {
+    surface.copy.append(dim);
+    overlay.append(surface.copy, canvas);
+  } else overlay.append(dim, surface.copy, canvas);
   document.body.append(overlay);
+  const cover = target || surface.jacket;
+  const navigation = opening ? surface.navigation : document.querySelector('#navigation[data-dock]')?.parentElement;
+  const coverAlpha = cover ? Number(getComputedStyle(cover).opacity) : 1;
+  const originals = [cover, navigation].filter(Boolean).map(element => ({
+    element, opacity: element.style.getPropertyValue('opacity'), priority: element.style.getPropertyPriority('opacity')
+  }));
   for (const [index, node] of [...surface.copy.querySelectorAll(surface.scrollables)].entries()) {
     [node.scrollLeft, node.scrollTop] = surface.scroll[index];
   }
@@ -344,16 +406,18 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   // Use the browser's cubic-bezier sampler for the Android animator's progress.
   const clock = canvas.animate([], {
-    duration, easing: 'cubic-bezier(.22, .72, .21, 1)'
+    duration, easing: 'cubic-bezier(.31, .12, .48, 1)'
   });
   let frame;
   let finished = false;
   function draw(progress) {
     surface.copy.style.opacity = opening ? 1 - ease(progress, .67, .95) : ease(progress, .67, .95);
-    if (surface.jacket) surface.jacket.style.opacity = 1 - ease(progress, 0, .14);
-    dim.style.opacity = .32 * ease(progress, 0, .83) * (1 - ease(progress, .67, .95));
-    if (target) target.style.opacity = 1 - ease(progress, 0, .08);
-    const opacity = (target ? ease(progress, 0, .08) : 1) * (1 - ease(progress, .82, 1));
+    if (navigation) navigation.style.opacity = 1 - ease(progress, 0, .14);
+    dim.style.opacity = .32 * ease(progress, 0, .83);
+    const coverFade = cover ? ease(progress, 0, .08) : 1;
+    if (cover) cover.style.opacity = (1 - coverFade) * coverAlpha;
+    const opacity = coverFade * (1 - ease(progress, .82, 1));
+    canvas.style.opacity = opacity;
     canvas.style.visibility = opacity ? 'visible' : 'hidden';
     ctx.clearRect(0, 0, width, height);
     if (!opacity) return;
@@ -365,7 +429,6 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     const h = mix(mix(rect.height, spreadHeight, approach), height, expand);
     const x = mix(mix(rect.left, width / 2, approach), 0, expand);
     const y = mix(mix(rect.top, (height - spreadHeight) * .44, approach), 0, expand);
-    canvas.style.opacity = opacity;
     ctx.save();
     ctx.translate(x, y);
     const contact = ease(progress, 0, .25) * (1 - expand);
@@ -412,7 +475,10 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     window.removeEventListener('resize', finish);
     motion.removeEventListener('change', finish);
     overlay.remove();
-    if (target) target.style.removeProperty('opacity');
+    for (const { element, opacity, priority } of originals) {
+      if (opacity) element.style.setProperty('opacity', opacity, priority);
+      else element.style.removeProperty('opacity');
+    }
     for (const bitmap of [canvas, print.canvas, lining, printed, paper, title,
       ...[...shadeCache.values()].map(entry => entry.canvas), ...surface.copy.querySelectorAll('canvas')]) {
       bitmap.width = bitmap.height = 0;

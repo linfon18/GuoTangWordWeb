@@ -1674,6 +1674,7 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
 .book-leaf .station-paper-term strong { font-size: 20px; }
 .book-lookup-hit > p { margin: 10px 0 0; padding-inline: 5px; color: var(--leaf); font-size: 12px; font-weight: 700; }
 .book-turn { position: fixed; z-index: 12; inset: 0; overflow: hidden; touch-action: none; }
+.book-turn-scene { position: absolute; inset: 0; isolation: isolate; background: var(--bg); }
 .book-turn .book-turn-surface {
   position: absolute; margin: 0; max-width: none; overflow: hidden; background: var(--bg);
 }
