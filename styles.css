@@ -1,16 +1,16 @@
 :root {
   color-scheme: light;
-  --bg: #f5f6ef;
-  --panel: #fffef8;
-  --ink: #22372d;
-  --muted: #56665b;
-  --stroke: #dce2d7;
-  --leaf: #245a45;
-  --leaf-text: #fffdf5;
-  --mint: #e2eee4;
+  --bg: #fff;
+  --panel: #fff;
+  --ink: #19191b;
+  --muted: #56595c;
+  --stroke: #dadbde;
+  --leaf: #195495;
+  --leaf-text: #fff;
+  --mint: #e7f4ff;
   --gold: #f4e9ce;
-  --blue: #dfedf2;
-  --sand: #f1f1e6;
+  --blue: #e7f4ff;
+  --sand: #f2f3f4;
   --amber: #7a511e;
   --radius: 8px;
   font: 15px/1.55 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -19,35 +19,40 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1c251f;
-  --panel: #232e28;
-  --ink: #edf3e5;
-  --muted: #b3c5b7;
-  --stroke: #3c4b42;
-  --leaf: #8ec7a8;
-  --leaf-text: #142f22;
-  --mint: #33483d;
+  --bg: #000;
+  --panel: #000;
+  --ink: #f3f3f5;
+  --muted: #bbbfc7;
+  --stroke: #464a52;
+  --leaf: #89c6ff;
+  --leaf-text: #000;
+  --mint: #1e344a;
   --gold: #463e2d;
-  --blue: #314850;
-  --sand: #2b362d;
+  --blue: #1e344a;
+  --sand: #2a2e35;
   --amber: #e9c688;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #1c251f;
-    --panel: #232e28;
-    --ink: #edf3e5;
-    --muted: #b3c5b7;
-    --stroke: #3c4b42;
-    --leaf: #8ec7a8;
-    --leaf-text: #142f22;
-    --mint: #33483d;
+    --bg: #000;
+    --panel: #000;
+    --ink: #f3f3f5;
+    --muted: #bbbfc7;
+    --stroke: #464a52;
+    --leaf: #89c6ff;
+    --leaf-text: #000;
+    --mint: #1e344a;
     --gold: #463e2d;
-    --blue: #314850;
-    --sand: #2b362d;
+    --blue: #1e344a;
+    --sand: #2a2e35;
     --amber: #e9c688;
   }
+}
+:root:has(body[data-page="guide"]) {
+  color-scheme: light;
+  --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadbde;
+  --leaf: #195495; --leaf-text: #fff; --mint: #e7f4ff; --blue: #e7f4ff; --sand: #f2f3f4;
 }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; }
@@ -505,14 +510,6 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
 }
 
 @media (orientation: portrait) and (max-width: 740px) {
-  :root:is([data-theme="light"], [data-theme="system"]) {
-    --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadcde;
-    --leaf: #195390; --mint: #e7efff; --sand: #f2f3f4;
-  }
-  :root[data-theme="dark"] {
-    --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7; --stroke: #46444f;
-    --leaf: #89c0ff; --mint: #1e355a; --sand: #2a2e35;
-  }
   .sidebar { bottom: calc(env(safe-area-inset-bottom) + 8px); padding: 4px; border: 1px solid #ffffff70; border-radius: 31px; backdrop-filter: blur(18px); }
   #navigation a { min-height: 48px; font-size: 12px; border-radius: 25px; gap: 2px; }
   #navigation .icon { width: 21px; height: 21px; }
@@ -609,13 +606,6 @@ dialog canvas { width: 100%; height: auto; margin-bottom: 10px; }
     background: var(--atlas-ink, #19191b); color: var(--atlas-paper, #fff); box-shadow: 0 3px 8px #0004;
   }
 }
-@media (prefers-color-scheme: dark) and (orientation: portrait) and (max-width: 740px) {
-  :root[data-theme="system"] {
-    --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7; --stroke: #46444f;
-    --leaf: #89c0ff; --mint: #1e355a; --sand: #2a2e35;
-  }
-}
-
 body[data-page="guide"] { color: #19191b; background: #fff; }
 .word-light {
   width: 44px; height: 44px; flex: none; display: inline-grid; place-items: center;
@@ -633,7 +623,7 @@ body[data-page="guide"] :is(.topbar, .sidebar) { display: none; }
 body[data-page="guide"] .workspace { margin: 0; }
 body[data-page="guide"] main { width: 100%; padding: 0; }
 .guide-page {
-  --ink: #19191b; --muted: #56595c; --stroke: #dadee2; --panel: #fff;
+  --ink: #19191b; --muted: #56595c; --stroke: #dadbde; --panel: #fff;
   color-scheme: light; height: 100dvh; display: flex; flex-direction: column;
   padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
   max-width: 640px; margin-inline: auto; overflow: hidden;
@@ -973,8 +963,8 @@ main[data-prompt-playing] .study-voice-wave i { animation: study-voice-wave 349m
   75% { transform: scaleY(.56); }
 }
 body:has(.portrait-lesson) {
-  --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadee2;
-  --sand: #f2f3f4; --blue: #e7efff; color: var(--ink); background: var(--bg);
+  --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadbde;
+  --sand: #f2f3f4; --blue: #e7f4ff; color: var(--ink); background: var(--bg);
   --study-orange: #fd893f; --study-selected: #ffecd8;
   --study-option-selected: #fff2e6; --study-wrong: #ffeeeb; --study-red: #b22c3a;
   --study-blue: #195795; --study-stamp-border: #a0b8d3;
@@ -1691,12 +1681,12 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
   }
   :root[data-theme="dark"] body:is([data-page="station"], [data-page="words"], [data-page="review"]) {
     --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7;
-    --stroke: #464a52; --sand: #2a2c35; --station-blue: #89c6ff;
+    --stroke: #464a52; --sand: #2a2e35; --station-blue: #89c6ff;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) body:is([data-page="station"], [data-page="words"], [data-page="review"]) {
       --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7;
-      --stroke: #464a52; --sand: #2a2c35; --station-blue: #89c6ff;
+      --stroke: #464a52; --sand: #2a2e35; --station-blue: #89c6ff;
     }
   }
   body[data-page="station"] :is(.topbar, .sidebar) { display: none; }
@@ -1943,12 +1933,12 @@ body[data-page="words"] main { padding: 0; }
   }
   :root[data-theme="dark"] body[data-page="words"] {
     --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7;
-    --stroke: #464a52; --sand: #2a2c35; --station-blue: #89c6ff;
+    --stroke: #464a52; --sand: #2a2e35; --station-blue: #89c6ff;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) body[data-page="words"] {
       --bg: #000; --panel: #000; --ink: #f3f3f5; --muted: #bbbfc7;
-      --stroke: #464a52; --sand: #2a2c35; --station-blue: #89c6ff;
+      --stroke: #464a52; --sand: #2a2e35; --station-blue: #89c6ff;
     }
   }
   .word-shelf {

@@ -109,9 +109,20 @@ function saveGuideSession(session) {
   } catch {}
 }
 
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+
+function updateThemeColor() {
+  const theme = state.settings.theme;
+  const night = route()[0] !== 'guide' && (theme === 'dark' || (theme === 'system' && systemTheme.matches));
+  document.querySelector('meta[name="theme-color"]').content = night ? '#000000' : '#ffffff';
+}
+
+systemTheme.addEventListener('change', updateThemeColor);
+
 function setTheme() {
   document.documentElement.dataset.theme = state.settings.theme;
   document.documentElement.dataset.motion = state.settings.reduceMotion ? 'reduce' : 'normal';
+  updateThemeColor();
 }
 
 let appearanceTransition;
