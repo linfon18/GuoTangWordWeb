@@ -2456,30 +2456,51 @@ body[data-view="ticket-detail"] {
 }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 46px; }
+.ticket-detail-preview > .ticket-detail-actions { margin-bottom: 22px; }
+.ticket-detail-view:has(.thanks-letter) .ticket-detail-preview > .ticket-detail-actions { margin-bottom: 18px; }
+.ticket-detail-content > .ticket-detail-actions { margin-block: 20px 0; }
+.ticket-detail-actions .ticket-action {
+  padding: 7px 14px; gap: .25em; border: 0; border-radius: 36px; font-size: 15px; line-height: 19px; font-weight: 700;
+}
+.ticket-action .icon { width: 20px; height: 20px; }
+.ticket-action-save { background: var(--ink); color: var(--panel); }
+.ticket-action-picture { background: var(--goal-fill); color: var(--ink); }
+.ticket-action-pin { background: var(--goal-tint); color: var(--goal-blue); }
 .ticket-pin-options { display: grid; }
 .ticket-pin-options .btn {
   justify-content: flex-start; min-height: 48px; background: transparent; color: var(--ink); text-align: start;
 }
 .ticket-pin-options .btn:hover { background: var(--sand); }
 .thanks-letter {
-  padding: 20px; border: 1px dashed var(--seal-ink); border-radius: 15px;
-  background: var(--panel); font-size: 17px;
+  position: relative; padding: 20px; border: 0; border-radius: 15px;
+  background: var(--panel); font-size: 17px; line-height: 22px;
+}
+.thanks-letter-outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.thanks-letter-outline rect {
+  width: calc(100% - 1px); height: calc(100% - 1px); fill: none;
+  stroke: var(--seal-ink); stroke-width: 1; stroke-dasharray: 5 3;
 }
 .thanks-letter header {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  gap: 6px 12px; font-size: 12px; font-weight: 700;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 12px; line-height: 16px; font-weight: 700;
 }
-.thanks-letter :is(time, small) { color: var(--muted); font-size: 12px; font-weight: 400; }
+.thanks-letter header > span { display: inline-flex; align-items: center; gap: 6px; }
+.thanks-letter header .icon { flex: none; width: 15px; height: 15px; }
+.thanks-letter time { flex: none; color: var(--muted); font-size: 12px; font-weight: 400; }
 .thanks-letter-heading {
-  display: flex; align-items: center; gap: 10px; padding-block: 14px;
-  border-bottom: 1px solid var(--stroke);
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-bottom: 12px;
+  margin-bottom: 12px; border-bottom: 1px solid var(--stroke);
 }
-.thanks-letter-heading h2 { font-size: 22px; }
+.thanks-letter-heading > div { min-width: 0; }
+.thanks-letter-heading h2 { font-size: 22px; line-height: 27px; font-weight: 700; }
+.thanks-letter-heading small { display: block; color: var(--muted); font: 700 12px/16px monospace; white-space: pre-wrap; }
 .thanks-letter-heading .ticket-thanks-motif {
   position: relative; inset: auto; flex: none; width: 58px; height: 58px;
 }
 .thanks-letter-heading canvas { width: 33px; height: 33px; }
-.thanks-letter p { margin: 14px 0 0; }
+.thanks-letter-heading .ticket-thanks-motif::before { inset: 4px; }
+.thanks-letter p { margin: 0; }
+.thanks-letter p + p { margin-top: 14px; }
 .thanks-letter-signature { text-align: end; }
 .ticket-note { padding: 17px; background: var(--ticket-note); border-radius: 19px; }
 .ticket-note header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -2875,7 +2896,16 @@ label.settings-row { cursor: pointer; }
   body[data-view="ticket-detail"] .sidebar { display: none; }
   body[data-view="ticket-detail"] main {
     background: var(--panel); min-height: 100dvh;
-    padding: calc(5px + env(safe-area-inset-top)) 18px calc(34px + env(safe-area-inset-bottom));
+    padding: env(safe-area-inset-top) 18px calc(34px + env(safe-area-inset-bottom));
+  }
+  .ticket-detail-view { width: 100%; }
+  .ticket-detail-view > .check-in-header {
+    position: sticky; z-index: 3; top: env(safe-area-inset-top); min-height: 54px;
+    padding-block: 5px; margin-bottom: 13px; background: var(--panel);
+  }
+  .ticket-detail-preview > .ticket-face,
+  .ticket-detail-view :is(.ticket-detail-actions, .ticket-note, .ticket-recovered, .thanks-letter) {
+    width: 100%; max-width: 604px; margin-inline: auto;
   }
 }
 @media (orientation: landscape) and (max-height: 540px) {

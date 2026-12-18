@@ -214,4 +214,12 @@
 </symbol><symbol id="paper-ticket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
   <path d="M6 4H18L22 8V16L18 20H6L2 16V8L6 4"/>
   <rect x="7" y="8" width="10" height="8"/>
+</symbol><symbol id="paper-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 2V14L7 9M12 14L17 9M4 13V21H20V13"/>
+</symbol><symbol id="paper-picture" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="4" width="20" height="16" rx="3"/>
+  <path d="M4 18L10 12L13 15L17 10L21 15"/>
+  <circle cx="8" cy="9" r="1"/>
+</symbol><symbol id="paper-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 3H18L16 6V11L20 15H4L8 11V6L6 3M12 15V22"/>
 </symbol></svg>

@@ -448,25 +448,27 @@ function thanksView(key, ticket, returnRoute) {
   const design = thanksDesign(ticket.souvenir);
   const date = filedDate(ticket);
   const face = { ...design, serial: datedSerial(design.serial, date) };
-  const letterDate = date ? dateKey(new Date(date)).split('-').map(Number) : null;
+  const letterDay = dateKey(new Date(date));
+  const letterDate = letterDay.split('-').map(Number);
   return {
     ...face, key, ticket, illustrations: [],
     markup: `<section class="ticket-detail-view">
       <header class="check-in-header"><a class="icon-btn" href="#${esc(returnRoute)}" aria-label="返回" title="返回">${icon('arrow-left')}</a><h1>果糖的感谢信</h1></header>
       <div class="ticket-detail-preview">
         ${ticketFace({ ...face, full: true, paper: true })}
-        <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'download', 'btn primary')}</div>
+        <div class="ticket-detail-actions">${button('保存票根', 'save-ticket', 'paper-save', 'btn ticket-action ticket-action-save')}</div>
       </div>
       <div class="ticket-detail-content">
         <section class="thanks-letter" style="--seal-ink:${face.ink}">
-          <header><span>${icon('mail')} 果糖的感谢信</span>
-            ${letterDate ? `<time datetime="${dateKey(new Date(date))}">${letterDate[0]}年${letterDate[1]}月${letterDate[2]}日</time>` : ''}</header>
+          <svg class="thanks-letter-outline" aria-hidden="true"><rect x=".5" y=".5" rx="14.5"/></svg>
+          <header><span>${icon('paper-mail')} 果糖的感谢信</span>
+            <time datetime="${letterDay}">${letterDate[0]}年${letterDate[1]}月${letterDate[2]}日</time></header>
           <div class="thanks-letter-heading">${thanksSeal(face.motif, face.ink)}<div><h2>${esc(face.name)}</h2><small>感谢票  ${esc(design.serial)}</small></div></div>
           <p><strong>亲爱的小旅人，</strong></p>
           <p>${esc(face.message)} 谢谢你支持免费的学习软件。</p>
           <p class="thanks-letter-signature"><strong>果糖</strong></p>
         </section>
-        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'paper-pin', 'btn ticket-action ticket-action-pin')}</div>
       </div>
     </section>`
   };
@@ -504,8 +506,8 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
       <div class="ticket-detail-preview">
         ${ticketFace({ source, label, name, serial, mark, glyph, full: true, paper: true })}
         <div class="ticket-detail-actions">
-          ${illustrations.length ? button('换票面', 'ticket-picker', 'image') : ''}
-          ${button('保存票根', 'save-ticket', 'download', 'btn primary')}
+          ${illustrations.length ? button('换票面', 'ticket-picker', 'paper-picture', 'btn ticket-action ticket-action-picture') : ''}
+          ${button('保存票根', 'save-ticket', 'paper-save', 'btn ticket-action ticket-action-save')}
         </div>
       </div>
       <div class="ticket-detail-content">
@@ -520,7 +522,7 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
           <h2>这次重新记住了</h2>
           ${recovered.map(word => recoveredRow(word, ticket.book, phonetics)).join('')}
         </section>` : ''}
-        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'bookmark')}</div>
+        <div class="ticket-detail-actions">${button(ticket.pinned ? '取消首页固定' : '设为首页票根', 'pin-ticket', 'paper-pin', 'btn ticket-action ticket-action-pin')}</div>
       </div>
     </section>`
   };
