@@ -951,7 +951,7 @@ function openReviewGoalSheet() {
     content: `<div class="review-goal-options">${reviewGoals.map(goal =>
       `<button type="button" data-sheet-choice="${goal}" aria-pressed="${goal === state.settings.goal}"
         ${goal === state.settings.goal ? 'autofocus' : ''}>
-        ${goal} 个词${goal === state.settings.goal ? icon('check') : ''}</button>`).join('')}</div>`,
+        ${goal} 个词${goal === state.settings.goal ? icon('paper-check') : ''}</button>`).join('')}</div>`,
     async choose(value) {
       const goal = Number(value);
       if (goal === state.settings.goal) return;
@@ -977,7 +977,8 @@ function openBookSheet(catalog) {
       const selected = book.id === state.book;
       return `<button type="button" data-sheet-choice="${esc(book.id)}" aria-pressed="${selected}" ${selected ? 'autofocus' : ''}>
         ${art(`jacket-${book.id}`)}<span>${esc(book.label)}</span>
-        ${selected ? `<span class="settings-book-selected">${icon('check')}</span>` : ''}</button>`;
+        ${selected ? `<svg class="settings-book-selected" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="50"/><path d="M26 50 L43 66 L74 34"/></svg>` : ''}</button>`;
     }).join('')}</div>`,
     choose(id) {
       if (id === state.book) return;
