@@ -2279,6 +2279,34 @@ body[data-view="ticket-detail"] {
   content: ""; position: absolute; inset: 2.736% 1.389%;
   border: 1px solid #ffffff72; border-radius: 2.857% / 5.78%; pointer-events: none;
 }
+.ticket-paper .ticket-face-label {
+  top: var(--ticket-top, 12px); left: var(--ticket-inset, 17px);
+  max-width: calc(100% - 2 * var(--ticket-inset, 17px));
+  gap: 6px; border-radius: 12px; background: #0009;
+  font-size: var(--ticket-label, 12px); line-height: var(--ticket-label-line, 16px);
+}
+.ticket-paper .ticket-face-label .icon { width: var(--ticket-label-icon, 14px); height: var(--ticket-label-icon, 14px); }
+.ticket-paper .ticket-face-name {
+  left: var(--ticket-inset, 17px); right: var(--ticket-text-right, 77px); bottom: var(--ticket-top, 12px);
+}
+.ticket-paper .ticket-face-name h2 {
+  font-size: var(--ticket-title, 24px); line-height: var(--ticket-title-line, 29px); font-weight: 700;
+}
+.ticket-paper .ticket-face-name small {
+  display: block; font-size: var(--ticket-serial, 10px); line-height: var(--ticket-serial-line, 12px);
+}
+.ticket-paper .ticket-face-stamp {
+  right: var(--ticket-inset, 17px); bottom: var(--ticket-stamp-bottom, 13px);
+  width: var(--ticket-stamp-width, 58px); height: var(--ticket-stamp-height, 48px);
+}
+.ticket-paper .ticket-face-stamp canvas { width: var(--ticket-stamp-art, 31px); height: var(--ticket-stamp-art, 31px); }
+.ticket-paper .ticket-face-stamp small { font-size: var(--ticket-mark, 8px); line-height: var(--ticket-mark-line, 10px); }
+.ticket-paper .ticket-thanks-motif {
+  right: var(--ticket-inset, 17px); bottom: var(--ticket-motif-bottom, 12px);
+  width: var(--ticket-motif-width, 41px); height: var(--ticket-motif-height, 42px);
+}
+.ticket-paper .ticket-thanks-motif::before { inset: var(--ticket-motif-inset, 3px); }
+.ticket-paper .ticket-thanks-motif canvas { width: var(--ticket-motif-art, 25px); height: var(--ticket-motif-art, 25px); }
 .ticket-face-label {
   position: absolute; top: 12px; left: 17px; background: #000a;
   display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 8px;

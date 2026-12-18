@@ -91,13 +91,74 @@ export function featuredTickets(tickets = collectedTickets()) {
 export const ticketListRoute = category => `journal/tickets${category ? `/${enc(category)}` : ''}`;
 const ticketInk = [34, 87, 106];
 
+function ticketMeasurements(height) {
+  const scale = Math.min(1.18, Math.round(height) / 183);
+  const scaled = (size, minimum = 0) => Math.max(minimum, Math.round(size * scale));
+  const lineHeight = size => size + (size >= 28 ? 7 : size >= 17 ? 5 : size >= 12 ? 4 : 2);
+  const label = scaled(12, 9);
+  const title = scaled(24, 13);
+  const serial = scaled(10, 8);
+  const mark = scaled(8, 6);
+  return {
+    inset: scaled(17, 6), top: scaled(12, 5),
+    label, 'label-line': lineHeight(label), 'label-icon': scaled(14, 9),
+    title, 'title-line': lineHeight(title), serial, 'serial-line': lineHeight(serial),
+    'text-right': scaled(77), 'stamp-width': scaled(58, 34), 'stamp-height': scaled(48, 26),
+    'stamp-bottom': scaled(13, 7), 'stamp-art': scaled(31), mark, 'mark-line': lineHeight(mark),
+    'motif-width': scaled(41, 20), 'motif-height': scaled(42, 20),
+    'motif-bottom': scaled(12, 6), 'motif-art': scaled(25, 12), 'motif-inset': scaled(3, 1)
+  };
+}
+
+export function layoutTicketPaper(root) {
+  const faces = [...root.querySelectorAll('.ticket-paper')];
+  if (!faces.length) return;
+  const measured = new WeakMap();
+  const layout = (face, height) => {
+    height = Math.round(height);
+    if (measured.get(face) === height) return;
+    measured.set(face, height);
+    const metrics = ticketMeasurements(height);
+    for (const [name, value] of Object.entries(metrics)) face.style.setProperty(`--ticket-${name}`, `${value}px`);
+    const density = Math.min(devicePixelRatio || 1, 3);
+    const stamp = face.querySelector('.ticket-face-stamp canvas');
+    const size = Math.round(metrics['stamp-art'] * density);
+    if (stamp?.dataset.glyph && stamp.width !== size) drawStamp(stamp, stamp.dataset.glyph, { size, ink: ticketInk });
+    const motif = face.querySelector('.ticket-thanks-motif canvas');
+    if (motif && motif.width !== Math.round(metrics['motif-art'] * density)) {
+      drawThanksMotif(motif, motif.dataset.motif, metrics['motif-art']);
+    }
+  };
+  const observer = new ResizeObserver(entries => {
+    for (const { target, contentRect } of entries) layout(target, contentRect.height);
+  });
+  const watch = face => { layout(face, face.clientHeight); observer.observe(face); };
+  const visit = (node, action) => {
+    if (!(node instanceof Element)) return;
+    if (node.matches('.ticket-paper')) action(node);
+    node.querySelectorAll('.ticket-paper').forEach(action);
+  };
+  const heights = faces.map(face => face.clientHeight);
+  faces.forEach((face, index) => { layout(face, heights[index]); observer.observe(face); });
+  // Lazy cabinet rows replace their ticket face after resolving the archived word.
+  const changes = new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.removedNodes) visit(node, face => observer.unobserve(face));
+      for (const node of record.addedNodes) visit(node, watch);
+    }
+  });
+  changes.observe(root, { childList: true, subtree: true });
+  return () => { changes.disconnect(); observer.disconnect(); };
+}
+
 export function drawTicketMark(root, glyph) {
   const canvas = root.querySelector('.ticket-face-stamp canvas');
   if (canvas && glyph) {
-    drawStamp(canvas, glyph, { size: Math.round(31 * Math.min(devicePixelRatio || 1, 3)), ink: ticketInk });
+    canvas.dataset.glyph = glyph;
+    drawStamp(canvas, glyph, { size: Math.round((canvas.clientHeight || 31) * Math.min(devicePixelRatio || 1, 3)), ink: ticketInk });
   }
   for (const motif of root.querySelectorAll('.ticket-thanks-motif canvas')) {
-    drawThanksMotif(motif, motif.dataset.motif, motif.closest('.thanks-letter') ? 33 : 25);
+    drawThanksMotif(motif, motif.dataset.motif, motif.clientWidth || (motif.closest('.thanks-letter') ? 33 : 25));
   }
 }
 
@@ -143,7 +204,7 @@ function thanksSeal(motif, ink) {
 
 export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink, full = false, paper = false }) {
   return `<div class="ticket-face${paper ? ' ticket-paper' : ''}${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
-    <span class="ticket-face-label">${icon('paper-ticket')} ${esc(label)}</span>
+    <span class="ticket-face-label">${icon('paper-ticket')}<span>${esc(label)}</span></span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
     ${locked ? `<span class="ticket-locked-label">${icon('lock')}未收藏</span>` : ''}
     ${motif ? thanksSeal(motif, locked ? '#6c6c6c' : ink) :
@@ -506,7 +567,35 @@ function roundedTicketRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
+function printTicketText(context, node, text, left, top, width, height, ellipsis = false, align = 'start') {
+  const style = getComputedStyle(node);
+  context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  context.fillStyle = style.color;
+  if (ellipsis && context.measureText(text).width > width) {
+    const letters = Array.from(text);
+    let low = 0;
+    let high = letters.length;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (context.measureText(`${letters.slice(0, middle).join('')}…`).width <= width) low = middle;
+      else high = middle - 1;
+    }
+    text = `${letters.slice(0, low).join('')}…`;
+  }
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = context.measureText(text);
+  const baseline = Number.isFinite(ascent + descent) ? (height + ascent - descent) / 2 : height * .8;
+  context.save();
+  context.beginPath();
+  context.rect(left, top, width, height);
+  context.clip();
+  context.textAlign = align;
+  context.fillText(text, left + (align === 'center' ? width / 2 : 0), top + baseline);
+  context.restore();
+}
+
 export async function printTicket(ticket, face) {
+  const image = await loadArt(ticket.source, true).catch(() => null);
+  if (!face.isConnected) return null;
   const { width, height } = face.getBoundingClientRect();
   if (!width || !height) return null;
   const canvas = document.createElement('canvas');
@@ -528,26 +617,44 @@ export async function printTicket(ticket, face) {
   context.clip('evenodd');
   context.fillStyle = '#213a40';
   context.fillRect(0, 0, width, height);
-  drawArt(context, await loadArt(ticket.source, true).catch(() => null), 0, 0, width, height);
+  drawArt(context, image, 0, 0, width, height);
   const shade = context.createLinearGradient(0, 0, 0, height);
   shade.addColorStop(0, '#00000016');
   shade.addColorStop(.5, '#0000000a');
   shade.addColorStop(1, '#000000cb');
   context.fillStyle = shade;
   context.fillRect(0, 0, width, height);
+  const metrics = ticketMeasurements(height);
+  const label = face.querySelector('.ticket-face-label');
+  const labelBounds = label.getBoundingClientRect();
+  const bounds = face.getBoundingClientRect();
+  const labelX = labelBounds.left - bounds.left;
+  const labelY = labelBounds.top - bounds.top;
   context.fillStyle = '#0009';
-  context.font = '700 13px sans-serif';
   context.beginPath();
-  roundedTicketRect(context, 17, 12, Math.min(295, context.measureText(ticket.label).width + 22), 24, 12);
+  roundedTicketRect(context, labelX, labelY, labelBounds.width, labelBounds.height, 12);
   context.fill();
-  context.fillStyle = '#fff';
-  context.fillText(ticket.label, 28, 29, 270);
-  context.font = '700 24px sans-serif';
-  context.fillText(ticket.name, 17, height - 32, width - 100);
-  context.font = '700 10px monospace';
-  context.fillText(ticket.serial, 17, height - 17, width - 100);
+  const labelIcon = label.querySelector('svg').getBoundingClientRect();
   context.save();
-  printTicketStamp(context, ticket, width, height);
+  context.translate(labelIcon.left - bounds.left, labelIcon.top - bounds.top);
+  context.scale(labelIcon.width / 24, labelIcon.height / 24);
+  context.strokeStyle = '#fff';
+  context.lineWidth = 2.35;
+  context.lineJoin = context.lineCap = 'round';
+  context.stroke(new Path2D('M6 4H18L22 8V16L18 20H6L2 16V8L6 4'));
+  context.strokeRect(7, 8, 10, 8);
+  context.restore();
+  for (const [selector, text, ellipsis] of [
+    ['.ticket-face-label > span', ticket.label, false],
+    ['.ticket-face-name h2', ticket.name, true],
+    ['.ticket-face-name > small', ticket.serial, false]
+  ]) {
+    const node = face.querySelector(selector);
+    const rect = node.getBoundingClientRect();
+    printTicketText(context, node, text, rect.left - bounds.left, rect.top - bounds.top, rect.width, rect.height, ellipsis);
+  }
+  context.save();
+  printTicketStamp(context, ticket, width, height, metrics, face);
   context.restore();
   context.strokeStyle = '#ffffff72';
   context.lineWidth = Math.max(1 / density, .75 * unit);
@@ -558,38 +665,43 @@ export async function printTicket(ticket, face) {
   return new Promise(resolve => canvas.toBlob(resolve));
 }
 
-function printTicketStamp(context, ticket, width, height) {
+function printTicketStamp(context, ticket, width, height, metrics, face) {
   if (ticket.motif) {
     const motif = document.createElement('canvas');
-    drawThanksMotif(motif, ticket.motif, 25);
-    context.translate(width - 36.5, height - 34);
+    const motifSize = metrics['motif-art'];
+    const motifWidth = metrics['motif-width'];
+    const motifHeight = metrics['motif-height'];
+    drawThanksMotif(motif, ticket.motif, motifSize);
+    context.translate(width - metrics.inset - motifWidth / 2, height - metrics['motif-bottom'] - motifHeight / 2);
     context.fillStyle = ticket.ink;
     context.beginPath();
-    context.ellipse(0, 0, 20.5, 21, 0, 0, Math.PI * 2);
+    context.ellipse(0, 0, motifWidth / 2, motifHeight / 2, 0, 0, Math.PI * 2);
     context.fill();
     context.strokeStyle = '#fffc';
     context.setLineDash([2, 2]);
     context.beginPath();
-    context.ellipse(0, 0, 17, 17.5, 0, 0, Math.PI * 2);
+    context.ellipse(0, 0, motifWidth / 2 - metrics['motif-inset'], motifHeight / 2 - metrics['motif-inset'], 0, 0, Math.PI * 2);
     context.stroke();
-    context.drawImage(motif, -12.5, -12.5, 25, 25);
+    context.drawImage(motif, -motifSize / 2, -motifSize / 2, motifSize, motifSize);
     return;
   }
-  context.translate(width - 46, height - 39);
+  const stampWidth = metrics['stamp-width'];
+  const stampHeight = metrics['stamp-height'];
+  context.translate(width - metrics.inset - stampWidth / 2, height - metrics['stamp-bottom'] - stampHeight / 2);
   context.rotate(-8 * Math.PI / 180);
   context.textAlign = 'center';
   if (ticket.glyph) {
-    const stamp = document.createElement('canvas');
-    drawStamp(stamp, ticket.glyph, { size: 93, ink: ticketInk });
+    const stamp = face.querySelector('.ticket-face-stamp canvas');
+    const artSize = metrics['stamp-art'];
+    const markHeight = metrics['mark-line'];
     context.fillStyle = '#fff4d8';
     context.beginPath();
-    if (context.roundRect) context.roundRect(-29, -24, 58, 48, 7);
-    else context.rect(-29, -24, 58, 48);
+    roundedTicketRect(context, -stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight, 7);
     context.fill();
-    context.drawImage(stamp, -15.5, -20, 31, 31);
-    context.fillStyle = '#22576a';
-    context.font = '700 8px monospace';
-    context.fillText(ticket.mark, 0, 18, 53);
+    if (stamp) context.drawImage(stamp, -artSize / 2, -(artSize + markHeight) / 2, artSize, artSize);
+    context.textAlign = 'start';
+    const mark = face.querySelector('.ticket-face-stamp small');
+    printTicketText(context, mark, ticket.mark, -stampWidth / 2, (artSize - markHeight) / 2, stampWidth, markHeight, false, 'center');
   } else {
     context.fillStyle = '#fff3d8';
     context.fillRect(-29, -24, 58, 48);

@@ -22,7 +22,7 @@ import { androidArchiveFormat, decodeAndroidBackup } from './android-backup.js';
 import { androidArchiveFile } from './android-export.js';
 import { archiveFile, hasRestoreCopy, readRestoreCopy, restoreWithCopy, transferView } from './transfer.js';
 import { backupNow, backupStatus, chooseBackupDestination, readLatestBackup, setAutomaticBackup } from './backup-folder.js';
-import { drawTicketMark, featuredTickets, fileLegacyTicket, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
+import { drawTicketMark, featuredTickets, fileLegacyTicket, layoutTicketPaper, printTicket, setupTicketList, setupTicketPocket, showTicketPicker, ticketList,
   ticketListRoute, ticketPocket, ticketView } from './tickets.js';
 import { captureTicketScene, flyTickets, restorePocketScroll } from './ticket-flight.js';
 import { clearMilestone, showMilestone } from './milestone.js';
@@ -50,6 +50,7 @@ let openTicket;
 let stopAlbum;
 let albumReturn;
 let stopTicketList;
+let stopTicketPaper;
 let ticketListScroll;
 let stopTicketPocket;
 let stopTicketFlight;
@@ -234,6 +235,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
   stopAlbum = undefined;
   stopTicketList?.();
   stopTicketList = undefined;
+  stopTicketPaper?.();
+  stopTicketPaper = undefined;
   wordCatalog?.stop();
   wordCatalog = null;
   wordShelf?.stop();
@@ -475,6 +478,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     if (guideStep != null) previousGuide = captureGuideStep(main, guideStep);
     releaseImages(main);
     main.innerHTML = markup;
+    stopTicketPaper = layoutTicketPaper(main);
     if (page === 'settings') window.scrollTo({ top: settingsPosition, behavior: 'instant' });
     if (returningBook) {
       window.scrollTo({ top: returningBook.y, behavior: 'instant' });
@@ -1979,6 +1983,8 @@ window.addEventListener('pagehide', () => {
   stopAlbum = undefined;
   stopTicketList?.();
   stopTicketList = undefined;
+  stopTicketPaper?.();
+  stopTicketPaper = undefined;
   stopCues();
   turningWord = null;
   cancelWordTurn?.();
@@ -1994,7 +2000,7 @@ window.addEventListener('pageshow', event => {
     stopLessonTitle?.();
     stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
   }
-  if (event.persisted && (page === 'catalog' || (page === 'journal' && ['album', 'tickets'].includes(view)))) render(true);
+  if (event.persisted && (page === 'catalog' || page === 'guide' || (page === 'journal' && ['album', 'tickets', 'ticket'].includes(view)))) render(true);
 });
 window.addEventListener('resize', () => {
   syncArtworkDensity();
