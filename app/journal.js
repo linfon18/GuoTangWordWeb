@@ -1,6 +1,5 @@
 import { bookmarkedTerms, dateKey, familiarityKey, playerAvatar, state, streak, studyDayCount } from './store.js';
 import { json, wordPhonetic } from './data.js';
-import { coverGlyph, drawStamp } from './album-mark.js';
 import { art, button, empty, enc, esc, glassBack, glassSettings, icon, iconButton, link, paperBookmark, title } from './ui.js';
 import { lightPicker, portraitMap, wordRows } from './travel.js';
 
@@ -36,9 +35,10 @@ export function journalHome(catalog, atlas, pocket) {
     const color = /^[a-f\d]{6}$/i.test(details?.color) ? `#${details.color}` : '#214d68';
     const collected = [...stampKeys].filter(key => key.startsWith(`${book.id}/`)).length;
     return `<a class="journal-album" data-cover-book="${esc(book.id)}" href="#journal/album/${book.id}" style="--album:${color}" aria-label="${esc(book.label)}集章册">
-      <canvas class="journal-album-stock" aria-hidden="true"></canvas>
+      <canvas class="journal-album-stock" data-journal-stock="cover" aria-hidden="true"></canvas>
       <span class="journal-album-label"><small>${esc(details?.code)}</small><canvas class="journal-album-mark" aria-hidden="true"></canvas>
-      <strong>旅行集章册</strong><span>${esc(book.label)}</span><small>已收集 ${collected} 枚</small></span></a>`;
+      <strong>旅行集章册</strong><span>${esc(book.label)}</span><small>已收集 ${collected} 枚</small></span>
+      <canvas class="journal-album-edges" data-journal-stock="edges" aria-hidden="true"></canvas></a>`;
   }).join('');
   return `<div class="journal-home">
     <header class="journal-heading"><h1>旅行手帐</h1>
@@ -58,32 +58,6 @@ export function journalHome(catalog, atlas, pocket) {
     <div class="journal-albums" role="group" aria-label="旅行集章册">${albums}</div>
     ${pocket}
   </div>`;
-}
-
-export function drawJournalCovers(root) {
-  const ratio = Math.min(devicePixelRatio || 1, 3);
-  for (const cover of root.querySelectorAll('[data-cover-book]')) {
-    drawStamp(cover.querySelector('.journal-album-mark'), coverGlyph(cover.dataset.coverBook), {
-      size: Math.round(36 * ratio), ink: [247, 214, 155]
-    });
-    const stock = cover.querySelector('.journal-album-stock');
-    stock.width = Math.round(116 * ratio);
-    stock.height = Math.round(164 * ratio);
-    const context = stock.getContext('2d');
-    if (!context) continue;
-    context.scale(ratio, ratio);
-    context.lineWidth = .55;
-    context.strokeStyle = '#ffe4a024';
-    for (let index = 0; index < 5; index++) {
-      const radius = (.39 + index * .085) * 116;
-      context.beginPath();
-      context.arc(116 * 1.12, -164 * .08, radius, 0, Math.PI * 2);
-      context.stroke();
-      context.beginPath();
-      context.arc(-116 * .12, 164 * 1.1, radius, 0, Math.PI * 2);
-      context.stroke();
-    }
-  }
 }
 
 export function drawCalendarRings(root) {

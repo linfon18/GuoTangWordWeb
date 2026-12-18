@@ -11,7 +11,7 @@ import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { drawCalendarRings, drawJournalCovers, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
+import { drawCalendarRings, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -390,7 +390,6 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       markup = journalHome(catalog, await atlas(), pocket.markup);
       setup = () => {
         stopJournalStock = setupJournalStock(main);
-        drawJournalCovers(main);
         if (returningAlbum) {
           main.querySelector('.journal-albums').scrollLeft = returningAlbum.left;
           window.scrollTo({ top: returningAlbum.top, behavior: 'instant' });

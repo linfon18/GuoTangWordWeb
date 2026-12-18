@@ -124,8 +124,6 @@ function captureAlbumCover(cover, rect) {
   ctx.clip();
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = '#00000030';
-  ctx.fillRect(.05 * width, 0, .05 * width, height);
   const stock = cover.querySelector('.journal-album-stock');
   if (stock.width && stock.height) ctx.drawImage(stock, 0, 0, width, height);
   const label = cover.querySelector('.journal-album-label');
@@ -148,22 +146,8 @@ function captureAlbumCover(cover, rect) {
       ctx.fillText(child.textContent, box.left - left + box.width / 2, box.top - top + box.height / 2, box.width);
     }
   }
-  const spine = ctx.createLinearGradient(0, 0, 10, 0);
-  for (const [offset, ink] of [[0, '#00000090'], [.28, '#00000018'], [.46, '#ffffff5b'], [.62, '#00000035'], [1, 'transparent']]) {
-    spine.addColorStop(offset, ink);
-  }
-  ctx.fillStyle = spine;
-  ctx.fillRect(0, 0, 10, height - 4);
-  ctx.fillStyle = cloth;
-  ctx.fillRect(0, height - 6, width, 6);
-  ctx.fillStyle = '#e7dfcb';
-  ctx.beginPath();
-  ctx.roundRect(1, height - 6, width - 2, 4.2, 1.8);
-  ctx.fill();
-  for (const [y, thickness, ink] of [[5, 1, '#faf5e8'], [3.5, .65, '#afaa9d']]) {
-    ctx.fillStyle = ink;
-    ctx.fillRect(3, height - y - thickness / 2, width - 5, thickness);
-  }
+  const edges = cover.querySelector('.journal-album-edges');
+  if (edges.width && edges.height) ctx.drawImage(edges, 0, 0, width, height);
   return { canvas, cloth, title: label.querySelector('span').textContent };
 }
 

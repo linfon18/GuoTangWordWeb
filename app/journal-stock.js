@@ -1,4 +1,6 @@
-function stock(context, kind, width, height, night) {
+import { coverGlyph, drawStamp } from './album-mark.js';
+
+function stock(context, kind, width, height, night, cloth) {
   const fill = (color, shape) => {
     context.fillStyle = color;
     const path = new Path2D();
@@ -86,11 +88,37 @@ function stock(context, kind, width, height, night) {
     context.setLineDash([]);
     rounded('#e6bf77', width / 2 - 11, 0, 22, 10, 2);
     rounded('#896b3f', width / 2 - 4, 4, 8, 2, 1);
+  } else if (kind === 'cover') {
+    rounded(cloth, 0, 0, width, height, 6);
+    context.fillStyle = '#00000030';
+    context.fillRect(width * .05, 0, width * .05, height);
+    context.strokeStyle = '#ffe4a024';
+    context.lineWidth = .55;
+    for (let i = 0; i < 5; i++) {
+      const radius = (i * .085 + .39) * width;
+      for (const [x, y] of [[width * 1.12, height * -.08], [width * -.12, height * 1.1]]) {
+        context.beginPath();
+        context.arc(x, y, radius, 0, Math.PI * 2);
+        context.stroke();
+      }
+    }
+  } else if (kind === 'edges') {
+    rounded(cloth, 0, height - 6, width, 6, 3);
+    rounded('#e7dfcb', 1, height - 6, width - 2, 4.2, 1.8);
+    line('#afaa9d', .65, [3, height - 3.5, width - 2, height - 3.5]);
+    line('#faf5e8', .65, [3, height - 5, width - 2, height - 5]);
+    const gradient = context.createLinearGradient(0, 0, 10, 0);
+    for (const [offset, color] of [[0, '#00000090'], [.28, '#00000018'], [.46, '#ffffff5b'], [.62, '#00000035'], [1, '#00000000']]) {
+      gradient.addColorStop(offset, color);
+    }
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 10, height - 4);
   }
 }
 
 export function setupJournalStock(root) {
   const canvases = [...root.querySelectorAll('[data-journal-stock]')];
+  const marks = [...root.querySelectorAll('.journal-album-mark')];
   const gradients = [...root.querySelectorAll('.journal-shop, .journal-week-check-in')];
   const theme = matchMedia('(prefers-color-scheme: dark)');
   const listeners = new AbortController();
@@ -123,7 +151,15 @@ export function setupJournalStock(root) {
       canvas.height = Math.round(height * density);
       const context = canvas.getContext('2d');
       context.scale(canvas.width / width, canvas.height / height);
-      stock(context, canvas.dataset.journalStock, width, height, night);
+      stock(context, canvas.dataset.journalStock, width, height, night, getComputedStyle(parent).getPropertyValue('--album').trim());
+    }
+    for (const canvas of marks) {
+      if (!canvas.isConnected) continue;
+      const size = Math.round(36 * density);
+      if (canvas.width === size && canvas.height === size) continue;
+      drawStamp(canvas, coverGlyph(canvas.closest('[data-cover-book]').dataset.coverBook), {
+        size, ink: [247, 214, 155]
+      });
     }
   }
   const sizeObserver = new ResizeObserver(schedule);
@@ -132,14 +168,14 @@ export function setupJournalStock(root) {
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   theme.addEventListener('change', schedule, { signal: listeners.signal });
   window.addEventListener('resize', schedule, { signal: listeners.signal });
-  schedule();
+  draw();
   return () => {
     active = false;
     if (frame !== undefined) cancelAnimationFrame(frame);
     sizeObserver.disconnect();
     themeObserver.disconnect();
     listeners.abort();
-    for (const canvas of canvases) {
+    for (const canvas of [...canvases, ...marks]) {
       canvas.width = canvas.height = 0;
       canvas.remove();
     }
