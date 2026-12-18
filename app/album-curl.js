@@ -1,4 +1,5 @@
 const strips = 96;
+const float = Math.fround;
 
 function paintPaper(context, edition, ink, width, height) {
   const horizontal = y => { context.moveTo(0, y); context.lineTo(width, y); };
@@ -62,10 +63,53 @@ export function drawAlbumPaper(inner) {
 }
 
 function project(x, fold, radius) {
-  const distance = x - fold;
+  const distance = float(x - fold);
   if (distance <= 0) return x;
-  if (distance >= Math.PI * radius) return fold - (distance - Math.PI * radius);
-  return fold + radius * Math.sin(distance / radius);
+  if (distance > Math.PI * radius) return float(fold - float(distance - float(float(Math.PI) * radius)));
+  return float(fold + float(radius * float(Math.sin(float(distance / radius)))));
+}
+
+function paintCurl(context, bitmap, progress, forwards, width, height) {
+  const curl = forwards ? float(progress) : float(1 - float(progress));
+  if (curl >= float(.9999)) return;
+  // Match AlbumPager's float operations in the physical pixel coordinate system.
+  const radius = float(width * float(float(float(Math.sin(curl * Math.PI)) * float(.13)) + float(.035)));
+  const fold = float(width - float(float(float(float(3.3) * radius) + width) * curl));
+  const shadowX = float(fold + radius);
+  if (curl > float(.005) && shadowX > 0 && shadowX < width) {
+    const end = float(shadowX + float(float(.9) * radius));
+    const shadow = context.createLinearGradient(shadowX, 0, end, 0);
+    shadow.addColorStop(0, '#0e0e1474');
+    shadow.addColorStop(1, '#0000');
+    context.fillStyle = shadow;
+    context.fillRect(shadowX, 0, end - shadowX, height);
+  }
+
+  const strip = float(width / strips);
+  for (let i = 0; i < strips; i++) {
+    const startX = float(i * strip), endX = float((i + 1) * strip);
+    const middle = float(float(startX + endX) * .5);
+    const angle = Math.max(0, Math.min(float(Math.PI), float(float(middle - fold) / radius)));
+    const left = project(startX, fold, radius), right = project(endX, fold, radius);
+    if (Math.max(left, right) < 0) continue;
+    const lift = float(float(float(Math.sin(angle)) * height) * float(.009));
+    const x = Math.min(left, right), y = float(-lift);
+    const w = float(Math.max(left, right) + float(.7)) - x;
+    const h = float(height + float(lift * float(.55))) - y;
+    if (angle < Math.PI / 2) {
+      const start = Math.round(float(float(i * bitmap.width) / strips));
+      const end = Math.round(float(float((i + 1) * bitmap.width) / strips));
+      if (end > start) context.drawImage(bitmap, start, 0, end - start, bitmap.height, x, y, w, h);
+      if (angle > 0) {
+        context.fillStyle = `rgb(0 0 0 / ${Math.trunc(Math.sin(angle) * 28) / 255})`;
+        context.fillRect(x, y, w, h);
+      }
+    } else {
+      const tone = Math.trunc(Math.abs(Math.cos(angle)) * 37 + 207);
+      context.fillStyle = `rgb(${tone} ${tone - 5} ${tone - 16})`;
+      context.fillRect(x, y, w, h);
+    }
+  }
 }
 
 function paintText(context, element, origin) {
@@ -144,11 +188,13 @@ function paintPhoto(context, photo, origin, ink) {
 }
 
 function snapshot(sheet, bitmap, width, height) {
-  const scale = Math.min(devicePixelRatio || 1, 1100 / Math.max(width, height));
-  bitmap.width = Math.max(1, Math.round(width * scale));
-  bitmap.height = Math.max(1, Math.round(height * scale));
+  const unit = devicePixelRatio || 1;
+  const nativeWidth = Math.round(width * unit), nativeHeight = Math.round(height * unit);
+  const scale = Math.min(1, float(1100 / Math.max(nativeWidth, nativeHeight)));
+  bitmap.width = Math.max(1, Math.round(float(nativeWidth * scale)));
+  bitmap.height = Math.max(1, Math.round(float(nativeHeight * scale)));
   const context = bitmap.getContext('2d');
-  context.scale(bitmap.width / width, bitmap.height / height);
+  context.scale(unit * scale, unit * scale);
   const origin = sheet.getBoundingClientRect();
   const paper = getComputedStyle(sheet);
   context.fillStyle = paper.backgroundColor;
@@ -181,60 +227,27 @@ export function createAlbumCurl(pager, sheet, forwards) {
   let height = 0;
   let progress = 0;
   let dirty = true;
+  let density = 0;
 
   function render(value) {
     progress = value;
     const nextWidth = pager.clientWidth;
     const nextHeight = pager.clientHeight;
+    const nextDensity = devicePixelRatio || 1;
     if (!nextWidth || !nextHeight) return;
-    if (dirty || width !== nextWidth || height !== nextHeight) {
+    if (dirty || width !== nextWidth || height !== nextHeight || density !== nextDensity) {
       width = nextWidth;
       height = nextHeight;
+      density = nextDensity;
       snapshot(sheet, bitmap, width, height);
-      surface.width = bitmap.width;
-      surface.height = bitmap.height;
+      // The APK limits its snapshot, while painting the curl at the view's full resolution.
+      surface.width = Math.max(1, Math.round(width * density));
+      surface.height = Math.max(1, Math.round(height * density));
       dirty = false;
     }
-    context.setTransform(surface.width / width, 0, 0, surface.height / height, 0, 0);
-    context.clearRect(0, 0, width, height);
-    const curl = forwards ? value : 1 - value;
-    if (curl >= .9999) return;
-    const radius = width * (.035 + Math.sin(curl * Math.PI) * .13);
-    const fold = width - (3.3 * radius + width) * curl;
-    const shadowX = fold + radius;
-    if (curl > .005 && shadowX > 0 && shadowX < width) {
-      const shadow = context.createLinearGradient(shadowX, 0, shadowX + .9 * radius, 0);
-      shadow.addColorStop(0, '#0e0e1474');
-      shadow.addColorStop(1, '#0e0e1400');
-      context.fillStyle = shadow;
-      context.fillRect(shadowX, 0, .9 * radius, height);
-    }
-
-    const strip = width / strips;
-    for (let i = 0; i < strips; i++) {
-      const left = project(i * strip, fold, radius);
-      const right = project((i + 1) * strip, fold, radius);
-      if (Math.max(left, right) < 0) continue;
-      const angle = Math.max(0, Math.min(Math.PI, ((i + .5) * strip - fold) / radius));
-      const arc = Math.sin(angle);
-      const lift = arc * height * .009;
-      const x = Math.min(left, right);
-      const w = Math.abs(left - right) + .7;
-      const h = height + 1.55 * lift;
-      if (angle < Math.PI / 2) {
-        const start = Math.round(i * bitmap.width / strips);
-        const end = Math.round((i + 1) * bitmap.width / strips);
-        if (end > start) context.drawImage(bitmap, start, 0, end - start, bitmap.height, x, -lift, w, h);
-        if (angle > 0) {
-          context.fillStyle = `rgb(0 0 0 / ${Math.floor(arc * 28) / 255})`;
-          context.fillRect(x, -lift, w, h);
-        }
-      } else {
-        const tone = Math.floor(Math.abs(Math.cos(angle)) * 37) + 207;
-        context.fillStyle = `rgb(${tone} ${tone - 5} ${tone - 16})`;
-        context.fillRect(x, -lift, w, h);
-      }
-    }
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, surface.width, surface.height);
+    paintCurl(context, bitmap, value, forwards, surface.width, surface.height);
   }
 
   const refresh = () => {
