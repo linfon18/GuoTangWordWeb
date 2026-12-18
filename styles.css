@@ -1578,12 +1578,19 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
     #navigation[data-dock][data-dock-motion]:not([data-dragging])::before {
       transition: transform 235ms cubic-bezier(.2, .76, .23, 1);
     }
+    #navigation[data-dock][data-dock-motion] a {
+      transition: transform 255ms cubic-bezier(.333333, 1.373333, .666667, 1);
+    }
+    #navigation[data-dock][data-dock-motion]:not([data-dragging]) a:active {
+      transform: scale(.943); transition: transform 82ms cubic-bezier(.16, .75, .3, 1);
+    }
   }
   body[data-page] #navigation[data-dock] a {
     min-height: 48px; padding: 0; gap: 0; justify-content: center; font-weight: 700;
     color: var(--muted); background: transparent;
   }
   body[data-page] #navigation[data-dock] a[aria-current] { color: var(--ink); }
+  #navigation[data-dock] a > span { line-height: 16px; }
   #navigation[data-dock] .icon { width: 21px; height: 21px; }
   body[data-page="books"] main { max-width: 640px; padding: calc(16px + env(safe-area-inset-top)) 20px calc(84px + env(safe-area-inset-bottom)); }
   body[data-page="journal"] main { padding: calc(16px + env(safe-area-inset-top)) 16px calc(84px + env(safe-area-inset-bottom)); }
