@@ -130,7 +130,7 @@ export function setupAlbum(root, book, design, stations) {
         const item = clippings[index];
         const photo = item.querySelector('.album-photo');
         const canvas = item.querySelector('canvas');
-        photo.innerHTML = art(word?.art || row.art || `jacket-${book.id}`);
+        photo.innerHTML = art(word?.art || row.art || `jacket-${book.id}`, '', '', true);
         if (canvas) drawn(canvas, stampGlyph(row, info?.byId.get(row.words[0])) || defaultMark, 54, ink);
         if (photo instanceof HTMLButtonElement) {
           photo.disabled = !word;

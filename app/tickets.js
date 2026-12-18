@@ -3,7 +3,7 @@ import { allWords, decorateImages, groups, json, releaseImages, wordPhonetic, wo
 import { bookmarkedTerms, dateKey, familiarityKey, state } from './store.js';
 import { offeredThanks, thanksDesign } from './thanks.js';
 import { lightPicker, portraitMap } from './travel.js';
-import { art, bookmarkLabel, button, dialog, drawArt, empty, enc, esc, icon, iconButton, link, loadArt, showDialog } from './ui.js';
+import { art, button, dialog, drawArt, empty, enc, esc, icon, link, loadArt, paperBookmark, showDialog } from './ui.js';
 
 const filedDate = ticket => new Date(ticket.date).getTime() || 0;
 
@@ -143,7 +143,7 @@ function thanksSeal(motif, ink) {
 
 export function ticketFace({ source, label, name, serial, mark, glyph, locked, motif, ink, full = false, paper = false }) {
   return `<div class="ticket-face${paper ? ' ticket-paper' : ''}${locked ? ' ticket-face-locked' : ''}">${source ? art(source, '', '', full) : ''}
-    <span class="ticket-face-label">${icon('ticket')} ${esc(label)}</span>
+    <span class="ticket-face-label">${icon('paper-ticket')} ${esc(label)}</span>
     <div class="ticket-face-name"><h2>${esc(name)}</h2><small>${esc(serial)}</small></div>
     ${locked ? `<span class="ticket-locked-label">${icon('lock')}未收藏</span>` : ''}
     ${motif ? thanksSeal(motif, locked ? '#6c6c6c' : ink) :
@@ -449,11 +449,11 @@ export async function ticketView(key, books, returnRoute = ticketListRoute('')) 
       </div>
       <div class="ticket-detail-content">
         ${word ? `<section class="ticket-note">
-          <header><h2>${icon('ticket')} 票背词记</h2>
-            ${word.example ? button('听例句', `speak/${ticket.book}/${enc(word.id)}/example`, 'volume-2', 'text-btn') : ''}</header>
+          <header><h2>${icon('paper-ticket')} 票背词记</h2>
+            ${button('听例句', `speak/${ticket.book}/${enc(word.id)}/example`, 'paper-speaker', 'ticket-listen')}</header>
           <h3 lang="en">${esc(word.term)} ${ipa ? `<small>/${esc(ipa)}/</small>` : ''}</h3>
           <p>${esc([word.pos, word.meaning].filter(Boolean).join(' '))}</p>
-          ${word.example ? `<div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>` : ''}
+          <div class="ticket-example"><strong lang="en">${esc(word.example)}</strong><p>${esc(word.translation)}</p></div>
         </section>` : ''}
         ${recoveredIDs.length ? `<section class="ticket-recovered">
           <h2>这次重新记住了</h2>
@@ -475,7 +475,7 @@ function recoveredRow(word, book, phonetics) {
       <span><strong lang="en">${esc(word.term)}</strong>${ipa ? `<small lang="en">/${esc(ipa)}/</small>` : ''}</span>
       <span>${esc(word.meaning)}</span>
     </button>
-    ${iconButton(bookmarkLabel(saved), `save/${id}`, 'bookmark', `aria-pressed="${saved}"`)}
+    ${paperBookmark(`save/${id}`, saved)}
   </article>`;
 }
 

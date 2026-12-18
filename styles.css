@@ -2185,6 +2185,16 @@ dialog[data-view="album-picker"] .check-in-original { min-height: 46px; padding:
   .check-in-share { margin-top: 0; }
   .check-in-view .station-paper-dock { margin-top: 14px; }
 }
+body[data-view="ticket-detail"] {
+  --bg: var(--passport-paper); --panel: var(--passport-paper); --ink: var(--goal-ink);
+  --muted: var(--passport-muted); --stroke: #dadbde; --ticket-note: #f4f8fa;
+  --leaf: var(--goal-blue); --leaf-text: var(--passport-paper); --mint: var(--goal-tint);
+  --sand: var(--goal-fill); background: var(--bg); color: var(--ink);
+}
+:root[data-theme="dark"] body[data-view="ticket-detail"] { --stroke: #464a52; --ticket-note: #151c20; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] body[data-view="ticket-detail"] { --stroke: #464a52; --ticket-note: #151c20; }
+}
 .ticket-detail-view { width: min(100%, 604px); margin-inline: auto; }
 .ticket-detail-preview, .ticket-detail-content { display: contents; }
 @media (orientation: landscape) and (min-width: 560px) {
@@ -2443,9 +2453,16 @@ dialog[data-view="album-picker"] .check-in-original { min-height: 46px; padding:
 .thanks-letter-heading canvas { width: 33px; height: 33px; }
 .thanks-letter p { margin: 14px 0 0; }
 .thanks-letter-signature { text-align: end; }
-.ticket-note { padding: 17px; background: var(--sand); border-radius: 19px; }
+.ticket-note { padding: 17px; background: var(--ticket-note); border-radius: 19px; }
 .ticket-note header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.ticket-note h2 { font-size: 13px; color: var(--leaf); }
+.ticket-note h2 { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--goal-blue); }
+.ticket-note h2 .icon { flex: none; width: 15px; height: 15px; }
+.ticket-listen {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 6px;
+  min-height: 46px; padding: 7px 14px; border: 0; border-radius: 28px;
+  background: var(--goal-tint); color: var(--goal-blue); font-size: 15px; font-weight: 700;
+}
+.ticket-listen .icon { flex: none; width: 18px; height: 18px; }
 .ticket-note h3 {
   display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px;
   font-size: 34px; line-height: 1.2; margin-top: 10px; overflow-wrap: anywhere;
@@ -2468,7 +2485,6 @@ dialog[data-view="album-picker"] .check-in-original { min-height: 46px; padding:
 .ticket-recovered-row :is(.word-light, .icon-btn) {
   display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: transparent;
 }
-.ticket-recovered-row .icon-btn[aria-pressed="true"] { color: var(--leaf); }
 .ticket-recovered-word {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
   gap: 4px 8px; width: 100%; min-height: 44px; padding: 5px 8px;
