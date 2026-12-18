@@ -187,9 +187,34 @@ export async function allWords(book, { includeRemoved = false, signal } = {}) {
   return words.filter(word => !removed.has(word.id));
 }
 
+const standaloneArtAliases = {
+  'board-01': 'jacket-01',
+  'board-cet4': 'jacket-cet4',
+  'board-cet6': 'jacket-cet6',
+  'board-junior': 'jacket-junior',
+  'board-senior': 'jacket-senior',
+  'guide-cabin': 'guide-travel-walk',
+  'guide-departure': 'guide-travel-walk',
+  'guide-flight-pilot': 'guide-travel-walk',
+  'guide-mail': 'guide-travel-walk',
+  'junior-13': 'junior-13-horns',
+  'pin-P-horns': 'portrait-P-upright',
+  'post-office': 'journal-counter',
+  'terrain-01': 'route-01',
+  'terrain-arcade': 'route-cet4',
+  'terrain-cet4': 'route-cet4',
+  'terrain-cet6': 'route-cet6',
+  'terrain-junior': 'route-junior',
+  'terrain-marsh': 'route-junior',
+  'terrain-observatory': 'route-tem8',
+  'terrain-orchard': 'route-primary',
+  'terrain-senior': 'route-senior'
+};
+
 export function artPath(key) {
+  const name = Object.hasOwn(standaloneArtAliases, key) ? standaloneArtAliases[key] : key;
   return /^drawing-[\w-]+$/.test(key) ? state.pictures[key] || 'assets/Art/jacket-custom.webp'
-    : `assets/Art/${key}.webp`;
+    : `assets/Art/${name}.webp`;
 }
 
 export function wordCardArt(word) {

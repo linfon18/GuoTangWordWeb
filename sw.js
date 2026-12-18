@@ -1,4 +1,4 @@
-const shell = 'fructose-shell-v277';
+const shell = 'fructose-shell-v278';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
@@ -22,7 +22,7 @@ const files = [
     'school-ac0b52a2ae6e', 'school-ce213852297e', 'school-cf38d95c9c6b', 'school-d5df61d74243', 'school-d64debd942d7',
     'school-f1f61cc7216e', 'tem8-01', 'toefl-01'].map(id => `assets/Art/guide-pass-${id}.webp`),
   ...['01-07', 'thank-soda', 'thank-coast', 'thank-lamp', 'thank-lighthouse', 'thank-voyage', 'thank-custom',
-    'sponsor-postbox', 'sponsor-bindery', 'junior-01', 'school-greenhouse', 'school-a5ad89565607', 'school-f683740cded6',
+    'sponsor-postbox', 'sponsor-bindery', 'junior-01', 'junior-13-horns', 'school-greenhouse', 'school-a5ad89565607', 'school-f683740cded6',
     'school-116f54c41d04', 'school-e5d5b971139e', 'school-9e78b43ea00e', 'school-525eca1d5089'].map(id => `assets/Art/${id}.webp`),
   ...['portrait-P', 'portrait-P-upright', 'portrait-S', 'puppet-G', 'puppet-P', 'puppet-S'].map(id => `assets/Art/${id}.webp`),
   ...['ask', 'good', 'wrong-matte'].map(name => `assets/Art/reaction-${name}.webp`),
