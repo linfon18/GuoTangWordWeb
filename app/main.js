@@ -11,7 +11,7 @@ import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
 import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
-import { drawCalendarRings, feedbackEmail, journalHome, journalView, settingsView, tearCalendarPage } from './journal.js';
+import { captureCalendarPage, drawCalendarRings, feedbackEmail, journalHome, journalView, releaseCalendarPage, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
 import { albumView, setupAlbum } from './album.js';
 import { checkInDay, checkInView, setupCheckIn } from './check-in.js';
@@ -215,9 +215,9 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     shelfReturn = undefined;
     if (bookMotion && returningBook.portrait) bookSurface = captureSurface(main);
   } else if (page !== 'book') shelfReturn = undefined;
-  const previousMonth = page === 'journal' && arg === 'days' && monthDirection &&
+  let previousMonth = page === 'journal' && arg === 'days' && monthDirection &&
     !state.settings.reduceMotion && !matchMedia('(prefers-reduced-motion: reduce)').matches
-    ? main.querySelector('.month-pages > .month-grid')?.cloneNode(true) : null;
+    ? captureCalendarPage(main.querySelector('.month-pages > .month-grid')) : null;
   const albumRoute = page === 'journal' && arg === 'album';
   const returningAlbum = page === 'journal' && !arg && main.querySelector('.album-view') ? albumReturn : undefined;
   const albumCoverFor = id => main.querySelector(`.journal-album[data-cover-book="${CSS.escape(id)}"]`);
@@ -519,6 +519,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
     if (previousMonth) {
       stopCalendarTurn = tearCalendarPage(main.querySelector('.month-pages'), previousMonth, monthDirection,
         () => { stopCalendarTurn = undefined; });
+      previousMonth = null;
     }
     if (keepScroll !== true && (openingPocket || closingPocket)) window.scrollTo({ top: 0, behavior: 'instant' });
     syncStudyKeyboard();
@@ -563,6 +564,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
       `${button('重试', 'reload', 'rotate-ccw')}${link('回到地图', 'map', 'map')}`);
     syncStudyKeyboard();
     console.error(error);
+  } finally {
+    releaseCalendarPage(previousMonth);
   }
 }
 

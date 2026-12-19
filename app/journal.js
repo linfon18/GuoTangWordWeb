@@ -188,13 +188,88 @@ async function calendarView(selection) {
   </div>`;
 }
 
+export function captureCalendarPage(grid) {
+  if (!grid) return null;
+  const origin = grid.getBoundingClientRect();
+  if (!origin.width || !origin.height) return null;
+  const unit = devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(origin.width * unit));
+  const height = Math.max(1, Math.round(origin.height * unit));
+  const scale = Math.min(1, Math.fround(770 / Math.max(width, height)));
+  const canvas = document.createElement('canvas');
+  canvas.className = 'month-page-bitmap';
+  canvas.setAttribute('aria-hidden', 'true');
+  try {
+    canvas.width = Math.max(1, Math.round(Math.fround(width * scale)));
+    canvas.height = Math.max(1, Math.round(Math.fround(height * scale)));
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.scale(unit * scale, unit * scale);
+    context.fillStyle = getComputedStyle(grid).backgroundColor;
+    context.fillRect(0, 0, origin.width, origin.height);
+    for (const cell of grid.querySelectorAll('.weekday, .day')) {
+      const bounds = cell.getBoundingClientRect(), style = getComputedStyle(cell);
+      context.fillStyle = style.backgroundColor;
+      context.beginPath();
+      context.roundRect(bounds.left - origin.left, bounds.top - origin.top, bounds.width, bounds.height,
+        parseFloat(style.borderTopLeftRadius) || 0);
+      context.fill();
+      for (const label of cell.children.length ? cell.children : [cell]) {
+        const text = label.firstChild;
+        if (text?.nodeType !== Node.TEXT_NODE) continue;
+        const range = document.createRange();
+        const lines = [];
+        let offset = 0;
+        for (const char of text.data) {
+          range.setStart(text, offset);
+          offset += char.length;
+          range.setEnd(text, offset);
+          const rect = range.getBoundingClientRect(), last = lines.at(-1);
+          if (last && Math.abs(last.rect.top - rect.top) < 1) last.text += char;
+          else lines.push({ text: char, rect });
+        }
+        const font = getComputedStyle(label);
+        context.font = `${font.fontWeight} ${font.fontSize} ${font.fontFamily}`;
+        context.fillStyle = font.color;
+        for (const { text, rect } of lines) {
+          const metrics = context.measureText(text);
+          const baseline = Number.isFinite(metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent)
+            ? (rect.height + metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2 : parseFloat(font.fontSize) * .85;
+          context.fillText(text, rect.left - origin.left, rect.top - origin.top + baseline);
+        }
+      }
+    }
+    const copy = grid.cloneNode(true);
+    copy.append(canvas);
+    return copy;
+  } finally {
+    if (!canvas.parentElement) canvas.width = canvas.height = 0;
+  }
+}
+
+export function releaseCalendarPage(page) {
+  if (!page) return;
+  for (const canvas of page.querySelectorAll('.month-page-bitmap')) canvas.width = canvas.height = 0;
+  page.remove();
+}
+
 export function tearCalendarPage(pages, previous, direction, onFinish) {
   const current = pages?.querySelector('.month-grid');
-  if (!current) return;
+  if (!current || !previous) {
+    releaseCalendarPage(previous);
+    return;
+  }
   const { width, height } = current.getBoundingClientRect();
-  if (!width || !height) return;
+  if (!width || !height) {
+    releaseCalendarPage(previous);
+    return;
+  }
   const forwards = direction > 0;
-  const page = forwards ? previous : current.cloneNode(true);
+  const page = forwards ? previous : captureCalendarPage(current);
+  if (!page) {
+    releaseCalendarPage(previous);
+    return;
+  }
   for (const copy of forwards ? [page] : [previous, page]) {
     copy.classList.add('month-page-copy');
     copy.setAttribute('aria-hidden', 'true');
@@ -220,8 +295,8 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
     cancelAnimationFrame(frame);
     motion.removeEventListener('change', stop);
     resize.disconnect();
-    previous.remove();
-    page.remove();
+    releaseCalendarPage(previous);
+    if (page !== previous) releaseCalendarPage(page);
     onFinish();
   };
   const resize = new ResizeObserver(() => {

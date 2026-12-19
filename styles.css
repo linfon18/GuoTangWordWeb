@@ -1285,6 +1285,8 @@ body:has(.journal-home) {
   padding: 7px 5px; background: var(--calendar-paper);
 }
 .month-page-copy { position: absolute; inset: 0; pointer-events: none; }
+.month-page-copy:has(> .month-page-bitmap) > :not(.month-page-bitmap) { visibility: hidden; }
+.month-page-bitmap { position: absolute; inset: 0; width: 100%; height: 100%; }
 .month-page-tear { transform-origin: top left; will-change: transform, clip-path; }
 .month-page-tear::after {
   content: ""; position: absolute; inset: 0 0 auto; height: var(--tear-sheen-height); opacity: var(--tear-sheen, 0);
