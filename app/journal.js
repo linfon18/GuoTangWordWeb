@@ -114,10 +114,10 @@ async function calendarView(selection) {
     const target = monthDay(month + delta);
     target.setDate(Math.min(date.getDate(), lastDay(month + delta)));
     if (target.getFullYear() < 1 || target.getFullYear() > Math.max(year, new Date().getFullYear() + 10)) {
-      return `<button class="icon-btn" type="button" aria-label="${label}" disabled>${icon(glyph)}</button>`;
+      return `<button class="icon-btn" type="button" aria-label="${label}" disabled><span aria-hidden="true">${glyph}</span></button>`;
     }
     return `<a class="icon-btn" href="#journal/days/${dateKey(target)}" data-month-turn="${delta}"
-      aria-label="${label}" title="${label}">${icon(glyph)}</a>`;
+      aria-label="${label}" title="${label}"><span aria-hidden="true">${glyph}</span></a>`;
   };
   const offset = (monthDay(month).getDay() + 6) % 7;
   const length = lastDay(month);
@@ -177,7 +177,7 @@ async function calendarView(selection) {
             <small>${year} 年 ﹀</small><strong>${monthNames[month]}</strong>
           </button>
           ${art('reaction-good', 'calendar-reaction')}
-          <div class="calendar-arrows">${turn(-1, '上个月', 'chevron-left')}${turn(1, '下个月', 'chevron-right')}</div>
+          <div class="calendar-arrows">${turn(-1, '上个月', '&lsaquo;')}${turn(1, '下个月', '&rsaquo;')}</div>
         </div>
       </div>
       <div class="month-pages"><div class="month-grid">${weekdays}${cells}</div></div>

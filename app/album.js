@@ -25,9 +25,9 @@ export function albumView(book, design, stations) {
       </header>
       <div class="album-pager"></div>
       <nav class="album-pagination" aria-label="集章册页码">
-        <button type="button" data-album="prev" aria-label="上一页">${icon('chevron-left')}</button>
+        <button type="button" data-album="prev" aria-label="上一页"><span aria-hidden="true">&lsaquo;</span></button>
         <button type="button" data-album="pages" aria-label="选择页码"></button>
-        <button type="button" data-album="next" aria-label="下一页">${icon('chevron-right')}</button>
+        <button type="button" data-album="next" aria-label="下一页"><span aria-hidden="true">&rsaquo;</span></button>
       </nav>
     </div>
   </section>`;
