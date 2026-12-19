@@ -277,8 +277,14 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
     pages.append(copy);
   }
   page.classList.add('month-page-tear');
+  const float = Math.fround;
   const unit = devicePixelRatio || 1;
-  const dp = value => Math.round(Math.fround(Math.fround(value) * Math.fround(unit)));
+  const physicalWidth = Math.round(width * unit), physicalHeight = Math.round(height * unit);
+  // Android converts camera distance from pixels to inches, then Skia uses 72pt.
+  const camera = float(float(physicalWidth * 4 / Math.round(160 * unit)) * 72) / unit;
+  const shift = float(-physicalWidth * float(.19));
+  const drop = float(physicalHeight + float(physicalWidth * float(.23)));
+  const dp = value => Math.round(float(float(value) * float(unit)));
   const sheenX = dp(7) / unit, sheenY = dp(35) / unit;
   const sheenLength = Math.hypot(sheenX, sheenY);
   page.style.setProperty('--tear-sheen-angle', `${180 - Math.atan2(sheenX, sheenY) * 180 / Math.PI}deg`);
@@ -294,6 +300,7 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
     stopped = true;
     cancelAnimationFrame(frame);
     motion.removeEventListener('change', stop);
+    window.removeEventListener('resize', stop);
     resize.disconnect();
     releaseCalendarPage(previous);
     if (page !== previous) releaseCalendarPage(page);
@@ -305,25 +312,31 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
   });
   resize.observe(current);
   motion.addEventListener('change', stop);
+  window.addEventListener('resize', stop);
   const paint = progress => {
-    const lift = Math.fround(Math.sin(Math.PI * Math.fround(progress)));
+    progress = float(progress);
+    const lift = float(Math.sin(Math.PI * progress));
     const edge = Array.from({ length: 85 }, (_, index) => {
-      const across = index / 84;
-      const depth = Math.max(0, Math.min(1, progress * 2.15 - (1 - across) * 1.1));
-      return `${across * 100}% ${depth * (8 + 7 * across + (index % 2) * 2.8)}px`;
+      const across = float(index / 84);
+      const depth = Math.max(0, Math.min(1, float(float(progress * float(2.15)) - float(float(1 - across) * float(1.1)))));
+      const tooth = float(float(8 + (index % 2 ? float(2.8) : 0)) + float(7 * across));
+      const y = float(float(depth * float(unit)) * tooth);
+      return `${float(across * physicalWidth) / unit}px ${y / unit}px`;
     });
-    page.style.clipPath = `polygon(${edge.join(',')},100% 100%,0 100%)`;
-    page.style.transform = `translate(${-width * .19 * progress}px, ${(height + width * .23) * progress ** 2}px)
-      perspective(${width * 4}px) rotateZ(${9 * progress}deg) rotateY(${5.5 * lift}deg) rotateX(${-25 * lift}deg)`;
-    page.style.setProperty('--tear-sheen', Math.round(Math.fround(lift * 255)) / 255);
+    page.style.clipPath = `polygon(${edge.join(',')},${physicalWidth / unit}px ${physicalHeight / unit}px,0px ${physicalHeight / unit}px)`;
+    const x = float(shift * progress) / unit;
+    const y = float(float(drop * progress) * progress) / unit;
+    page.style.transform = `translate(${x}px, ${y}px) perspective(${camera}px)
+      rotateX(${float(-25 * lift)}deg) rotateY(${float(5.5 * lift)}deg) rotateZ(${float(9 * progress)}deg)`;
+    page.style.setProperty('--tear-sheen', Math.round(float(lift * 255)) / 255);
   };
   paint(forwards ? 0 : 1);
   const start = performance.now();
   const update = now => {
     const elapsed = Math.min(1, (now - start) / 460);
     if (elapsed === 1) return stop();
-    const eased = (1 - Math.cos(Math.PI * elapsed)) / 2;
-    paint(forwards ? eased : 1 - eased);
+    const eased = float(float(Math.cos(float(float(elapsed) + 1) * Math.PI) / 2) + .5);
+    paint(forwards ? eased : float(1 - eased));
     frame = requestAnimationFrame(update);
   };
   frame = requestAnimationFrame(update);
