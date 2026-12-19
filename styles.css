@@ -1394,6 +1394,14 @@ body:has(.journal-home) {
 .album-pagination button:disabled { opacity: .32; cursor: default; }
 .album-pagination button:nth-child(2):disabled { opacity: 1; }
 .album-pagination button[data-album="prev"], .album-pagination button[data-album="next"] { font-size: 26px; }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) :is(.calendar-pick, .calendar-arrows .icon-btn, .month-grid .day, .album-view [data-album]):not(:disabled) {
+    transition: transform 255ms cubic-bezier(.333333, 1.373333, .666667, 1);
+  }
+  :root:not([data-motion="reduce"]) :is(.calendar-pick, .calendar-arrows .icon-btn, .month-grid .day, .album-view [data-album]):not(:disabled):active {
+    transform: scale(.943); transition: transform 82ms cubic-bezier(.16, .75, .3, 1);
+  }
+}
 .album-pager { position: relative; overflow: hidden; touch-action: pan-y; }
 .album-curl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .album-leaf-curling { visibility: hidden; }
