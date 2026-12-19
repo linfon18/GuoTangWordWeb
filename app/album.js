@@ -138,6 +138,7 @@ export function setupAlbum(root, book, design, stations) {
         }
       }
       decorateImages(sheet);
+      drawAlbumPaper(sheet.firstElementChild);
       sheet.dispatchEvent(new Event('album-content'));
     });
     paperObserver.observe(sheet.firstElementChild);

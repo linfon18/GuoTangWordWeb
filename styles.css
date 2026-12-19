@@ -1427,11 +1427,14 @@ body:has(.journal-home) {
   grid-column: 2; padding: 3px; border: 0; background: #fff; transform: rotate(var(--photo-angle, -5deg));
   box-shadow: 0 2px 4px #0003;
 }
+.book-turn-surface .album-photo { box-shadow: none; }
 .album-photo :is(img, .book-turn-photo) { display: block; width: 100%; height: 100%; object-fit: contain; }
 .album-clipping:not(.stamped) img { filter: grayscale(1); }
 .album-clipping.stamped .album-photo::before {
-  position: absolute; content: ""; z-index: 1; width: 43px; height: 8px; top: -5px; left: calc(50% - 21.5px);
-  background: repeating-linear-gradient(45deg, transparent 0 2.95px, #ffffff80 2.95px 4.95px), color-mix(in srgb, var(--album) 81.18%, transparent);
+  position: absolute; content: ""; z-index: 1; pointer-events: none;
+  width: var(--photo-tape-width); height: var(--photo-tape-height);
+  top: var(--photo-tape-top); left: var(--photo-tape-left);
+  background: var(--album-tape-image) center / 100% 100% no-repeat;
   transform: rotate(5deg);
 }
 .album-caption { display: grid; place-content: center; justify-items: center; grid-column: 1; text-align: center; line-height: 1.15; }

@@ -1,5 +1,62 @@
 const strips = 96;
 const float = Math.fround;
+const tapePatterns = new WeakMap();
+
+function tapeFrame(width, unit) {
+  const dp = value => Math.round(float(float(value) * float(unit)));
+  const padding = dp(3), w = dp(43), h = dp(8), stroke = dp(2);
+  return {
+    width: w, height: h, stroke, step: dp(7), margin: h + Math.ceil(stroke / 2),
+    left: padding + Math.trunc((Math.round(width * unit) - 2 * padding - w) / 2),
+    top: padding - dp(5)
+  };
+}
+
+function paintTape(context, frame, ink) {
+  context.save();
+  context.globalAlpha = 207 / 255;
+  context.fillStyle = ink;
+  context.fillRect(0, 0, frame.width, frame.height);
+  context.globalAlpha = 1;
+  context.strokeStyle = '#ffffff80';
+  context.lineWidth = frame.stroke;
+  // The APK leaves child clipping off, including the ends of these lines.
+  for (let x = -frame.height; x < frame.width; x += frame.step) {
+    context.beginPath();
+    context.moveTo(x, 0);
+    context.lineTo(x + frame.height, frame.height);
+    context.stroke();
+  }
+  context.restore();
+}
+
+function refreshPhotoTapes(inner, ink) {
+  const photos = inner.querySelectorAll('.album-clipping.stamped .album-photo');
+  if (!photos.length) return;
+  const unit = devicePixelRatio || 1;
+  const previous = tapePatterns.get(inner);
+  if (previous?.unit !== unit || previous.ink !== ink) {
+    const frame = tapeFrame(0, unit);
+    const canvas = document.createElement('canvas');
+    try {
+      canvas.width = frame.width + 2 * frame.margin;
+      canvas.height = frame.height + 2 * frame.margin;
+      const context = canvas.getContext('2d');
+      context.translate(frame.margin, frame.margin);
+      paintTape(context, frame, ink);
+      inner.style.setProperty('--album-tape-image', `url("${canvas.toDataURL()}")`);
+      tapePatterns.set(inner, { unit, ink });
+    } finally { canvas.width = canvas.height = 0; }
+  }
+  for (const photo of photos) {
+    const frame = tapeFrame(parseFloat(getComputedStyle(photo).width), unit);
+    const dimensions = {
+      width: frame.width + 2 * frame.margin, height: frame.height + 2 * frame.margin,
+      left: frame.left - frame.margin, top: frame.top - frame.margin
+    };
+    for (const [key, value] of Object.entries(dimensions)) photo.style.setProperty(`--photo-tape-${key}`, `${value / unit}px`);
+  }
+}
 
 function paintPaper(context, edition, ink, width, height) {
   const horizontal = y => { context.moveTo(0, y); context.lineTo(width, y); };
@@ -59,7 +116,9 @@ export function drawAlbumPaper(inner) {
   const context = canvas.getContext('2d');
   if (!context) return;
   context.scale(canvas.width / width, canvas.height / height);
-  paintPaper(context, inner.parentElement.dataset.edition, getComputedStyle(inner).color, width, height);
+  const ink = getComputedStyle(inner).color;
+  paintPaper(context, inner.parentElement.dataset.edition, ink, width, height);
+  refreshPhotoTapes(inner, ink);
 }
 
 function project(x, fold, radius) {
@@ -150,12 +209,9 @@ function paintPhoto(context, photo, origin, ink) {
   context.save();
   context.translate(rect.left + rect.width / 2 - origin.left, rect.top + rect.height / 2 - origin.top);
   context.rotate(angle * Math.PI / 180);
-  context.shadowColor = '#0003';
-  context.shadowBlur = 4;
-  context.shadowOffsetY = 2;
+  // Android's Bitmap-backed snapshot does not include elevation shadows.
   context.fillStyle = '#fff';
   context.fillRect(-width / 2, -height / 2, width, height);
-  context.shadowColor = 'transparent';
   const picture = photo.querySelector('img');
   if (picture?.complete && picture.naturalWidth) {
     const scale = Math.min((width - 2 * padding) / picture.naturalWidth, (height - 2 * padding) / picture.naturalHeight);
@@ -166,23 +222,14 @@ function paintPhoto(context, photo, origin, ink) {
     context.filter = 'none';
   }
   if (photo.matches('button')) {
-    context.translate(0, -height / 2 - 1);
+    const unit = devicePixelRatio || 1;
+    const tape = tapeFrame(width, unit);
+    context.translate((tape.left + tape.width / 2) / unit - width / 2,
+      (tape.top + tape.height / 2) / unit - height / 2);
     context.rotate(5 * Math.PI / 180);
-    context.globalAlpha = 207 / 255;
-    context.fillStyle = ink;
-    context.fillRect(-21.5, -4, 43, 8);
-    context.globalAlpha = 1;
-    context.beginPath();
-    context.rect(-21.5, -4, 43, 8);
-    context.clip();
-    context.beginPath();
-    for (let x = -29; x < 26; x += 7) {
-      context.moveTo(x, -4);
-      context.lineTo(x + 8, 4);
-    }
-    context.lineWidth = 2;
-    context.strokeStyle = '#ffffff80';
-    context.stroke();
+    context.scale(1 / unit, 1 / unit);
+    context.translate(-tape.width / 2, -tape.height / 2);
+    paintTape(context, tape, ink);
   }
   context.restore();
 }
