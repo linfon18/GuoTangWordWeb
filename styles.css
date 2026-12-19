@@ -1287,8 +1287,8 @@ body:has(.journal-home) {
 .month-page-copy { position: absolute; inset: 0; pointer-events: none; }
 .month-page-tear { transform-origin: top left; will-change: transform, clip-path; }
 .month-page-tear::after {
-  content: ""; position: absolute; inset: 0 0 auto; height: 38px; opacity: var(--tear-sheen, 0);
-  background: linear-gradient(169deg, #0006, #fffb 10px, #fff0 36px);
+  content: ""; position: absolute; inset: 0 0 auto; height: var(--tear-sheen-height); opacity: var(--tear-sheen, 0);
+  background: linear-gradient(var(--tear-sheen-angle), #00000068 0px, #ffffffb0 var(--tear-sheen-mid), #fff0 var(--tear-sheen-end));
 }
 .month-grid .weekday, .month-grid .day { display: grid; place-content: center; text-align: center; font-weight: 700; }
 .month-grid .weekday { color: var(--muted); font-size: 13px; }

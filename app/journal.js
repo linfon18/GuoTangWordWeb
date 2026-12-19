@@ -202,19 +202,36 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
     pages.append(copy);
   }
   page.classList.add('month-page-tear');
+  const unit = devicePixelRatio || 1;
+  const dp = value => Math.round(Math.fround(Math.fround(value) * Math.fround(unit)));
+  const sheenX = dp(7) / unit, sheenY = dp(35) / unit;
+  const sheenLength = Math.hypot(sheenX, sheenY);
+  page.style.setProperty('--tear-sheen-angle', `${180 - Math.atan2(sheenX, sheenY) * 180 / Math.PI}deg`);
+  page.style.setProperty('--tear-sheen-mid', `${sheenLength * Math.fround(.28)}px`);
+  page.style.setProperty('--tear-sheen-end', `${sheenLength}px`);
+  page.style.setProperty('--tear-sheen-height', `${dp(38) / unit}px`);
 
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let frame;
+  let stopped = false;
   const stop = () => {
+    if (stopped) return;
+    stopped = true;
     cancelAnimationFrame(frame);
     motion.removeEventListener('change', stop);
+    resize.disconnect();
     previous.remove();
     page.remove();
     onFinish();
   };
+  const resize = new ResizeObserver(() => {
+    const bounds = current.getBoundingClientRect();
+    if (bounds.width !== width || bounds.height !== height) stop();
+  });
+  resize.observe(current);
   motion.addEventListener('change', stop);
   const paint = progress => {
-    const lift = Math.sin(Math.PI * progress);
+    const lift = Math.fround(Math.sin(Math.PI * Math.fround(progress)));
     const edge = Array.from({ length: 85 }, (_, index) => {
       const across = index / 84;
       const depth = Math.max(0, Math.min(1, progress * 2.15 - (1 - across) * 1.1));
@@ -223,7 +240,7 @@ export function tearCalendarPage(pages, previous, direction, onFinish) {
     page.style.clipPath = `polygon(${edge.join(',')},100% 100%,0 100%)`;
     page.style.transform = `translate(${-width * .19 * progress}px, ${(height + width * .23) * progress ** 2}px)
       perspective(${width * 4}px) rotateZ(${9 * progress}deg) rotateY(${5.5 * lift}deg) rotateX(${-25 * lift}deg)`;
-    page.style.setProperty('--tear-sheen', lift);
+    page.style.setProperty('--tear-sheen', Math.round(Math.fround(lift * 255)) / 255);
   };
   paint(forwards ? 0 : 1);
   const start = performance.now();
