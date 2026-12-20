@@ -1,4 +1,5 @@
 import { createMeshRenderer } from './book-mesh.js';
+import { createBookBackdrop } from './book-backdrop.js';
 
 const strips = 18;
 const float = Math.fround;
@@ -420,12 +421,7 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   overlay.setAttribute('aria-hidden', 'true');
   const dim = document.createElement('div');
   dim.className = 'book-turn-dim';
-  const density = Math.min(2, devicePixelRatio || 1);
-  const canvas = texture(Math.round(viewWidth * density), Math.round(viewHeight * density));
-  Object.assign(canvas.style, {
-    inset: 'auto', left: '0', top: '0', width: `${canvas.width}px`, height: `${canvas.height}px`, transformOrigin: '0 0',
-    transform: `matrix(${width / (canvas.width * unit)},0,0,${height / (canvas.height * unit)},0,0)`
-  });
+  const canvas = texture(1, 1);
   const meshCanvas = texture(width, height);
   let meshRenderer = createMeshRenderer(meshCanvas, width, height, unit);
   const paint = document.createElement('div');
@@ -449,7 +445,6 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     [node.scrollLeft, node.scrollTop] = surface.scroll[index];
   }
   const ctx = canvas.getContext('2d');
-  ctx.scale(canvas.width / width, canvas.height / height);
   const paperHeight = Math.max(220, Math.min(420, Math.round(float(float(240 * rect.height) / rect.width))));
   const shadeCache = new Map();
   const ink = color(dark ? -2033861719 : 1431783737);
@@ -458,6 +453,7 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   const paper = stock(paperHeight, color(dark ? -13094097 : -1515572), ink);
   const title = stock(paperHeight, color(dark ? -14079958 : -330263), ink, .4,
     { text: print.title, ink: dark ? color(-1779004) : print.cloth });
+  let backdrop = meshRenderer ? createBookBackdrop(paint, title, unit, dark) : null;
   const duration = opening ? 1060 : 780;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   // Use the browser's cubic-bezier sampler for the Android animator's progress.
@@ -467,6 +463,8 @@ export function turnBook(passage, surface, opening, target, onFinish) {
   let frame;
   let finished = false;
   function releaseMesh() {
+    backdrop?.stop();
+    backdrop = null;
     meshRenderer?.stop();
     meshRenderer = null;
     meshCanvas.remove();
@@ -480,29 +478,55 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     const opacity = coverFade * (1 - ease(progress, .82, 1));
     paint.style.opacity = opacity;
     paint.style.visibility = opacity ? 'visible' : 'hidden';
-    ctx.clearRect(0, 0, width, height);
     if (!opacity) return;
     const layout = bookFrame(progress, width, height, rect, unit);
     const { x, y, width: w, height: h } = layout;
+    const shadowSigma = float(float(float(.57735) * layout.shadow[0]) + float(.5));
+    if (!backdrop) {
+      const padding = Math.ceil(3 * shadowSigma + Math.max(Math.abs(layout.shadow[1]), Math.abs(layout.shadow[2]))) + 3;
+      const bounds = [x - padding, y - padding, x + w + padding + 2, y + h + padding + 4];
+      for (const [index, amount] of layout.leaves.entries()) {
+        for (const point of vertices(float(float(Math.PI) * float(amount)), index !== 0, w, h).flat()) {
+          const px = x + point[0], py = y + point[1];
+          bounds[0] = Math.min(bounds[0], px - 2); bounds[1] = Math.min(bounds[1], py - 2);
+          bounds[2] = Math.max(bounds[2], px + 2); bounds[3] = Math.max(bounds[3], py + 2);
+        }
+      }
+      const left = Math.max(0, Math.min(width - 1, Math.floor(bounds[0])));
+      const top = Math.max(0, Math.min(height - 1, Math.floor(bounds[1])));
+      const right = Math.max(left + 1, Math.min(width, Math.ceil(bounds[2])));
+      const bottom = Math.max(top + 1, Math.min(height, Math.ceil(bounds[3])));
+      const cw = right - left, ch = bottom - top;
+      if (canvas.width !== cw) canvas.width = cw;
+      if (canvas.height !== ch) canvas.height = ch;
+      Object.assign(canvas.style, {
+        inset: 'auto', left: '0', top: '0', width: `${cw}px`, height: `${ch}px`, transformOrigin: '0 0',
+        transform: `matrix(${1 / unit},0,0,${1 / unit},${left / unit},${top / unit})`
+      });
+      ctx.setTransform(1, 0, 0, 1, -left, -top);
+      ctx.clearRect(left, top, cw, ch);
+    }
     ctx.save();
     ctx.translate(x, y);
-    // Android converts radius to sigma; Canvas uses twice sigma as shadowBlur.
-    const shadowSigma = float(float(float(.57735) * layout.shadow[0]) + float(.5));
-    ctx.shadowBlur = 2 * shadowSigma * canvas.width / width;
-    ctx.shadowOffsetX = layout.shadow[1] * canvas.width / width;
-    ctx.shadowOffsetY = layout.shadow[2] * canvas.height / height;
-    ctx.shadowColor = color(dark ? -1124073472 : 2031030296);
-    ctx.fillStyle = color(dark ? -13488336 : -1186086);
-    ctx.beginPath();
-    ctx.roundRect(0, 0, w, h, 5);
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    ctx.fillStyle = color(dark ? -11713216 : -924470);
-    ctx.beginPath();
-    ctx.roundRect(layout.backing[0], layout.backing[1], layout.backing[2] - layout.backing[0],
-      layout.backing[3] - layout.backing[1], layout.backing[4]);
-    ctx.fill();
-    ctx.drawImage(title, 0, 0, w, h);
+    if (backdrop) backdrop.draw(layout, shadowSigma);
+    else {
+      // Android converts radius to sigma; Canvas uses twice sigma as shadowBlur.
+      ctx.shadowBlur = 2 * shadowSigma;
+      ctx.shadowOffsetX = layout.shadow[1];
+      ctx.shadowOffsetY = layout.shadow[2];
+      ctx.shadowColor = color(dark ? -1124073472 : 2031030296);
+      ctx.fillStyle = color(dark ? -13488336 : -1186086);
+      ctx.beginPath();
+      ctx.roundRect(0, 0, w, h, 5);
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = color(dark ? -11713216 : -924470);
+      ctx.beginPath();
+      ctx.roundRect(layout.backing[0], layout.backing[1], layout.backing[2] - layout.backing[0],
+        layout.backing[3] - layout.backing[1], layout.backing[4]);
+      ctx.fill();
+      ctx.drawImage(title, 0, 0, w, h);
+    }
     const [covers, printedProgress, paperProgress] = layout.leaves;
     const leaves = [
       [covers < .5 ? print.canvas : lining, covers, false],
@@ -522,7 +546,12 @@ export function turnBook(passage, surface, opening, target, onFinish) {
       const xs = points.map(point => x + point[0]), ys = points.map(point => y + point[1]);
       const bounds = [Math.max(x + layout.clips[0][0], Math.min(...xs)), Math.max(y + layout.clips[0][1], Math.min(...ys)),
         Math.min(x + layout.clips[1][2], Math.max(...xs)), Math.min(y + layout.clips[0][3], Math.max(...ys))];
-      if (!meshRenderer.begin(bounds)) releaseMesh();
+      if (!meshRenderer.begin(bounds)) {
+        releaseMesh();
+        ctx.restore();
+        draw(progress);
+        return;
+      }
     }
     function paintLeaves() {
       for (const left of [true, false]) {
@@ -548,7 +577,9 @@ export function turnBook(passage, surface, opening, target, onFinish) {
     try { paintLeaves(); } catch (error) {
       if (!meshRenderer) throw error;
       releaseMesh();
-      paintLeaves();
+      ctx.restore();
+      draw(progress);
+      return;
     }
     ctx.restore();
   }
