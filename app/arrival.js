@@ -1,7 +1,7 @@
 import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
 import { bindAlbum, bindingDuration } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
-import { confetti } from './milestone.js';
+import { celebrateChapter } from './chapter-celebration.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
 import { esc } from './ui.js';
@@ -33,8 +33,11 @@ export function showArrivals(awards, catalog) {
     atlas().then(design => { designs = design.books; }).catch(() => {});
   }
   const replace = markup => {
+    const celebration = overlay.querySelector(':scope > .study-confetti');
+    celebration?.remove();
     releaseImages(overlay);
     overlay.innerHTML = markup;
+    if (celebration) overlay.prepend(celebration);
     decorateImages(overlay);
     overlay.querySelector('button')?.focus({ preventScroll: true });
   };
@@ -110,7 +113,7 @@ export function showArrivals(awards, catalog) {
         tapFeedback();
         if (motion) {
           stopConfetti?.();
-          stopConfetti = confetti(overlay);
+          stopConfetti = celebrateChapter(overlay, true);
         }
         if (closeRequested) wait(300, closeAlbum);
       });
@@ -154,7 +157,7 @@ export function showArrivals(awards, catalog) {
     }
     wait(85, () => {
       playCue('ticket-glint');
-      if (motion) stopConfetti = confetti(overlay);
+      if (motion) stopConfetti = celebrateChapter(overlay);
     });
     press = () => {
       press = null;

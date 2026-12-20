@@ -1,10 +1,10 @@
-const shell = 'fructose-shell-v327';
+const shell = 'fructose-shell-v328';
 const library = 'fructose-library-v1';
 const scope = self.registration.scope;
 const files = [
   './', 'index.html', 'styles.css', 'manifest.webmanifest',
   'app/main.js', 'app/ui.js', 'app/store.js', 'app/data.js', 'app/travel.js', 'app/map-glass.js', 'app/station-marker.js', 'app/dock.js', 'app/book-directory.js', 'app/book-turn.js', 'app/book-mesh.js', 'app/book-backdrop.js', 'app/lesson.js', 'app/kitten-voice.js',
-  'app/reference.js', 'app/journal.js', 'app/journal-stock.js', 'app/harbor.js', 'app/check-in.js', 'app/tickets.js', 'app/ticket-flight.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/guide-transition.js', 'app/station-layout.js',
+  'app/reference.js', 'app/journal.js', 'app/journal-stock.js', 'app/harbor.js', 'app/check-in.js', 'app/tickets.js', 'app/ticket-flight.js', 'app/chapter-celebration.js', 'app/sound.js', 'app/offline.js', 'app/tts-worker.js', 'app/guide.js', 'app/guide-transition.js', 'app/station-layout.js',
   'app/android-backup.js', 'app/android-export.js', 'app/thanks.js', 'app/transfer.js', 'app/word-editor.js', 'app/milestone.js', 'app/backup-folder.js', 'app/arrival.js', 'app/catalog.js',
   'app/album.js', 'app/album-curl.js', 'app/album-binding.js', 'app/album-mark.js', 'app/album-mark-data.js', 'app/voice-wave.js',
   'data/Art-packs.json', 'data/ArtFull-packs.json', 'data/standalone-art.json', 'data/meanings.json', 'data/review-art.json', 'data/guide-tickets.json',
