@@ -859,7 +859,7 @@ html:has(.word-turn-overlay) { overflow-x: clip; }
 .quiz-prompt-copy .phonetic { color: var(--study-ipa); font-size: 12px; line-height: 16px; }
 .quiz-prompt-copy .quiz-context-translation { font-size: 15px; line-height: 19px; color: var(--muted); margin-top: 8px; overflow-wrap: anywhere; }
 .quiz-prompt-copy .actions { gap: 8px; }
-#listen-term { margin-top: 8px; font-size: 20px; line-height: 25px; animation: reveal-study-term 160ms ease-in-out; }
+#listen-term { margin-top: 8px; font-size: 20px; line-height: 25px; }
 .portrait-lesson .quiz-reaction { flex: none; width: 61px; height: 61px; object-fit: contain; animation: study-reaction 405ms cubic-bezier(.333333,1.5,.666667,1); }
 .portrait-lesson .quiz-reply {
   display: flex; align-items: flex-start; gap: 8px; min-height: 45px; padding: 9px 15px; margin-bottom: 13px;
@@ -1111,10 +1111,9 @@ body:has(.portrait-lesson) .workspace { margin: 0; }
 }
 @keyframes study-reaction { from { transform: rotate(-7deg) scale(.86); } to { transform: none; } }
 @keyframes study-feedback { from { transform: translateY(10px); opacity: .65; } to { transform: none; opacity: 1; } }
-@keyframes reveal-study-term { from { opacity: 0; } }
-:root[data-motion="reduce"] .portrait-lesson :is(.quiz-reaction, .feedback, #listen-term) { animation: none; }
+:root[data-motion="reduce"] .portrait-lesson :is(.quiz-reaction, .feedback) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .portrait-lesson :is(.quiz-reaction, .feedback, #listen-term) { animation: none; }
+  .portrait-lesson :is(.quiz-reaction, .feedback) { animation: none; }
 }
 @media (orientation: portrait) {
   html:has(.practice-dock.learn-dock) { scroll-padding-bottom: calc(110px + env(safe-area-inset-bottom)); }

@@ -342,6 +342,41 @@ export async function lessonView(lesson, sentence) {
   };
 }
 
+export function revealListenTerm(term) {
+  if (!term || term.hidden || !term.isConnected || document.hidden || state.settings.reduceMotion) return;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (reducedMotion.matches) return;
+  let frame;
+  let started;
+  let stopped = false;
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(frame);
+    reducedMotion.removeEventListener('change', stop);
+    term.style.removeProperty('opacity');
+  }
+
+  function draw(now) {
+    if (term.hidden || !term.isConnected || document.hidden || state.settings.reduceMotion) return stop();
+    const time = Math.trunc(now);
+    started ??= time;
+    const elapsed = time - started;
+    if (elapsed >= 160) return stop();
+    // ViewPropertyAnimator uses integer milliseconds and the Android float cosine curve.
+    const float = Math.fround;
+    const progress = float(elapsed / 160);
+    term.style.opacity = String(float(float(Math.cos(float(progress + 1) * Math.PI) / 2) + .5));
+    frame = requestAnimationFrame(draw);
+  }
+
+  term.style.opacity = '0';
+  reducedMotion.addEventListener('change', stop);
+  frame = requestAnimationFrame(draw);
+  return stop;
+}
+
 function letterTiles(term, spelling) {
   const letters = new Set(term);
   const count = letters.size + 2;

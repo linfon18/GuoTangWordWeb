@@ -9,7 +9,7 @@ import { setupDock } from './dock.js';
 import { setupJournalStock } from './journal-stock.js';
 import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, layoutLetterStamps, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, layoutLetterStamps, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, revealListenTerm, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { captureCalendarPage, drawCalendarRings, feedbackEmail, journalHome, journalView, releaseCalendarPage, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
@@ -70,6 +70,7 @@ let voicedStep;
 let lessonVoiceTimer;
 let stopLessonTitle;
 let stopLessonStamps;
+let stopListenReveal;
 let lessonWave;
 let pendingArtPreload;
 let cancelArtSchedule;
@@ -179,6 +180,8 @@ function syncArtworkDensity() {
 }
 
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
+  stopListenReveal?.();
+  stopListenReveal = undefined;
   stopLessonTitle?.();
   stopLessonTitle = undefined;
   stopLessonStamps?.();
@@ -1451,9 +1454,12 @@ async function act(element) {
   } else if (action === 'show-listen-term') {
     const term = main.querySelector('#listen-term');
     if (term) {
+      stopListenReveal?.();
+      stopListenReveal = undefined;
       term.hidden = !term.hidden;
       element.setAttribute('aria-expanded', String(!term.hidden));
       element.textContent = term.hidden ? '显示英文' : '隐藏英文';
+      if (!term.hidden) stopListenReveal = revealListenTerm(term);
     }
   } else if (action === 'remember') {
     submitLesson(id === 'yes' ? '' : '想不起来', id === 'yes');
@@ -1884,6 +1890,8 @@ document.addEventListener('change', async event => {
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  stopListenReveal?.();
+  stopListenReveal = undefined;
   stopCues();
   stopLessonVoice();
   backupNow(false).catch(() => {});
@@ -2014,6 +2022,8 @@ dialog.addEventListener('close', () => {
   }
 });
 window.addEventListener('pagehide', () => {
+  stopListenReveal?.();
+  stopListenReveal = undefined;
   stopJournalStock?.();
   stopJournalStock = undefined;
   stopLessonTitle?.();
