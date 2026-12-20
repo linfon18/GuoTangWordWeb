@@ -120,6 +120,7 @@ export function layoutTicketPaper(root) {
     measured.set(face, height);
     const metrics = ticketMeasurements(height);
     for (const [name, value] of Object.entries(metrics)) face.style.setProperty(`--ticket-${name}`, `${value}px`);
+    face.style.setProperty('--ticket-title-weight', metrics.title >= 28 ? '850' : '700');
     const density = Math.min(devicePixelRatio || 1, 3);
     const stamp = face.querySelector('.ticket-face-stamp canvas');
     const size = Math.round(metrics['stamp-art'] * density);

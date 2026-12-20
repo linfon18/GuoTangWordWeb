@@ -5,7 +5,7 @@ import { celebrateChapter } from './chapter-celebration.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
 import { esc } from './ui.js';
-import { drawTicketMark, ticketFace } from './tickets.js';
+import { drawTicketMark, layoutTicketPaper, ticketFace } from './tickets.js';
 
 let stopArrival;
 
@@ -26,6 +26,8 @@ export function showArrivals(awards, catalog) {
   let timer;
   let stopConfetti;
   let stopBinding;
+  let stopTicketLayout;
+  let ticketSizing;
   let designs;
   let index = 0;
   let press;
@@ -35,9 +37,27 @@ export function showArrivals(awards, catalog) {
   const replace = markup => {
     const celebration = overlay.querySelector(':scope > .study-confetti');
     celebration?.remove();
+    stopTicketLayout?.();
+    stopTicketLayout = undefined;
+    ticketSizing?.disconnect();
+    ticketSizing = undefined;
     releaseImages(overlay);
     overlay.innerHTML = markup;
     if (celebration) overlay.prepend(celebration);
+    const face = overlay.querySelector('.arrival-ticket-card > .ticket-paper');
+    if (face) {
+      const glint = document.createElement('span');
+      glint.className = 'arrival-glint';
+      glint.setAttribute('aria-hidden', 'true');
+      face.append(glint);
+      const size = target => {
+        target.style.height = `${Math.round(Math.fround(target.clientWidth / Math.fround(1.97)))}px`;
+      };
+      size(face);
+      ticketSizing = new ResizeObserver(entries => entries.forEach(({ target }) => size(target)));
+      ticketSizing.observe(face);
+      stopTicketLayout = layoutTicketPaper(overlay);
+    }
     decorateImages(overlay);
     overlay.querySelector('button')?.focus({ preventScroll: true });
   };
@@ -45,6 +65,8 @@ export function showArrivals(awards, catalog) {
     clearTimeout(timer);
     stopBinding?.();
     stopConfetti?.();
+    stopTicketLayout?.();
+    ticketSizing?.disconnect();
     releaseImages(overlay);
     overlay.close();
     overlay.remove();
@@ -132,7 +154,7 @@ export function showArrivals(awards, catalog) {
     replace(`<section class="arrival-ticket">
       <h1>获得新票根</h1>
       <div class="arrival-ticket-card">
-        ${ticketFace({ source, label, name, serial, mark, glyph: glyph || defaultMark })}
+        ${ticketFace({ source, label, name, serial, mark, glyph: glyph || defaultMark, paper: true })}
         <button type="button" aria-label="${stamp ? '收下票根，打开集章册' : '收下票根，返回地图'}"></button>
       </div>
       <p>${stamp ? '轻点票根，去盖章' : '轻点收进票根收藏'}</p>
@@ -149,7 +171,25 @@ export function showArrivals(awards, catalog) {
         if (actual && actual !== source) {
           const face = card.querySelector('.ticket-face');
           releaseImages(face);
-          face.outerHTML = ticketFace({ source: actual, label, name, serial, mark, glyph: glyph || defaultMark });
+          const height = face.style.height;
+          const glint = face.querySelector('.arrival-glint');
+          const animations = glint.getAnimations().map(animation => ({
+            currentTime: animation.currentTime, playbackRate: animation.playbackRate,
+            playState: animation.playState
+          }));
+          face.outerHTML = ticketFace({ source: actual, label, name, serial, mark, glyph: glyph || defaultMark, paper: true });
+          const replacement = card.querySelector('.ticket-face');
+          replacement.style.height = height;
+          replacement.append(glint);
+          glint.getAnimations().forEach((animation, index) => {
+            const previous = animations[index];
+            if (!previous) return;
+            animation.currentTime = previous.currentTime;
+            animation.playbackRate = previous.playbackRate;
+            if (previous.playState === 'paused') animation.pause();
+          });
+          ticketSizing.unobserve(face);
+          ticketSizing.observe(replacement);
           decorateImages(card);
         }
         drawTicketMark(card, glyph || defaultMark);
