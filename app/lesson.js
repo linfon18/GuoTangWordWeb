@@ -378,7 +378,8 @@ export function revealListenTerm(term) {
 }
 
 function letterTiles(term, spelling) {
-  const letters = new Set(term);
+  // The APK's TreeSet<Character> sorts UTF-16 units, including surrogate halves.
+  const letters = new Set(term.split(''));
   const count = letters.size + 2;
   for (const letter of 'etaoinshrdlucmfwypvbgkjqxz') {
     letters.add(letter);
@@ -388,7 +389,7 @@ function letterTiles(term, spelling) {
     <button type="button" class="btn practice-show-term" data-action="letter-keyboard" aria-label="使用系统键盘">键盘</button>
     <button type="button" class="btn letter-undo" data-action="letter-delete" aria-label="撤回一个字母" ${spelling ? '' : 'disabled'}>⌫</button></div>
     <div class="letter-tiles">${[...letters].sort().map(letter =>
-      `<button type="button" data-action="letter/${enc(letter)}" aria-label="${letter === ' ' ? '空格' : `字母 ${esc(letter)}`}">${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
+      `<button type="button" data-action="letter" data-letter-unit="${letter.charCodeAt(0)}" aria-label="${letter === ' ' ? '空格' : `字母 ${esc(letter)}`}">${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
 }
 
 export function layoutLetterStamps(grid) {

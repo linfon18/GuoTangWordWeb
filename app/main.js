@@ -1442,7 +1442,8 @@ async function act(element) {
   } else if (action === 'letter' || action === 'letter-delete') {
     const field = main.querySelector('#spell-form input');
     if (!field || !current) return;
-    editSpelling(field, action === 'letter-delete' ? '' : id);
+    const letter = element.dataset.letterUnit == null ? id : String.fromCharCode(Number(element.dataset.letterUnit));
+    editSpelling(field, action === 'letter-delete' ? '' : letter);
   } else if (action === 'letter-keyboard') {
     const field = main.querySelector('#spell-form input');
     if (field) {
