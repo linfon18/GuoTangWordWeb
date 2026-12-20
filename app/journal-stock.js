@@ -134,7 +134,7 @@ function stock(context, kind, width, height, night, cloth) {
   }
 }
 
-export function setupJournalStock(root) {
+export function setupJournalStock(root, { pixelBounds = false } = {}) {
   const canvases = [...root.querySelectorAll('[data-journal-stock]')];
   const marks = [...root.querySelectorAll('.journal-album-mark')];
   const gradients = [...root.querySelectorAll('.journal-shop, .journal-week-check-in')];
@@ -150,7 +150,7 @@ export function setupJournalStock(root) {
     if (!active) return;
     const setting = document.documentElement.dataset.theme;
     const night = setting === 'dark' || setting !== 'light' && theme.matches;
-    const density = Math.max(1, devicePixelRatio || 1);
+    const density = pixelBounds ? Math.fround(devicePixelRatio || 1) : Math.max(1, devicePixelRatio || 1);
     for (const control of gradients) {
       if (!control.isConnected) continue;
       const width = control.clientWidth;
@@ -167,16 +167,20 @@ export function setupJournalStock(root) {
         canvas.width = canvas.height = 0;
         continue;
       }
-      const bounds = jacket ? canvas.getBoundingClientRect() : parent;
-      const width = jacket ? bounds.width : parent.clientWidth;
-      const height = jacket ? bounds.height : parent.clientHeight;
+      const bounds = jacket ? canvas.getBoundingClientRect() : pixelBounds ? getComputedStyle(parent) : parent;
+      const width = jacket ? bounds.width : pixelBounds ? parseFloat(bounds.width) : parent.clientWidth;
+      const height = jacket ? bounds.height : pixelBounds ? parseFloat(bounds.height) : parent.clientHeight;
       if (!width || !height) continue;
       canvas.width = Math.round(width * density);
       canvas.height = Math.round(height * density);
       const context = canvas.getContext('2d');
-      context.scale(canvas.width / width, canvas.height / height);
+      const scale = Math.fround(density);
+      // Pixel-sized layers retain Android's bounds/density coordinates at fractional DPR.
+      context.scale(pixelBounds ? scale : canvas.width / width, pixelBounds ? scale : canvas.height / height);
       const style = getComputedStyle(parent);
-      stock(context, canvas.dataset.journalStock, width, height, night,
+      stock(context, canvas.dataset.journalStock,
+        pixelBounds ? Math.fround(canvas.width / scale) : width,
+        pixelBounds ? Math.fround(canvas.height / scale) : height, night,
         (style.getPropertyValue('--album') || style.getPropertyValue('--jacket-cloth')).trim());
     }
     for (const canvas of marks) {

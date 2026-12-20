@@ -2479,22 +2479,18 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
 .arrival-mark > .arrival-rays { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .arrival-print small { font: 700 17px/22px monospace; white-space: pre-wrap; }
 .chapter-arrival[data-phase="stamp"] .arrival-print { visibility: hidden; }
-.arrival-pocket {
-  position: absolute; z-index: 2; top: min(78%, calc(50% + 210px)); display: none; place-items: center;
-  width: min(62%, 266px); height: 49px; border-radius: 8px; background: #344e36;
-  font-weight: 700; pointer-events: none;
-}
+.arrival-ticket-clip { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; padding: 10px 21px; pointer-events: none; }
+.arrival-pocket-back, .arrival-pocket { position: absolute; pointer-events: none; opacity: 0; }
+.arrival-pocket-back { z-index: 1; border-radius: 18px; background: #122c36; }
+.arrival-pocket { z-index: 3; display: grid; place-items: center; color: #fff; font-size: 17px; line-height: 22px; font-weight: 700; }
+.arrival-pocket > canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arrival-pocket > span { position: relative; }
+.arrival-pocket > i { position: absolute; top: 0; left: calc(50% - 12px); width: 24px; height: 8px; border-radius: 3px; background: #dfbb78; }
 .chapter-arrival.with-motion[data-phase="ticket"] .arrival-ticket {
   opacity: 0;
 }
 .arrival-glint {
   position: absolute; inset: 0 auto 0 0; width: 0; height: 0; pointer-events: none;
-}
-.chapter-arrival.with-motion[data-phase="dropping"] .arrival-ticket {
-  animation: arrival-drop 1030ms cubic-bezier(.29,.12,.66,.98) both;
-}
-.chapter-arrival.with-motion[data-phase="dropping"] .arrival-pocket {
-  display: grid; animation: arrival-pocket 1030ms ease both;
 }
 .chapter-arrival.with-motion:is([data-phase="stamp"], [data-phase="printed"]) .arrival-album {
   animation: arrival-page 225ms cubic-bezier(.25,.02,.24,1) both;
@@ -2538,15 +2534,6 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
   .arrival-album > .arrival-print { grid-column: 1; grid-row: 2 / 5; }
   .arrival-album > strong { grid-column: 2; align-self: end; }
   .arrival-album > span:last-child { grid-column: 2; align-self: start; }
-}
-@keyframes arrival-drop {
-  0% { transform: none; opacity: 1; }
-  38% { transform: translateY(-8px) scale(.55) rotate(-5deg); opacity: 1; }
-  78%, 100% { transform: translateY(min(31dvh, 245px)) scale(.55); opacity: 0; }
-}
-@keyframes arrival-pocket {
-  0%, 100% { opacity: 0; transform: translateY(24px); }
-  33%, 77% { opacity: 1; transform: none; }
 }
 @keyframes arrival-page { from { opacity: 0; scale: .91; } to { opacity: 1; scale: 1; } }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }

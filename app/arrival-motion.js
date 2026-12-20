@@ -3,6 +3,49 @@ const float = Math.fround;
 const progress = (time, duration) => float(Math.max(0, Math.min(1, time / duration)));
 const blend = (from, to, amount) => float(float(from) + float(float(float(to) - float(from)) * amount));
 
+// Android Path.approximate(.002f) samples, including its cubic inflection check.
+const choreography = [
+  [0, 0], [.0274185166, .0133697502], [.0552856438, .0307861343],
+  [.112285152, .0766015649], [.170837402, .135131836], [.230781257, .204062492],
+  [.29195556, .281079113], [.354199231, .363867193], [.481249988, .537500024],
+  [.610644519, .706445336], [.675817847, .783374071], [.741093755, .852187514],
+  [.806311011, .910571337], [.871308565, .956210971], [.903674603, .973528445],
+  [.935925305, .986791968], [.968040466, .99571228], [1, 1]
+].map(point => point.map(float));
+const book = [
+  [0, 0], [.0227072146, .00462829601], [.0440795906, .0145263672],
+  [.0643057227, .0293389894], [.0835742205, .0487109385], [.119992673, .0997119173],
+  [.154843748, .164687499], [.18963623, .240795895], [.225878894, .325195313],
+  [.265080571, .41504395], [.308750004, .507499993], [.358395994, .59972167],
+  [.415527344, .688867211], [.481652826, .772094727], [.558281243, .846562505],
+  [.601005554, .879623413], [.646921396, .909428716], [.696217358, .935623169],
+  [.749082029, .957851529], [.805704057, .975758672], [.866271973, .988989234],
+  [.930974424, .997188091], [1, 1]
+].map(point => point.map(float));
+
+export function arrivalCurve(amount, binding = false) {
+  const points = binding ? book : choreography;
+  const t = float(amount);
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  let start = 0;
+  let end = points.length - 1;
+  while (end - start > 1) {
+    const middle = Math.trunc((start + end) / 2);
+    if (t < points[middle][0]) end = middle;
+    else start = middle;
+  }
+  const range = float(points[end][0] - points[start][0]);
+  if (!range) return points[start][1];
+  const fraction = float(float(t - points[start][0]) / range);
+  return blend(points[start][1], points[end][1], fraction);
+}
+
+function interval(amount, from, to) {
+  const t = float(Math.max(0, Math.min(1, float(float(amount - float(from)) / float(float(to) - float(from))))));
+  return float(float(t * t) * float(3 - float(t * 2)));
+}
+
 function cosine(amount) {
   return float(float(Math.cos(float(amount + 1) * Math.PI) / 2) + .5);
 }
@@ -36,6 +79,36 @@ export function stampPrintFrame(time, fromScale) {
   };
 }
 
+export function ticketDropFrame(time, { width, height, faceWidth, density, y, rotation }) {
+  const dp = value => Math.round(float(float(value) * float(density)));
+  const pocketWidth = Math.min(266, Math.round(float(width * float(.78))));
+  const rest = Math.min(float(height * float(.28)), dp(210));
+  const target = float(float(pocketWidth * float(.78)) / width);
+  const amount = arrivalCurve(progress(time, 1030));
+  const a = interval(amount, 0, .33);
+  const b = interval(amount, .26, .84);
+  const c = interval(amount, .77, 1);
+  const d = interval(amount, .07, .55);
+  const sine = float(Math.sin(d * Math.PI));
+  const scale = float(1 - float(float(1 - target) * d));
+  const remaining = float(1 - a);
+  const offset = float(float(dp(32) * remaining) + float(dp(24) * c));
+  const halfHeight = float(float(dp(float(width / float(1.97))) * scale) / 2);
+  const travel = float(float(float(rest + halfHeight) * b) - float(dp(9) * sine));
+  return {
+    pocketWidth: dp(pocketWidth),
+    backY: float(rest + offset),
+    lipY: float(float(dp(16) + rest) + offset),
+    pocketAlpha: float(a * float(1 - c)),
+    opacity: float(1 - c),
+    scale,
+    rotation: float(float(-5 * sine) + float(float(rotation) * remaining)),
+    x: float(float(-faceWidth * float(.033)) * sine),
+    y: float(travel + float(float(y) * remaining)),
+    caption: float(1 - cosine(progress(time, 140)))
+  };
+}
+
 export function drawArrivalRays(ctx, width, height, density, alpha) {
   const radius = Math.min(float(width * float(.45)), float(height * float(.52)));
   const start = float(radius * float(1 - float(float(.22) * alpha)));
@@ -55,7 +128,7 @@ export function drawArrivalRays(ctx, width, height, density, alpha) {
   ctx.restore();
 }
 
-function play(root, duration, paint, release = () => {}) {
+function play(root, duration, paint, release = () => {}, complete = () => {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const listeners = new AbortController();
   let frame;
@@ -68,7 +141,7 @@ function play(root, duration, paint, release = () => {}) {
     listeners.abort();
     release();
   };
-  const finish = () => { if (!stopped) { paint(duration); stop(); } };
+  const finish = () => { if (!stopped) { paint(duration); stop(); complete(); } };
   const hidden = () => { if (document.hidden) finish(); };
   document.addEventListener('visibilitychange', hidden, { signal: listeners.signal });
   window.addEventListener('pagehide', finish, { signal: listeners.signal });
@@ -80,7 +153,7 @@ function play(root, duration, paint, release = () => {}) {
     const elapsed = Math.min(duration, time - started);
     paint(elapsed);
     if (elapsed < duration) frame = requestAnimationFrame(update);
-    else stop();
+    else { stop(); complete(); }
   }
   paint(0);
   if (document.hidden || reduced.matches) finish();
@@ -94,10 +167,20 @@ export function playArrivalShade(overlay, duration) {
   });
 }
 
+export function playArrivalExit(overlay, complete) {
+  const shade = Number(getComputedStyle(overlay).getPropertyValue('--arrival-shade'));
+  return play(overlay, 180, time => {
+    const opacity = float(1 - arrivalCurve(progress(time, 180), true));
+    overlay.style.opacity = opacity;
+    overlay.style.setProperty('--arrival-shade', float(shade * opacity));
+  }, undefined, complete);
+}
+
 export function playTicketEntrance(overlay) {
   const face = overlay.querySelector('.arrival-ticket');
   const glint = face.querySelector('.arrival-glint');
   let rising = true;
+  let current;
   let dimensions = '';
   const stop = play(overlay, 1070, time => {
     const density = devicePixelRatio || 1;
@@ -123,6 +206,7 @@ export function playTicketEntrance(overlay) {
     }
     const pose = ticketEntranceFrame(time, Math.round(overlay.clientHeight * density));
     if (rising) {
+      current = pose;
       face.style.opacity = pose.opacity;
       face.style.transform = `translateY(${pose.y / density}px) rotate(${pose.rotation}deg)`;
     }
@@ -133,7 +217,52 @@ export function playTicketEntrance(overlay) {
     glint.width = glint.height = 0;
     glint.remove();
   });
-  return { stop, cancelRise() { rising = false; } };
+  return {
+    stop,
+    cancelRise() {
+      rising = false;
+      return { y: current?.y || 0, rotation: current?.rotation || 0 };
+    }
+  };
+}
+
+export function playTicketDrop(overlay, initial, complete) {
+  const face = overlay.querySelector('.arrival-ticket');
+  const clip = face.parentElement;
+  const back = overlay.querySelector('.arrival-pocket-back');
+  const lip = overlay.querySelector('.arrival-pocket');
+  const tab = lip.querySelector('i');
+  const captions = face.querySelectorAll(':scope > h1, :scope > p');
+  return play(overlay, 1030, time => {
+    const density = float(devicePixelRatio || 1);
+    const height = Math.round(overlay.clientHeight * density);
+    const dp = value => Math.round(float(float(value) * density));
+    const pose = ticketDropFrame(time, {
+      width: Math.min(430, overlay.clientWidth - 42), height,
+      faceWidth: Math.round(face.clientWidth * density), density, ...initial
+    });
+    back.style.borderRadius = `${dp(18) / density}px`;
+    tab.style.width = `${dp(24) / density}px`;
+    tab.style.height = `${dp(8) / density}px`;
+    tab.style.borderRadius = `${dp(3) / density}px`;
+    tab.style.left = `${Math.trunc((pose.pocketWidth - dp(24)) / 2) / density}px`;
+    lip.style.lineHeight = `${dp(22) / density}px`;
+    face.style.opacity = pose.opacity;
+    face.style.transform = `translate(${pose.x / density}px, ${pose.y / density}px) rotate(${pose.rotation}deg) scale(${pose.scale})`;
+    for (const caption of captions) caption.style.opacity = pose.caption;
+    for (const [layer, size, offset] of [[back, 82, pose.backY], [lip, 49, pose.lipY]]) {
+      const layerHeight = dp(size);
+      layer.style.width = `${pose.pocketWidth / density}px`;
+      layer.style.height = `${layerHeight / density}px`;
+      layer.style.left = `${Math.trunc((Math.round(overlay.clientWidth * density) - pose.pocketWidth) / 2) / density}px`;
+      layer.style.top = `${Math.trunc((height - layerHeight) / 2) / density}px`;
+      layer.style.opacity = pose.pocketAlpha;
+      layer.style.transform = `translateY(${offset / density}px)`;
+    }
+    const edge = float(float(Math.trunc((height - dp(49)) / 2) + pose.lipY) + dp(3));
+    clip.style.clipPath = pose.pocketAlpha
+      ? `inset(0 0 ${Math.max(0, height - edge) / density}px 0)` : 'none';
+  }, undefined, complete);
 }
 
 export function playStampPrint(overlay, fromScale) {

@@ -2,7 +2,8 @@ import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
 import { bindAlbum, bindingDuration } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { celebrateChapter } from './chapter-celebration.js';
-import { playArrivalShade, playStampPrint, playTicketEntrance } from './arrival-motion.js';
+import { playArrivalExit, playArrivalShade, playStampPrint, playTicketDrop, playTicketEntrance } from './arrival-motion.js';
+import { setupJournalStock } from './journal-stock.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
 import { esc } from './ui.js';
@@ -30,6 +31,9 @@ export function showArrivals(awards, catalog) {
   let ticketMotion;
   let printMotion;
   let stopShade;
+  let stopDrop;
+  let stopExit;
+  let stopPocketStock;
   let designs;
   let index = 0;
   let press;
@@ -43,6 +47,10 @@ export function showArrivals(awards, catalog) {
     ticketMotion = undefined;
     printMotion?.stop();
     printMotion = undefined;
+    stopDrop?.();
+    stopDrop = undefined;
+    stopPocketStock?.();
+    stopPocketStock = undefined;
     stopTicketLayout?.();
     stopTicketLayout = undefined;
     ticketSizing?.disconnect();
@@ -74,6 +82,9 @@ export function showArrivals(awards, catalog) {
     ticketMotion?.stop();
     printMotion?.stop();
     stopShade?.();
+    stopDrop?.();
+    stopExit?.();
+    stopPocketStock?.();
     stopTicketLayout?.();
     ticketSizing?.disconnect();
     releaseImages(overlay);
@@ -98,7 +109,10 @@ export function showArrivals(awards, catalog) {
     stopConfetti = undefined;
     stopShade?.();
     stopShade = undefined;
+    stopExit?.();
+    stopExit = undefined;
     if (index === awards.length) return clearArrival();
+    overlay.style.removeProperty('opacity');
     if (motion) overlay.style.setProperty('--arrival-shade', '0');
     const { book, row, ticket, stamp } = awards[index++];
     const label = catalog.find(item => item.id === book)?.label || book;
@@ -177,7 +191,7 @@ export function showArrivals(awards, catalog) {
         <button type="button" aria-label="${stamp ? '收下票根，打开集章册' : '收下票根，返回地图'}"></button>
       </div>
       <p>${stamp ? '轻点票根，去盖章' : '轻点收进票根收藏'}</p>
-    </section><div class="arrival-pocket" aria-hidden="true">票根收藏</div>`);
+    </section>`);
     overlay.dataset.phase = 'ticket';
     const card = overlay.querySelector('.arrival-ticket-card');
     drawTicketMark(card, glyph || defaultMark);
@@ -213,11 +227,23 @@ export function showArrivals(awards, catalog) {
     press = () => {
       press = null;
       playCue('paper-turn');
-      ticketMotion?.cancelRise();
-      overlay.querySelector('.arrival-ticket').style.removeProperty('opacity');
-      overlay.querySelector('.arrival-ticket').style.removeProperty('transform');
+      clearTimeout(timer);
+      if (!motion) return stamp ? stampScene() : next();
+      const initial = ticketMotion?.cancelRise() || { y: 0, rotation: 0 };
+      const face = overlay.querySelector('.arrival-ticket');
+      const clip = document.createElement('div');
+      clip.className = 'arrival-ticket-clip';
+      face.before(clip);
+      clip.append(face);
+      overlay.insertAdjacentHTML('beforeend', `<div class="arrival-pocket-back" aria-hidden="true"></div>
+        <div class="arrival-pocket" aria-hidden="true"><canvas data-journal-stock="pocket"></canvas>
+          <span>票根收藏</span><i></i></div>`);
       overlay.dataset.phase = 'dropping';
-      wait(motion ? 1030 + (stamp ? 0 : 180) : 0, stamp ? stampScene : next);
+      stopDrop = playTicketDrop(overlay, initial, () => {
+        if (stamp) stampScene();
+        else stopExit = playArrivalExit(overlay, next);
+      });
+      if (overlay.querySelector('.arrival-pocket')) stopPocketStock = setupJournalStock(overlay, { pixelBounds: true });
     };
   }
 
