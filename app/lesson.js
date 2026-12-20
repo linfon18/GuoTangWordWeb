@@ -188,8 +188,7 @@ function lessonArt(key) {
   return key ? `<div class="lesson-media">${art(key, 'lesson-art', '', true)}</div>` : '';
 }
 
-const voiceWave = `<span class="study-voice-wave" aria-hidden="true">${[.23, .42, .71, .4, .94, .64, .85, .5, .31, .57, .27]
-  .map((height, index) => `<i style="--bar-height:${height * 24.36}px;--bar-offset:${-index * 55.56}ms"></i>`).join('')}</span>`;
+const voiceWave = '<span class="study-voice-wave" aria-hidden="true"><canvas></canvas></span>';
 
 export async function lessonSentence(lesson) {
   const word = lesson?.queue[lesson.position];

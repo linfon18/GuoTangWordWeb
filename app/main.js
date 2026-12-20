@@ -30,6 +30,7 @@ import { clearMilestone, showMilestone } from './milestone.js';
 import { clearArrival, showArrivals } from './arrival.js';
 import { editorActions, editorAdd, editorConfirm, editorPicture, editorRemove, editorSave, setupWordEditor, wordEditorView } from './word-editor.js';
 import { catalogView, setupCatalog } from './catalog.js';
+import { setupVoiceWave } from './voice-wave.js';
 
 let lookup = new Map();
 let lookupBook;
@@ -68,6 +69,7 @@ let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
 let stopLessonTitle;
+let lessonWave;
 let pendingArtPreload;
 let cancelArtSchedule;
 let turningWord;
@@ -178,6 +180,8 @@ function syncArtworkDensity() {
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
   stopLessonTitle?.();
   stopLessonTitle = undefined;
+  lessonWave?.stop();
+  lessonWave = undefined;
   stopGuide?.();
   stopGuide = undefined;
   stopBookTurn?.();
@@ -376,6 +380,8 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
           stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
+          lessonWave = setupVoiceWave(main.querySelector('.study-voice-wave canvas'));
+          lessonWave?.setActive(main.hasAttribute('data-prompt-playing'));
           scheduleLessonVoice(lesson, sentence);
           scheduleNextLessonArt(lesson, version);
         };
@@ -688,7 +694,10 @@ function scheduleNextLessonArt(lesson, version) {
 }
 
 function playLessonPrompt(word, automatic = false) {
-  speak(word, 'term', automatic, null, playing => main.toggleAttribute('data-prompt-playing', playing));
+  speak(word, 'term', automatic, null, playing => {
+    main.toggleAttribute('data-prompt-playing', playing);
+    lessonWave?.setActive(playing);
+  });
 }
 
 function scheduleLessonVoice(lesson, sentence) {
@@ -2005,6 +2014,8 @@ window.addEventListener('pagehide', () => {
   stopJournalStock = undefined;
   stopLessonTitle?.();
   stopLessonTitle = undefined;
+  lessonWave?.stop();
+  lessonWave = undefined;
   stopBookTurn?.();
   clearMilestone();
   stopTicketFlight?.();
@@ -2031,6 +2042,9 @@ window.addEventListener('pageshow', event => {
   if (event.persisted && page === 'study') {
     stopLessonTitle?.();
     stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
+    lessonWave?.stop();
+    lessonWave = setupVoiceWave(main.querySelector('.study-voice-wave canvas'));
+    lessonWave?.setActive(main.hasAttribute('data-prompt-playing'));
   }
   if (event.persisted && (['catalog', 'guide', 'books', 'book'].includes(page) || (page === 'journal' && (!view || ['album', 'tickets', 'ticket', 'days'].includes(view))))) render(true);
 });
