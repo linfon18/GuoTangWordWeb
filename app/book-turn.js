@@ -296,11 +296,10 @@ export function captureSurface(root, sourceJacket) {
   for (const [index, node] of [...sheet.querySelectorAll('.album-photo img[data-art]')].entries()) {
     const source = photos[index];
     if (!source.complete || !source.naturalWidth) continue;
-    const scale = Math.min(1, 2 * source.clientWidth / source.naturalWidth, 2 * source.clientHeight / source.naturalHeight);
-    const image = texture(Math.max(1, Math.round(source.naturalWidth * scale)), Math.max(1, Math.round(source.naturalHeight * scale)));
+    const image = texture(source.naturalWidth, source.naturalHeight);
     image.className = 'book-turn-photo';
     image.style.filter = getComputedStyle(source).filter;
-    image.getContext('2d')?.drawImage(source, 0, 0, image.width, image.height);
+    image.getContext('2d')?.drawImage(source, 0, 0);
     node.replaceWith(image);
   }
   return { copy, scroll, scrollables, navigation, jacket: sheet.querySelectorAll(jackets)[jacketIndex] };
