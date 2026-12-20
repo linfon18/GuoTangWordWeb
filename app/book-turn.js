@@ -202,14 +202,7 @@ function captureAlbumCover(cover, rect) {
     if (child instanceof HTMLCanvasElement) {
       const size = Math.min(box.width, box.height);
       if (child.width && child.height) ctx.drawImage(child, box.left - left + (box.width - size) / 2, box.top - top, size, size);
-    } else {
-      const style = getComputedStyle(child);
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      ctx.fillStyle = style.color;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(child.textContent, box.left - left + box.width / 2, box.top - top + box.height / 2, box.width);
-    }
+    } else if (child.textContent) captureLabel(ctx, child, rect);
   }
   const edges = cover.querySelector('.journal-album-edges');
   if (edges.width && edges.height) ctx.drawImage(edges, 0, 0, width, height);
