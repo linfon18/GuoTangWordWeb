@@ -2,14 +2,13 @@ import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
 import { bindAlbum, bindingDuration } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { celebrateChapter } from './chapter-celebration.js';
+import { playArrivalShade, playStampPrint, playTicketEntrance } from './arrival-motion.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
 import { esc } from './ui.js';
 import { drawTicketMark, layoutTicketPaper, ticketFace } from './tickets.js';
 
 let stopArrival;
-
-const stampRays = Array.from({ length: 8 }, (_, i) => `<i style="--angle:${45 * i}deg"></i>`).join('');
 
 export function clearArrival() {
   stopArrival?.();
@@ -28,6 +27,9 @@ export function showArrivals(awards, catalog) {
   let stopBinding;
   let stopTicketLayout;
   let ticketSizing;
+  let ticketMotion;
+  let printMotion;
+  let stopShade;
   let designs;
   let index = 0;
   let press;
@@ -37,6 +39,10 @@ export function showArrivals(awards, catalog) {
   const replace = markup => {
     const celebration = overlay.querySelector(':scope > .study-confetti');
     celebration?.remove();
+    ticketMotion?.stop();
+    ticketMotion = undefined;
+    printMotion?.stop();
+    printMotion = undefined;
     stopTicketLayout?.();
     stopTicketLayout = undefined;
     ticketSizing?.disconnect();
@@ -46,7 +52,7 @@ export function showArrivals(awards, catalog) {
     if (celebration) overlay.prepend(celebration);
     const face = overlay.querySelector('.arrival-ticket-card > .ticket-paper');
     if (face) {
-      const glint = document.createElement('span');
+      const glint = document.createElement('canvas');
       glint.className = 'arrival-glint';
       glint.setAttribute('aria-hidden', 'true');
       face.append(glint);
@@ -65,6 +71,9 @@ export function showArrivals(awards, catalog) {
     clearTimeout(timer);
     stopBinding?.();
     stopConfetti?.();
+    ticketMotion?.stop();
+    printMotion?.stop();
+    stopShade?.();
     stopTicketLayout?.();
     ticketSizing?.disconnect();
     releaseImages(overlay);
@@ -87,7 +96,10 @@ export function showArrivals(awards, catalog) {
     }
     stopConfetti?.();
     stopConfetti = undefined;
+    stopShade?.();
+    stopShade = undefined;
     if (index === awards.length) return clearArrival();
+    if (motion) overlay.style.setProperty('--arrival-shade', '0');
     const { book, row, ticket, stamp } = awards[index++];
     const label = catalog.find(item => item.id === book)?.label || book;
     const mark = `${book.toUpperCase()} · ${String(row.id).padStart(2, '0')}`;
@@ -97,7 +109,7 @@ export function showArrivals(awards, catalog) {
       replace(`<button type="button" class="arrival-album" aria-label="已盖章，返回地图">
         <span>${esc(label)} · 旅行集章册</span>
         <span class="arrival-print" aria-hidden="true">
-          <span class="arrival-mark"><canvas></canvas>${motion ? `<span class="arrival-rays">${stampRays}</span>` : ''}</span>
+          <span class="arrival-mark"><canvas></canvas>${motion ? '<canvas class="arrival-rays"></canvas>' : ''}</span>
           <small>${esc(mark)}</small>
         </span>
         <strong>${esc(row.title)}</strong><span>已盖章 · 返回地图</span></button>`);
@@ -120,6 +132,7 @@ export function showArrivals(awards, catalog) {
         playCue('paper-turn');
         if (!motion) return next();
         const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book}/`)).length;
+        printMotion?.cancelPage();
         overlay.dataset.phase = 'binding';
         stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] });
         wait(bindingDuration, next);
@@ -130,10 +143,13 @@ export function showArrivals(awards, catalog) {
       };
       wait(190, () => {
         printed = true;
+        const page = overlay.querySelector('.arrival-album');
+        const fromScale = parseFloat(getComputedStyle(page).scale) || 1;
         overlay.dataset.phase = 'printed';
         playCue('stamp-press');
         tapFeedback();
         if (motion) {
+          printMotion = playStampPrint(overlay, fromScale);
           stopConfetti?.();
           stopConfetti = celebrateChapter(overlay, true);
         }
@@ -142,7 +158,10 @@ export function showArrivals(awards, catalog) {
     };
     const item = state.tickets[wordKey(book, row.id)];
     if (!ticket || !item) {
-      if (stamp) wait(85, stampScene);
+      if (stamp) wait(85, () => {
+        if (motion) stopShade = playArrivalShade(overlay, 210);
+        stampScene();
+      });
       else next();
       return;
     }
@@ -170,38 +189,33 @@ export function showArrivals(awards, catalog) {
         const actual = needPicture && byId.get(pictureWord)?.art;
         if (actual && actual !== source) {
           const face = card.querySelector('.ticket-face');
-          releaseImages(face);
+          releaseImages(overlay);
           const height = face.style.height;
           const glint = face.querySelector('.arrival-glint');
-          const animations = glint.getAnimations().map(animation => ({
-            currentTime: animation.currentTime, playbackRate: animation.playbackRate,
-            playState: animation.playState
-          }));
           face.outerHTML = ticketFace({ source: actual, label, name, serial, mark, glyph: glyph || defaultMark, paper: true });
           const replacement = card.querySelector('.ticket-face');
           replacement.style.height = height;
-          replacement.append(glint);
-          glint.getAnimations().forEach((animation, index) => {
-            const previous = animations[index];
-            if (!previous) return;
-            animation.currentTime = previous.currentTime;
-            animation.playbackRate = previous.playbackRate;
-            if (previous.playState === 'paused') animation.pause();
-          });
+          if (glint) replacement.append(glint);
           ticketSizing.unobserve(face);
           ticketSizing.observe(replacement);
-          decorateImages(card);
+          decorateImages(overlay);
         }
         drawTicketMark(card, glyph || defaultMark);
       }).catch(() => {});
     }
     wait(85, () => {
       playCue('ticket-glint');
-      if (motion) stopConfetti = celebrateChapter(overlay);
+      if (motion) {
+        ticketMotion = playTicketEntrance(overlay);
+        stopConfetti = celebrateChapter(overlay);
+      }
     });
     press = () => {
       press = null;
       playCue('paper-turn');
+      ticketMotion?.cancelRise();
+      overlay.querySelector('.arrival-ticket').style.removeProperty('opacity');
+      overlay.querySelector('.arrival-ticket').style.removeProperty('transform');
       overlay.dataset.phase = 'dropping';
       wait(motion ? 1030 + (stamp ? 0 : 180) : 0, stamp ? stampScene : next);
     };

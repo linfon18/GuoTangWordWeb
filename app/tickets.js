@@ -116,6 +116,7 @@ export function layoutTicketPaper(root) {
   const measured = new WeakMap();
   const layout = (face, height) => {
     height = Math.round(height);
+    if (!face.isConnected || height <= 0) return;
     if (measured.get(face) === height) return;
     measured.set(face, height);
     const metrics = ticketMeasurements(height);
