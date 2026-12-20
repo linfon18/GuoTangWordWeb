@@ -9,7 +9,7 @@ import { setupDock } from './dock.js';
 import { setupJournalStock } from './journal-stock.js';
 import { setupBookDirectory } from './book-directory.js';
 import { captureBookPassage, captureSurface, turnBook } from './book-turn.js';
-import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
+import { answerMode, dailyReviewWords, enterQuiz, grade, hasSpelling, layoutLetterStamps, lessonSentence, lessonView, newLesson, nextCard, nextQuestion, prepareLessonOptions, reconcileLesson, reviewView } from './lesson.js';
 import { addWord, referenceView, saveNewWord, setupReference, widgetsView, wordDetail } from './reference.js';
 import { captureCalendarPage, drawCalendarRings, feedbackEmail, journalHome, journalView, releaseCalendarPage, settingsView, tearCalendarPage } from './journal.js';
 import { changeHarbor, drawHarbor } from './harbor.js';
@@ -69,6 +69,7 @@ let voicedLesson;
 let voicedStep;
 let lessonVoiceTimer;
 let stopLessonTitle;
+let stopLessonStamps;
 let lessonWave;
 let pendingArtPreload;
 let cancelArtSchedule;
@@ -180,6 +181,8 @@ function syncArtworkDensity() {
 async function render(keepScroll = false, previousWord = null, monthDirection = 0) {
   stopLessonTitle?.();
   stopLessonTitle = undefined;
+  stopLessonStamps?.();
+  stopLessonStamps = undefined;
   lessonWave?.stop();
   lessonWave = undefined;
   stopGuide?.();
@@ -378,6 +381,7 @@ async function render(keepScroll = false, previousWord = null, monthDirection = 
         setup = () => {
           view.setupMeaning?.(main);
           stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
+          stopLessonStamps = layoutLetterStamps(main.querySelector('.letter-tiles'));
           const field = main.querySelector('#spell-form input');
           if (field) field.setSelectionRange(field.value.length, field.value.length);
           lessonWave = setupVoiceWave(main.querySelector('.study-voice-wave canvas'));
@@ -2014,6 +2018,8 @@ window.addEventListener('pagehide', () => {
   stopJournalStock = undefined;
   stopLessonTitle?.();
   stopLessonTitle = undefined;
+  stopLessonStamps?.();
+  stopLessonStamps = undefined;
   lessonWave?.stop();
   lessonWave = undefined;
   stopBookTurn?.();
@@ -2042,6 +2048,8 @@ window.addEventListener('pageshow', event => {
   if (event.persisted && page === 'study') {
     stopLessonTitle?.();
     stopLessonTitle = layoutPhoneticTitle(main.querySelector('.practice-term, .feedback-term'));
+    stopLessonStamps?.();
+    stopLessonStamps = layoutLetterStamps(main.querySelector('.letter-tiles'));
     lessonWave?.stop();
     lessonWave = setupVoiceWave(main.querySelector('.study-voice-wave canvas'));
     lessonWave?.setActive(main.hasAttribute('data-prompt-playing'));

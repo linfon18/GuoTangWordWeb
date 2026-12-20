@@ -1,6 +1,6 @@
 import { bookmarkedTerms, state, dateKey, encounter, familiarity, familiarityKey, mark, markMissedAnswer, restore, reviewedToday, save, wordKey } from './store.js';
 import { allWords, json, reviewArtKey, wordCardArt, wordIllustrations, wordPhonetic, wordsAt } from './data.js';
-import { art, button, empty, enc, esc, glassBack, icon, iconButton, link, paperBookmark } from './ui.js';
+import { art, button, empty, enc, esc, glassBack, icon, link, paperBookmark } from './ui.js';
 import { lightPicker } from './travel.js';
 
 export function newLesson(book, group, words, mode = 'learn', returnTo, dailyReview = false, reviewGroup) {
@@ -351,9 +351,87 @@ function letterTiles(term, spelling) {
   }
   return `<div class="letter-header"><strong>${icon('paper-mail')} 字母邮票</strong>
     <button type="button" class="btn practice-show-term" data-action="letter-keyboard" aria-label="使用系统键盘">键盘</button>
-    ${iconButton('撤回一个字母', 'letter-delete', 'delete', spelling ? '' : 'disabled')}</div>
+    <button type="button" class="btn letter-undo" data-action="letter-delete" aria-label="撤回一个字母" ${spelling ? '' : 'disabled'}>⌫</button></div>
     <div class="letter-tiles">${[...letters].sort().map(letter =>
       `<button type="button" data-action="letter/${enc(letter)}" aria-label="${letter === ' ' ? '空格' : `字母 ${esc(letter)}`}">${letter === ' ' ? '␣' : esc(letter)}</button>`).join('')}</div>`;
+}
+
+export function layoutLetterStamps(grid) {
+  if (!grid) return () => {};
+  const buttons = [...grid.querySelectorAll('button')];
+  const header = grid.previousElementSibling;
+  let signature;
+  let stopped = false;
+
+  function layout() {
+    if (stopped) return;
+    if (!grid.isConnected) return stop();
+    const bounds = grid.getBoundingClientRect();
+    if (!bounds.width) return;
+    const density = devicePixelRatio || 1;
+    const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const width = Math.round((bounds.width + 6) * density);
+    const next = `${width}/${density}/${columns}`;
+    if (signature === next) return;
+    signature = next;
+    const dp = value => Math.round(value * density);
+    const margin = dp(3);
+    const height = dp(46);
+    const focused = grid.contains(document.activeElement) ? document.activeElement : null;
+    grid.style.setProperty('--stamp-height', `${height / density}px`);
+    grid.style.setProperty('--stamp-border-width', `${dp(1) / density}px`);
+    grid.style.setProperty('--stamp-radius', `${dp(12) / density}px`);
+    grid.style.setProperty('--stamp-vpad', `${dp(7) / density}px`);
+    grid.style.setProperty('--stamp-hpad', `${dp(4) / density}px`);
+    header.style.setProperty('--stamp-height', `${height / density}px`);
+    header.style.setProperty('--stamp-undo-width', `${dp(50) / density}px`);
+    header.style.setProperty('--stamp-control-radius', `${dp(18) / density}px`);
+    header.style.setProperty('--stamp-control-hpad', `${dp(14) / density}px`);
+    header.style.setProperty('--stamp-control-vpad', `${dp(7) / density}px`);
+    const rows = document.createDocumentFragment();
+    for (let start = 0; start < buttons.length; start += columns) {
+      const count = Math.min(columns, buttons.length - start);
+      const row = document.createElement('div');
+      row.className = 'letter-row';
+      row.style.height = `${(height + 2 * margin) / density}px`;
+      let remaining = width - 2 * margin * count;
+      let left = 0;
+      for (let column = 0; column < columns; column++) {
+        // Android distributes integer pixels after subtracting only real button margins.
+        const share = Math.trunc(Math.fround(remaining / (columns - column)));
+        remaining -= share;
+        const real = column < count;
+        const cell = real ? buttons[start + column] : document.createElement('span');
+        if (!real) {
+          cell.className = 'letter-spacer';
+          cell.setAttribute('aria-hidden', 'true');
+        }
+        Object.assign(cell.style, {
+          left: `${(left + (real ? margin : 0)) / density}px`,
+          top: `${(real ? margin : 0) / density}px`, width: `${share / density}px`
+        });
+        row.append(cell);
+        left += share + (real ? 2 * margin : 0);
+      }
+      rows.append(row);
+    }
+    grid.replaceChildren(rows);
+    focused?.focus({ preventScroll: true });
+  }
+
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    observer?.disconnect();
+    window.removeEventListener('resize', layout);
+    buttons.length = 0;
+  }
+
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(layout);
+  observer?.observe(grid);
+  window.addEventListener('resize', layout);
+  layout();
+  return stop;
 }
 
 export function hasSpelling(value) {
