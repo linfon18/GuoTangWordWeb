@@ -38,10 +38,10 @@ export function setupVoiceWave(canvas) {
     const height = Math.max(1, Math.round(bounds.height * density));
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
+    // Paint at the viewport origin; position the bitmap after Chromium's layout snap.
     Object.assign(canvas.style, {
-      width: `${width / density}px`, height: `${height / density}px`,
-      left: `${Math.round(bounds.left * density) / density - bounds.left}px`,
-      top: `${Math.round(bounds.top * density) / density - bounds.top}px`
+      width: `${width}px`, height: `${height}px`,
+      transform: `matrix(${1 / density},0,0,${1 / density},${Math.round(bounds.left * density) / density},${Math.round(bounds.top * density) / density})`
     });
     const moving = active && !document.hidden && !reduced.matches &&
       document.documentElement.dataset.motion !== 'reduce' && Boolean(bounds.width && bounds.height);
@@ -65,6 +65,7 @@ export function setupVoiceWave(canvas) {
     reduced.removeEventListener('change', draw);
     dark.removeEventListener('change', draw);
     window.removeEventListener('resize', draw);
+    window.removeEventListener('scroll', draw);
     document.removeEventListener('visibilitychange', draw);
     canvas.width = canvas.height = 0;
   }
@@ -76,6 +77,7 @@ export function setupVoiceWave(canvas) {
   reduced.addEventListener('change', draw);
   dark.addEventListener('change', draw);
   window.addEventListener('resize', draw);
+  window.addEventListener('scroll', draw, { passive: true });
   document.addEventListener('visibilitychange', draw);
   draw();
   return { setActive, stop };

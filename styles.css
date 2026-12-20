@@ -1000,7 +1000,7 @@ main[data-study-keyboard] .portrait-lesson.has-dock { padding-bottom: calc(76px 
 .portrait-lesson .quiz-reply > .icon { width: 19px; height: 19px; }
 .portrait-lesson .practice-show-term { color: var(--ink); background: var(--sand); }
 .study-voice-wave { display: block; position: relative; flex: 0 0 21px; width: 21px; height: 28px; }
-.study-voice-wave canvas { display: block; position: absolute; inset: 0; image-rendering: pixelated; }
+.study-voice-wave canvas { display: block; position: fixed; left: 0; top: 0; transform-origin: 0 0; }
 body:has(.portrait-lesson) {
   --bg: #fff; --panel: #fff; --ink: #19191b; --muted: #56595c; --stroke: #dadbde;
   --sand: #f2f3f4; --blue: #e7f4ff; color: var(--ink); background: var(--bg);
