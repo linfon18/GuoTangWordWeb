@@ -7,6 +7,7 @@ import { drawStamp, stampGlyph } from './album-mark.js';
 import { drawTicketMark, guideTicketWidth, setupTicketPocket, ticketFace } from './tickets.js';
 import { setupJournalStock } from './journal-stock.js';
 import { captureTicketScene, flyTickets } from './ticket-flight.js';
+import { setupGuideTransition } from './guide-transition.js';
 import { art, button, esc, icon, lampFace } from './ui.js';
 
 const steps = [
@@ -407,6 +408,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   };
   const panel = page.querySelector('#guide-demo');
   if (!panel) return stopMotion;
+  const transition = setupGuideTransition(panel, guideMotion);
   const book = catalog.find(item => item.id === chosen) || catalog[0];
   let manual = false;
   let wrong = false;
@@ -420,7 +422,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   const timers = [];
   const pulses = new WeakMap();
   const pulse = control => {
-    if (!motion) return;
+    if (!guideMotion() || document.hidden) return;
     pulses.get(control)?.cancel();
     pulses.set(control, control.animate([
       { scale: '1', easing: 'cubic-bezier(.2,.74,.28,1)' },
@@ -487,7 +489,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   };
   const animatePocket = (from, to, opening) => {
     const viewport = panel.querySelector('.guide-ticket-viewport');
-    if (!viewport || !motion) return;
+    if (!viewport || !guideMotion() || document.hidden) return;
     const pocket = viewport.querySelector('.guide-ticket-pocket');
     const drawer = viewport.querySelector('.guide-ticket-drawer');
     const duration = opening ? 1050 : 860;
@@ -543,8 +545,14 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     }
     const previousBeat = Number(panel.querySelector('.guide-ticket-viewport')?.dataset.open === 'true');
     const pocketChange = step === 5 && ((beat === 3 && previousBeat === 0) || (beat === 2 && previousBeat === 1));
-    const before = pocketChange ? captureTicketScene(panel, !previousBeat, true) : null;
-    stopStock?.();
+    const pocketMotion = pocketChange && guideMotion() && !document.hidden;
+    const before = pocketMotion ? captureTicketScene(panel, !previousBeat, true) : null;
+    const previousStock = stopStock;
+    const snapshot = pocketChange ? null : transition.capture(previousStock);
+    if (pocketChange) {
+      transition.settle();
+      previousStock?.();
+    }
     stopStock = undefined;
     flightCleanup?.();
     pocketAnimations.forEach(animation => animation.cancel());
@@ -552,11 +560,12 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     panel.innerHTML = demo(step, book, beat, word, wrong, collection);
     layoutGuideTickets();
     paint();
-    if (step === 5 && beat === 1 && motion) {
+    transition.play(snapshot);
+    if (step === 5 && beat === 1 && guideMotion() && !document.hidden) {
       panel.querySelector('.guide-ticket-award-check')?.animate([{ scale: '1.65' }, { scale: '1' }],
         { duration: 320, easing: 'cubic-bezier(.333333,1.266667,.666667,1)' });
     }
-    if (pocketChange && motion) {
+    if (pocketMotion) {
       const opening = beat === 3;
       if (before) {
         flightCleanup = flyTickets(panel, before, opening, () => { flightCleanup = undefined; },
@@ -587,6 +596,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
   });
   const cleanup = () => {
     stopMotion();
+    transition.destroy();
     timers.forEach(clearTimeout);
     clearPoint();
     flightCleanup?.();
@@ -597,6 +607,7 @@ export function setupGuide(root, catalog, step, chosen, word, previous, collecti
     window.removeEventListener('resize', onResize);
   };
   const onResize = () => {
+    transition.settle();
     flightCleanup?.();
     flightCleanup = undefined;
     pocketAnimations.forEach(animation => animation.cancel());
