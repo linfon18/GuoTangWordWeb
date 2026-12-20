@@ -665,9 +665,9 @@ body[data-page="guide"] main { width: 100%; padding: 0; }
 .guide-page.guide-outgoing { position: fixed; z-index: 3; max-width: none; margin: 0; padding: 0; pointer-events: none; }
 .guide-content { min-height: 100%; padding: 14px 22px 36px; display: flex; flex-direction: column; }
 .guide-content header { margin-bottom: 22px; }
-.guide-content h1 { font-size: 34px; line-height: 1.16; margin: 0; }
-[data-step="7"] .guide-content h1 { font-size: 30px; }
-.guide-content header p { font-size: 17px; color: #56595c; margin: 8px 0 0; }
+.guide-content h1 { font-size: 34px; font-weight: 850; line-height: 41px; margin: 0; }
+[data-step="7"] .guide-content h1 { font-size: 30px; line-height: 37px; }
+.guide-content header p { font-size: 17px; font-weight: 400; line-height: 22px; color: #56595c; margin: 8px 0 0; }
 .guide-walker { width: min(335px, 100%); height: auto; aspect-ratio: .94; object-fit: contain; align-self: center; margin-block: auto; transform-origin: center bottom; }
 .guide-demo { width: min(100%, 440px); margin: auto; padding: 17px; border: 1px solid var(--stroke); border-radius: 22px; }
 .guide-demo-title, .guide-demo-row { display: flex; align-items: center; gap: 8px; padding-block: 8px; }
@@ -812,8 +812,8 @@ button.guide-lamp { width: 44px; height: 44px; padding: 0; border: 0; background
 }
 .guide-flight-plane svg { display: block; width: 100%; height: 100%; }
 .guide-footer { display: grid; justify-items: stretch; padding: 6px 22px; flex: none; }
-.guide-footer .text-btn { min-height: 44px; color: #56595c; font-size: 14px; justify-self: center; }
-.guide-footer .guide-next { min-height: 56px; padding: 0 22px; border-radius: 28px; color: white; background: #000; font-size: 18px; justify-content: space-between; }
+.guide-footer .text-btn { min-height: 44px; color: #56595c; font-size: 14px; font-weight: 700; line-height: 18px; justify-self: center; }
+.guide-footer .guide-next { min-height: 56px; padding: 0 22px; border-radius: 28px; color: white; background: #000; font-size: 18px; font-weight: 700; line-height: 23px; justify-content: space-between; }
 .portrait-lesson { max-width: 600px; margin-inline: auto; }
 .portrait-lesson.has-dock { padding-bottom: calc(94px + env(safe-area-inset-bottom)); }
 .portrait-lesson:has(.learn-dock) { padding-bottom: calc(126px + env(safe-area-inset-bottom)); }
@@ -3011,6 +3011,6 @@ label.settings-row { cursor: pointer; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .guide-content { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: 16px; }
-  .guide-content h1 { font-size: 27px; }
+  .guide-content h1 { font-size: 27px; line-height: 32px; }
   .guide-walker { max-height: 44dvh; width: 100%; }
 }
