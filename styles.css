@@ -1661,7 +1661,6 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
   display: flex; flex-direction: column; height: max(270px, calc(100dvh - 110px)); min-width: 0;
 }
 .book-leaf-header.check-in-header { flex: none; min-height: 44px; margin: 0; font-weight: 700; }
-.book-leaf-header > span { text-align: center; color: var(--muted); }
 .book-lookup {
   display: flex; flex: none; align-items: center; min-height: 46px; margin-block: 8px 7px;
   border-radius: 15px; background: var(--sand);
@@ -1855,7 +1854,9 @@ dialog[data-view="album-pages"] > header h2 { font-size: 20px; }
 .check-in-header .icon-btn {
   width: 44px; height: 44px; border-radius: 50%; background: var(--sand); color: var(--ink);
 }
-.check-in-header h1 { font-size: 15px; text-align: center; }
+.check-in-header > :is(h1, span) {
+  font-size: 15px; font-weight: 700; line-height: 19px; text-align: center; color: var(--ink);
+}
 .catalog-view {
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px;
   height: max(330px, calc(100dvh - 108px)); max-width: 1000px; margin-inline: auto;
