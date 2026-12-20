@@ -21,7 +21,7 @@ const steps = [
 ];
 
 const heading = (text, glyph) =>
-  `<div class="guide-demo-title">${icon(glyph)}<strong>${text}</strong><small>演示</small></div>`;
+  `<div class="guide-demo-title">${icon(`travel-${glyph}`)}<strong>${text}</strong><small>演示</small></div>`;
 const face = (book, spec, selected) => `<span class="book-art">${art(`jacket-${book.id}`)}
   <span class="jacket-label"><small>${esc(spec?.code)}</small><strong>${esc(book.label)}</strong><span>${esc(book.title)}</span></span>
   <span class="book-ribbon" aria-hidden="true"${selected ? '' : ' hidden'}></span></span>`;
@@ -29,8 +29,8 @@ const lights = [['red', '不会'], ['yellow', '模糊'], ['blue', '已会']];
 const lightHelp = ['还没学会的单词', '需要复习的单词', '已经学会的单词'];
 
 function backupRow(title, glyph, beat, note = '', disabled = false) {
-  return `<button type="button" class="guide-backup-row" data-guide-beat="${beat}" ${disabled ? 'disabled' : ''}>
-    ${icon(glyph)}<span><strong>${title}</strong>${note ? `<small>${note}</small>` : ''}</span>${icon('chevron-right')}</button>`;
+  return `<button type="button" class="guide-backup-row" data-guide-beat="${beat}" aria-label="${esc(title)}" ${disabled ? 'disabled' : ''}>
+    ${icon(`travel-${glyph}`)}<span><strong>${title}</strong>${note ? `<small>${note}</small>` : ''}</span><b aria-hidden="true">&#8250;</b></button>`;
 }
 
 export async function loadGuideWord(details) {
@@ -64,9 +64,9 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
     <button type="button" class="guide-lamp" data-guide-beat="${(beat + 1) % 3}" aria-label="切换熟悉度">${lampFace(lights[beat][0])}</button>
     <strong lang="en">ticket</strong><span>车票</span></div>
     <div class="guide-lights">${lights.map(([color, label], index) => `<button type="button" data-guide-beat="${index}" data-light="${index}"
-      aria-pressed="${beat === index}">${lampFace(color)}${label}</button>`).join('')}</div>
+      aria-pressed="${beat === index}"><span class="guide-light-face">${lampFace(color)}</span><span>${label}</span></button>`).join('')}</div>
     <p class="guide-demo-status" data-light="${beat}">${lightHelp[beat]}</p>`;
-  if (step === 3) return `${heading('总词录', 'list')}<div class="guide-demo-word">
+  if (step === 3) return `${heading('总词录', 'catalog')}<div class="guide-demo-word">
     ${art('guide-ticket', 'guide-demo-art')}
     <div class="guide-demo-copy"><div class="guide-demo-row">
       <div class="guide-demo-word-title"><strong lang="en">${esc(word?.term || 'ticket')}</strong>
@@ -77,7 +77,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
       <div class="guide-demo-notes"><strong>${esc(word?.catalogMeaning || '车票')}</strong>
         <button type="button" class="btn guide-demo-listen" data-guide-audio="term">${icon('paper-speaker')}听发音</button></div>
     </div></div>
-    <div class="guide-demo-row guide-demo-saved" data-saved="${Boolean(beat)}">${icon('library-big')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
+    <div class="guide-demo-row guide-demo-saved" data-saved="${Boolean(beat)}">${icon('travel-books')}<strong>自定义词书</strong><span>${beat ? 'ticket · 1 词' : '0 词'}</span></div>`;
   if (step === 4) {
     const title = ['地图', '复习模式'][beat] || '手帐复习';
     let content;
@@ -86,7 +86,7 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
         <path d="M27 100 Q30 59 56 49 Q77 29 78 0" vector-effect="non-scaling-stroke" />
         <path d="M27 100 Q30 59 56 49 Q77 29 78 0" vector-effect="non-scaling-stroke" />
       </svg><canvas class="guide-review-stop" width="54" height="44" data-marker="active" data-number="1" aria-hidden="true"></canvas>
-      <button type="button" class="btn" data-guide-beat="1">${icon('rotate-ccw')}复习模式</button></div>`;
+      <button type="button" class="btn" data-guide-beat="1">${icon('travel-review')}复习模式</button></div>`;
     else if (beat === 1) content = `<div class="guide-review-banner">${art('guide-ticket')}
       <div><strong>今日重逢</strong><small>1 个待复习词</small></div></div>
       <div class="guide-demo-row guide-review-word"><span class="guide-lamp" role="img" aria-label="模糊">${lampFace('yellow')}</span>
@@ -98,9 +98,9 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
         return `<button type="button" class="btn" data-guide-beat="3" data-guide-wrong="${index === 0}"
           aria-pressed="${selected}">${label}</button>`;
       }).join('')}</div>
-      ${beat === 4 && !wrong ? '<p class="guide-demo-file">✓  答对了！</p>'
+      ${beat === 4 && !wrong ? '<p class="guide-review-correct">✓  答对了！</p>'
         : `<button type="button" class="btn guide-demo-action" data-guide-beat="${beat === 4 ? 2 : 4}" ${beat < 3 ? 'disabled' : ''}>${beat === 4 ? '再试一次' : '检查'}</button>`}`;
-    return `${heading(title, beat === 0 ? 'map' : 'rotate-ccw')}${content}`;
+    return `${heading(title, beat === 0 ? 'map' : 'review')}${content}`;
   }
   if (step === 5) {
     const entries = collection.slice(0, 3);
@@ -136,7 +136,6 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
     const drawer = tickets.map(ticket => `<div class="guide-ticket-print" data-ticket-print="${esc(ticket.key)}">
       ${ticketFace({ ...ticket, full: true, paper: true })}</div>`).join('');
     return `${heading('旅行手帐', 'books')}
-      <p class="guide-ticket-filed">${icon('check')} 已收进手帐${opened ? '　收回票根' : ''}</p>
       <div class="guide-ticket-viewport" data-open="${opened}">
         <div class="journal-pocket guide-ticket-pocket" ${opened ? 'aria-hidden="true"' : ''}>
           <div class="journal-pocket-fan" aria-hidden="true">${slots}</div>
@@ -145,14 +144,14 @@ function demo(step, book, beat, word, wrong = false, collection = []) {
         <div class="ticket-cabinet guide-ticket-drawer" ${opened ? '' : 'aria-hidden="true"'}>${drawer}</div>
         <button type="button" class="guide-ticket-toggle" data-guide-beat="${beatAction}"
           aria-label="${opened ? '收回票根' : '打开票根收藏'}"></button>
-      </div>`;
+      </div><p class="guide-ticket-filed">✓  已收进手帐${opened ? '     收回票根' : ''}</p>`;
   }
-  if (!beat) return `${heading('手帐 · 设置', 'inbox')}${backupRow('存档备份与转移', 'inbox', 1)}`;
-  return `${heading('存档备份与转移', 'inbox')}
+  if (!beat) return `${heading('手帐 · 设置', 'archive')}${backupRow('存档备份与转移', 'archive', 1)}`;
+  return `${heading('存档备份与转移', 'archive')}
     ${backupRow('备份到文件', 'upload', 2, '保存到系统文件或云盘。')}
     ${beat >= 2 ? '<p class="guide-demo-file">果糖旅行存档.json</p>' : ''}
     <hr>${backupRow('从文件恢复', 'download', 3, '在新手机上选择同一份文件。', beat < 2)}
-    ${beat >= 3 ? '<p class="guide-demo-file">✓  新手机已读档</p>' : ''}`;
+    ${beat >= 3 ? '<p class="guide-backup-restored">✓  新手机已读档</p>' : ''}`;
 }
 
 export function guideView(catalog, covers, step, chosen, replay, word, station, collection = []) {
@@ -166,7 +165,7 @@ export function guideView(catalog, covers, step, chosen, replay, word, station, 
   let content;
   if (!step) content = art('guide-travel-walk', 'guide-walker', '果糖拖着红色行李箱向前走');
   else if (step === 1) content = `<section class="guide-demo guide-shelf">
-    <div class="guide-demo-title">${icon('library-big')}<strong>我的书架</strong></div>
+    <div class="guide-demo-title">${icon('travel-books')}<strong>我的书架</strong></div>
     <div class="guide-covers">${catalog.filter(item => item.id !== 'custom').map(item =>
       `<button type="button" data-action="guide-book/${item.id}" aria-label="${esc(item.label)}"
         aria-pressed="${book.id === item.id}">${face(item, covers[item.id], book.id === item.id)}</button>`).join('')}</div></section>`;

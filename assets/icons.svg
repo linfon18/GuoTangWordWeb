@@ -225,6 +225,21 @@
 </symbol><symbol id="travel-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
   <path d="M2 10L22 3L16 21L11 15L2 10Z"/>
   <path d="M11 15L18 7"/>
+</symbol><symbol id="travel-catalog" viewBox="0 0 24 24">
+  <rect x="16" y="4" width="7.5" height="4.1" rx="1.4" fill="#b22c3a"/>
+  <rect x="16" y="9.6" width="7.5" height="4.1" rx="1.4" fill="#fd893f"/>
+  <rect x="16" y="15.2" width="7.5" height="4.1" rx="1.4" fill="#195495"/>
+  <rect x="1" y="1" width="19" height="22" rx="3" fill="#195495"/>
+  <rect x="4" y="4" width="1" height="16" rx=".5" fill="#ffffff" fill-opacity=".5333333333"/>
+  <path d="M9 6H15V14L12 12L9 14Z" fill="#fff"/>
+</symbol><symbol id="travel-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="2" y="5" width="20" height="15" rx="3"/>
+  <path d="M3 12H21M7 16H10"/>
+</symbol><symbol id="travel-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 15V21H21V15"/>
+  <path d="M12 2V16M7 11L12 16M17 11L12 16" transform="rotate(180 12 9)"/>
+</symbol><symbol id="travel-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 15V21H21V15M12 2V16M7 11L12 16M17 11L12 16"/>
 </symbol><symbol id="travel-review" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
   <path d="M4 15L3 6Q3 3 6 3L13 2Q16 2 16 5"/>
   <rect x="6" y="6" width="15" height="15" rx="4"/>
