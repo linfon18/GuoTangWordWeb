@@ -2852,7 +2852,7 @@ body[data-page="word-editor"] {
 :root[data-appearance-transition]::view-transition { pointer-events: none; }
 :root[data-appearance-transition]::view-transition-group(root) { animation-duration: 360ms; }
 :root[data-appearance-transition]::view-transition-old(root) {
-  animation: settings-appearance-fade 360ms cubic-bezier(.42,0,.58,1);
+  animation: settings-appearance-fade 360ms cubic-bezier(.42,0,.58,1) both;
   mix-blend-mode: normal;
   z-index: 1;
 }
