@@ -114,6 +114,64 @@ export function ticketDropFrame(time, { width, height, faceWidth, density, y, ro
   };
 }
 
+export function bindingLayout({ width, height, viewportWidth, faceWidth, faceHeight, density }) {
+  const d = float(density);
+  const dp = value => Math.round(float(float(value) * d));
+  const bookWidth = Math.max(1, Math.min(142, Math.round(float(width * float(.4))),
+    Math.round(float(float(height / d) * float(.24)))));
+  const bookHeight = Math.round(float(bookWidth * float(1.4137931)));
+  return {
+    width: dp(bookWidth), height: dp(bookHeight), viewportWidth,
+    viewportHeight: height, density: d,
+    hingeHeight: dp(Math.round(float(bookHeight * float(1.18)))),
+    coverWidth: dp(116), coverHeight: dp(164),
+    restingY: Math.min(float(height * float(.15)), dp(103)),
+    insertScale: Math.min(float(dp(bookWidth - 14) / faceWidth), float(dp(bookHeight - 18) / faceHeight))
+  };
+}
+
+export function bindingFrame(time, layout) {
+  const { width, coverWidth, coverHeight, viewportWidth, viewportHeight, density, hingeHeight, restingY, insertScale } = layout;
+  const dp = value => Math.round(float(float(value) * density));
+  const amount = arrivalCurve(progress(time, 1420));
+  const show = interval(amount, 0, .22);
+  const insert = interval(amount, .04, .49);
+  const turn = interval(amount, .49, .83);
+  const leave = interval(amount, .84, 1);
+  const remaining = float(1 - turn);
+  const x = float(float(width * float(.45)) * remaining);
+  const angle = float(remaining * -165);
+  const wave = float(float(Math.sin(turn * Math.PI)) * dp(3));
+  const y = float(float(restingY + wave) + float(float(viewportHeight * float(.16)) * leave));
+  const drift = float(1 - float(float(.14) * leave));
+  const opacity = float(1 - leave);
+  const scale = float(float(1 - float(float(1 - insertScale) * insert)) * drift);
+  const radians = angle * Math.PI / 180;
+  const cosine = float(Math.cos(radians));
+  const perspective = float(float(float(Math.abs(Math.sin(radians))) * float(-.037)) / Math.max(1, coverWidth));
+  const drawScale = float(float(width * drift) / coverWidth);
+  const strength = float(1 - Math.abs(cosine));
+  const denominator = float(float(coverWidth * perspective) + 1);
+  return {
+    x, y, drift, angle, turn, opacity,
+    pageX: float(x * insert), pageY: float(insert * y), pageScale: scale,
+    pageRotation: float(float(Math.sin(insert * Math.PI)) * float(-2.2)),
+    pageOpacity: float(1 - interval(turn, .95, 1)),
+    backOpacity: turn >= 1 ? 0 : float(show * opacity),
+    coverOpacity: float(show * opacity),
+    elevation: dp(turn > 0 ? 10 : 2),
+    inside: angle < -90,
+    cosine, perspective, drawScale,
+    originX: float(float(viewportWidth - float(width * drift)) * float(.5)),
+    originY: float(hingeHeight * float(.5)),
+    coverVisible: Math.abs(cosine) > float(.006),
+    edgeX: float(float(cosine * coverWidth) / denominator),
+    edgeHalfHeight: float(float(coverHeight * float(.49)) / denominator),
+    edgeWidth: Math.max(1, float(float(coverWidth * float(.019)) * strength)),
+    edgeAlpha: Math.round(float(strength * 230))
+  };
+}
+
 export function drawArrivalRays(ctx, width, height, density, alpha) {
   const radius = Math.min(float(width * float(.45)), float(height * float(.52)));
   const start = float(radius * float(1 - float(float(.22) * alpha)));
@@ -165,6 +223,8 @@ function play(root, duration, paint, release = () => {}, complete = () => {}) {
   else frame = requestAnimationFrame(update);
   return stop;
 }
+
+export { play as playArrivalMotion };
 
 export function playArrivalShade(overlay, duration) {
   return play(overlay, duration, time => {

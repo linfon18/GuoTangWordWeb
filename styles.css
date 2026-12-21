@@ -2497,32 +2497,22 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
 .chapter-arrival[data-phase="binding"] .arrival-print { animation: none; }
 .arrival-binding { position: absolute; inset: 0; pointer-events: none; }
 .binding-back, .binding-hinge {
-  position: absolute;
-  top: calc(50% - var(--bound-height) / 2); left: calc(50% - var(--bound-width) / 2);
-  width: var(--bound-width); height: var(--bound-height);
+  position: absolute; transform-origin: center;
 }
 .binding-back { z-index: 1; background: var(--album); border-radius: 6px; }
 .binding-back i { position: absolute; inset: 3px; border-radius: 4px; background: #f9efd4; }
-.binding-cover {
-  position: absolute; top: calc((100% - 164px) / 2); left: 0;
-  width: 116px; height: 164px; border-radius: 6px; transform-origin: left center;
-  background: linear-gradient(to right, transparent 5%, #0003 5% 10%, transparent 10%) var(--album);
-  color: #f7d69b;
+.binding-projection { position: absolute; inset: 0 auto auto 0; transform-origin: 0 0; }
+.binding-cover.journal-album {
+  position: absolute; top: 0; left: 0; padding: 0; box-shadow: none; transform-origin: 0 0;
 }
-.binding-cover-label {
-  position: absolute; inset: 5px; display: grid; place-content: center; justify-items: center;
-  padding: 5px 4px; border: 1px solid #8a754e88; border-radius: 2px; text-align: center; line-height: 1.15;
+.binding-cover-label.journal-album-label {
+  position: absolute; height: auto; border: 0;
 }
-.binding-cover-label small { font-size: 10px; font-weight: 700; }
-.binding-cover-label canvas { display: block; width: 36px; height: 36px; margin: 6px 0 3px; }
-.binding-cover-label span { font-size: 12px; font-weight: 700; }
-.binding-cover-label small:last-child { margin-top: 8px; font-size: 11px; }
+.binding-cover-label > * { flex-shrink: 0; max-width: 100%; }
 .binding-inner-cover {
-  position: absolute; inset: 0; background: #f8ecd1; border: 1px solid var(--album); border-radius: inherit;
+  position: absolute; z-index: 2; top: 0; left: 0; background: #f8ecd1;
 }
-.binding-edge {
-  position: absolute; top: 50%; height: 98%; background: #decba9; transform: translate(-50%, -50%);
-}
+.binding-edge { position: absolute; }
 @media (orientation: portrait) {
   body:has(.chapter-arrival[open]) .sidebar { visibility: hidden; }
 }

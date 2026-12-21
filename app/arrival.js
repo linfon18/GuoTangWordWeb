@@ -1,5 +1,5 @@
 import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
-import { bindAlbum, bindingDuration } from './album-binding.js';
+import { bindAlbum } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { celebrateChapter } from './chapter-celebration.js';
 import { playArrivalExit, playArrivalShade, playStampEntrance, playStampPrint, playTicketDrop, playTicketEntrance } from './arrival-motion.js';
@@ -154,8 +154,7 @@ export function showArrivals(awards, catalog) {
         pageMotion?.stop();
         printMotion?.cancelPage();
         overlay.dataset.phase = 'binding';
-        stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] });
-        wait(bindingDuration, next);
+        stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] }, next);
       };
       press = () => {
         if (printed) closeAlbum();
