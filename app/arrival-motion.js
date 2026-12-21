@@ -67,6 +67,11 @@ export function ticketEntranceFrame(time, height) {
   };
 }
 
+export function stampEntranceFrame(time) {
+  const opacity = arrivalCurve(progress(time, 225), true);
+  return { opacity, scale: blend(.91, 1, opacity) };
+}
+
 export function stampPrintFrame(time, fromScale) {
   const amount = overshoot(progress(time, 440), 1.1);
   const page = time < 70
@@ -295,6 +300,24 @@ export function playStampPrint(overlay, fromScale) {
     cancelPage() {
       recoiling = false;
       page.style.removeProperty('scale');
+    }
+  };
+}
+
+export function playStampEntrance(overlay) {
+  const page = overlay.querySelector('.arrival-album');
+  let scaling = true;
+  let current;
+  const stop = play(overlay, 225, time => {
+    current = stampEntranceFrame(time);
+    page.style.opacity = current.opacity;
+    if (scaling) page.style.scale = current.scale;
+  });
+  return {
+    stop,
+    cancelScale() {
+      scaling = false;
+      return current.scale;
     }
   };
 }

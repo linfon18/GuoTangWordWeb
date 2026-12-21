@@ -2458,11 +2458,12 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
 .arrival-ticket-card .ticket-face { min-height: 0; aspect-ratio: auto; }
 .arrival-ticket-card button {
   position: absolute; inset: 0; width: 100%; border: 0; border-radius: 8px; background: transparent;
+  outline: none;
 }
 .arrival-album {
   display: grid; justify-items: center; padding: 22px;
   border: 0; border-radius: 20px; background: #fff8e3; color: #19191b;
-  box-shadow: inset 0 0 0 1px #cfbfa4;
+  box-shadow: inset 0 0 0 1px #cfbfa4; outline: none;
 }
 .arrival-album > span:first-child {
   width: 100%; padding-bottom: 13px; border-bottom: 1px solid #23536433;
@@ -2491,9 +2492,6 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
 }
 .arrival-glint {
   position: absolute; inset: 0 auto 0 0; width: 0; height: 0; pointer-events: none;
-}
-.chapter-arrival.with-motion:is([data-phase="stamp"], [data-phase="printed"]) .arrival-album {
-  animation: arrival-page 225ms cubic-bezier(.25,.02,.24,1) both;
 }
 .chapter-arrival[data-phase="binding"] .arrival-album { z-index: 2; pointer-events: none; }
 .chapter-arrival[data-phase="binding"] .arrival-print { animation: none; }
@@ -2535,7 +2533,6 @@ body:is([data-view="ticket-detail"], [data-view="ticket-cabinet"]) {
   .arrival-album > strong { grid-column: 2; align-self: end; }
   .arrival-album > span:last-child { grid-column: 2; align-self: start; }
 }
-@keyframes arrival-page { from { opacity: 0; scale: .91; } to { opacity: 1; scale: 1; } }
 .ticket-detail-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px 20px; }
 .ticket-detail-actions .btn { flex: 1; min-height: 46px; }
 .ticket-detail-preview > .ticket-detail-actions { margin-bottom: 22px; }

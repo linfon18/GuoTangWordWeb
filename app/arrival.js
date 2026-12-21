@@ -2,7 +2,7 @@ import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
 import { bindAlbum, bindingDuration } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { celebrateChapter } from './chapter-celebration.js';
-import { playArrivalExit, playArrivalShade, playStampPrint, playTicketDrop, playTicketEntrance } from './arrival-motion.js';
+import { playArrivalExit, playArrivalShade, playStampEntrance, playStampPrint, playTicketDrop, playTicketEntrance } from './arrival-motion.js';
 import { setupJournalStock } from './journal-stock.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
@@ -30,6 +30,7 @@ export function showArrivals(awards, catalog) {
   let ticketSizing;
   let ticketMotion;
   let printMotion;
+  let pageMotion;
   let stopShade;
   let stopDrop;
   let stopExit;
@@ -47,6 +48,8 @@ export function showArrivals(awards, catalog) {
     ticketMotion = undefined;
     printMotion?.stop();
     printMotion = undefined;
+    pageMotion?.stop();
+    pageMotion = undefined;
     stopDrop?.();
     stopDrop = undefined;
     stopPocketStock?.();
@@ -81,6 +84,7 @@ export function showArrivals(awards, catalog) {
     stopConfetti?.();
     ticketMotion?.stop();
     printMotion?.stop();
+    pageMotion?.stop();
     stopShade?.();
     stopDrop?.();
     stopExit?.();
@@ -139,6 +143,7 @@ export function showArrivals(awards, catalog) {
         }).catch(() => {});
       }
       overlay.dataset.phase = 'stamp';
+      if (motion) pageMotion = playStampEntrance(overlay);
       let printed = false;
       let closeRequested = false;
       const closeAlbum = () => {
@@ -146,6 +151,7 @@ export function showArrivals(awards, catalog) {
         playCue('paper-turn');
         if (!motion) return next();
         const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book}/`)).length;
+        pageMotion?.stop();
         printMotion?.cancelPage();
         overlay.dataset.phase = 'binding';
         stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] });
@@ -158,7 +164,7 @@ export function showArrivals(awards, catalog) {
       wait(190, () => {
         printed = true;
         const page = overlay.querySelector('.arrival-album');
-        const fromScale = parseFloat(getComputedStyle(page).scale) || 1;
+        const fromScale = pageMotion?.cancelScale() ?? (parseFloat(getComputedStyle(page).scale) || 1);
         overlay.dataset.phase = 'printed';
         playCue('stamp-press');
         tapFeedback();
