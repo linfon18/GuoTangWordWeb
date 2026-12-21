@@ -22,9 +22,20 @@ const book = [
   [.749082029, .957851529], [.805704057, .975758672], [.866271973, .988989234],
   [.930974424, .997188091], [1, 1]
 ].map(point => point.map(float));
+const press = [
+  [0, 0], [.0299072266, .13482666], [.0601953119, .258300781],
+  [.0917138681, .370788574], [.125312492, .47265625], [.161840826, .56427002],
+  [.202148438, .645996094], [.247084975, .718200684], [.297500014, .78125],
+  [.354243159, .835510254], [.418164074, .881347656], [.490112305, .919128418],
+  [.570937514, .94921875], [.661489248, .971984863], [.762617171, .987792969],
+  [.875170887, .997009277], [1, 1]
+].map(point => point.map(float));
 
 export function arrivalCurve(amount, binding = false) {
-  const points = binding ? book : choreography;
+  return pathCurve(amount, binding ? book : choreography);
+}
+
+function pathCurve(amount, points) {
   const t = float(amount);
   if (t <= 0) return 0;
   if (t >= 1) return 1;
@@ -54,6 +65,137 @@ function overshoot(amount, tension) {
   const t = float(amount - 1);
   const s = float(tension);
   return float(float(float(t * t) * float(float(float(s + 1) * t) + s)) + 1);
+}
+
+export function arrivalPressFrame(time, { down, compact, density, elevation, scale = 1, z = 0 }) {
+  const amount = down ? pathCurve(progress(time, 82), press) : overshoot(progress(time, 255), 1.12);
+  return {
+    scale: blend(scale, down ? compact ? .943 : .973 : 1, amount),
+    z: blend(z, down ? -Math.min(elevation, Math.round(float(2 * float(density)))) : 0, amount)
+  };
+}
+
+const scales = new WeakMap();
+function writeScale(node, value, owner) {
+  node.style.scale = String(value);
+  scales.set(node, { value, owner, css: node.style.scale });
+}
+
+function readScale(node) {
+  const previous = scales.get(node);
+  return previous && node.style.scale === previous.css
+    ? previous.value : parseFloat(getComputedStyle(node).scale) || 1;
+}
+
+function clearScale(node, owner) {
+  if (owner && scales.get(node)?.owner !== owner) return;
+  scales.delete(node);
+  node.style.removeProperty('scale');
+}
+
+export function setupArrivalPress(overlay, control, target, compact) {
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const listeners = new AbortController();
+  const options = { signal: listeners.signal };
+  const owner = {};
+  let stopMotion;
+  let pointer;
+  let key;
+  let suppressPointerClick = false;
+  let z = 0;
+  let stopped = false;
+  const reset = () => {
+    stopMotion?.();
+    stopMotion = undefined;
+    pointer = key = undefined;
+    z = 0;
+    clearScale(target, owner);
+    target.style.removeProperty('translate');
+  };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    listeners.abort();
+    reset();
+  };
+  const animate = down => {
+    stopMotion?.();
+    if (stopped) return;
+    if (reduced.matches || document.hidden) {
+      stopMotion = undefined;
+      z = 0;
+      clearScale(target, owner);
+      target.style.removeProperty('translate');
+      return;
+    }
+    const density = float(devicePixelRatio || 1);
+    const initial = { down, compact, density, elevation: Math.round(float((compact ? 7 : 3) * density)),
+      scale: readScale(target), z };
+    stopMotion = play(overlay, down ? 82 : 255, time => {
+      const pose = arrivalPressFrame(time, initial);
+      writeScale(target, pose.scale, owner);
+      z = pose.z;
+      target.style.translate = `0px 0px ${z / density}px`;
+    }, () => { if (!control.isConnected) stop(); });
+  };
+  control.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.isPrimary === false || pointer !== undefined || key) return;
+    suppressPointerClick = false;
+    pointer = event.pointerId;
+    animate(true);
+  }, options);
+  const releasePointer = event => {
+    if (pointer !== event.pointerId) return;
+    pointer = undefined;
+    animate(false);
+  };
+  window.addEventListener('pointerup', releasePointer, options);
+  window.addEventListener('pointercancel', event => {
+    if (pointer !== event.pointerId) return;
+    suppressPointerClick = true;
+    releasePointer(event);
+  }, options);
+  window.addEventListener('pointermove', event => {
+    if (pointer !== event.pointerId) return;
+    const rect = control.getBoundingClientRect();
+    const density = float(devicePixelRatio || 1);
+    const slop = Math.round(float(8 * density)) / density;
+    if (event.clientX < rect.left - slop || event.clientX > rect.right + slop ||
+        event.clientY < rect.top - slop || event.clientY > rect.bottom + slop) {
+      suppressPointerClick = true;
+      releasePointer(event);
+    }
+  }, options);
+  control.addEventListener('click', event => {
+    if (!suppressPointerClick || event.detail === 0) return;
+    suppressPointerClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { ...options, capture: true });
+  control.addEventListener('keydown', event => {
+    if (![' ', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    if (event.repeat || key || pointer !== undefined) return;
+    key = event.key;
+    animate(true);
+  }, options);
+  control.addEventListener('keyup', event => {
+    if (event.key !== key) return;
+    event.preventDefault();
+    key = undefined;
+    animate(false);
+    control.click();
+  }, options);
+  control.addEventListener('blur', () => {
+    if (!key) return;
+    key = undefined;
+    animate(false);
+  }, options);
+  window.addEventListener('blur', reset, options);
+  window.addEventListener('pagehide', reset, options);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); }, options);
+  reduced.addEventListener('change', () => { if (reduced.matches) reset(); }, options);
+  return stop;
 }
 
 export function ticketEntranceFrame(time, height) {
@@ -337,7 +479,7 @@ export function playStampPrint(overlay, fromScale) {
   let recoiling = true;
   const stop = play(overlay, 450, time => {
     const pose = stampPrintFrame(time, fromScale);
-    if (recoiling) page.style.setProperty('scale', String(pose.page), 'important');
+    if (recoiling) writeScale(page, pose.page);
     print.style.opacity = pose.opacity;
     print.style.transform = `rotate(${pose.rotation}deg) scale(${pose.scale})`;
     rays.style.opacity = pose.rays;
@@ -352,14 +494,14 @@ export function playStampPrint(overlay, fromScale) {
     ctx.clearRect(0, 0, width, height);
     if (pose.rays) drawArrivalRays(ctx, width, height, density, pose.rays);
   }, () => {
-    page.style.removeProperty('scale');
+    clearScale(page);
     rays.width = rays.height = 0;
   });
   return {
     stop,
     cancelPage() {
       recoiling = false;
-      page.style.removeProperty('scale');
+      clearScale(page);
     }
   };
 }
@@ -371,13 +513,13 @@ export function playStampEntrance(overlay) {
   const stop = play(overlay, 225, time => {
     current = stampEntranceFrame(time);
     page.style.opacity = current.opacity;
-    if (scaling) page.style.scale = current.scale;
+    if (scaling) writeScale(page, current.scale);
   });
   return {
     stop,
     cancelScale() {
       scaling = false;
-      return current.scale;
+      return readScale(page);
     }
   };
 }

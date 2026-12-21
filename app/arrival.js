@@ -2,7 +2,7 @@ import { atlas, decorateImages, releaseImages, wordsAt } from './data.js';
 import { bindAlbum } from './album-binding.js';
 import { defaultMark, drawStamp, stampGlyph } from './album-mark.js';
 import { celebrateChapter } from './chapter-celebration.js';
-import { playArrivalExit, playArrivalShade, playStampEntrance, playStampPrint, playTicketDrop, playTicketEntrance } from './arrival-motion.js';
+import { playArrivalExit, playArrivalShade, playStampEntrance, playStampPrint, playTicketDrop, playTicketEntrance, setupArrivalPress } from './arrival-motion.js';
 import { setupJournalStock } from './journal-stock.js';
 import { dateKey, state, wordKey } from './store.js';
 import { playCue, tapFeedback } from './sound.js';
@@ -35,6 +35,7 @@ export function showArrivals(awards, catalog) {
   let stopDrop;
   let stopExit;
   let stopPocketStock;
+  let stopPress;
   let designs;
   let index = 0;
   let press;
@@ -44,6 +45,8 @@ export function showArrivals(awards, catalog) {
   const replace = markup => {
     const celebration = overlay.querySelector(':scope > .study-confetti');
     celebration?.remove();
+    stopPress?.();
+    stopPress = undefined;
     ticketMotion?.stop();
     ticketMotion = undefined;
     printMotion?.stop();
@@ -77,10 +80,16 @@ export function showArrivals(awards, catalog) {
     }
     decorateImages(overlay);
     overlay.querySelector('button')?.focus({ preventScroll: true });
+    if (motion) {
+      const control = overlay.querySelector('button');
+      const page = overlay.querySelector('.arrival-album');
+      if (control) stopPress = setupArrivalPress(overlay, control, page || control.parentElement, Boolean(page));
+    }
   };
   stopArrival = () => {
     clearTimeout(timer);
     stopBinding?.();
+    stopPress?.();
     stopConfetti?.();
     ticketMotion?.stop();
     printMotion?.stop();
@@ -153,6 +162,8 @@ export function showArrivals(awards, catalog) {
         const collected = Object.keys(state.stations).filter(key => key.startsWith(`${book}/`)).length;
         pageMotion?.stop();
         printMotion?.cancelPage();
+        stopPress?.();
+        stopPress = undefined;
         overlay.dataset.phase = 'binding';
         stopBinding = bindAlbum(overlay, { book, label, collected, design: designs?.[book] }, next);
       };
