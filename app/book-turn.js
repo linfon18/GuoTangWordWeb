@@ -102,11 +102,14 @@ function coverTexture(rect) {
   return canvas;
 }
 
-function captureLabel(ctx, element, rect) {
+function captureLabel(ctx, element, rect, scrollContainer) {
   const style = getComputedStyle(element);
   const top = element.getBoundingClientRect().top;
+  const origin = scrollContainer?.getBoundingClientRect();
+  const scrollLeft = scrollContainer?.scrollLeft || 0, scrollTop = scrollContainer?.scrollTop || 0;
+  const lineTop = origin ? top - origin.top + scrollTop : top;
   // Preserve inline leading while matching the page's vertical paint snapping.
-  const paintOffset = Math.round(top) - top;
+  const paintOffset = Math.round(lineTop) - lineTop;
   ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   ctx.fillStyle = style.color;
   ctx.textBaseline = 'alphabetic';
@@ -124,7 +127,17 @@ function captureLabel(ctx, element, rect) {
   }
   for (const { text, bounds } of lines) {
     const ascent = ctx.measureText(text).fontBoundingBoxAscent;
-    ctx.fillText(text, bounds.left - rect.left, bounds.top - rect.top + ascent + paintOffset);
+    if (origin) {
+      // Rasterize scroll content before applying its snapped viewport translation.
+      const density = devicePixelRatio || 1;
+      const originX = Math.round((origin.left + scrollX) * density) - Math.round(scrollX * density);
+      const originY = Math.round((origin.top + scrollY) * density) - Math.round(scrollY * density);
+      const x = (bounds.left - origin.left + scrollLeft) * density +
+        originX - Math.round(scrollLeft * density) - Math.round(rect.left * density);
+      const y = (bounds.top - origin.top + scrollTop + ascent + paintOffset) * density +
+        originY - Math.round(scrollTop * density) - Math.round(rect.top * density);
+      ctx.fillText(text, x / density, y / density);
+    } else ctx.fillText(text, bounds.left - rect.left, bounds.top - rect.top + ascent + paintOffset);
   }
 }
 
@@ -192,6 +205,7 @@ function captureAlbumCover(cover, rect) {
   const stock = cover.querySelector('.journal-album-stock');
   if (stock.width && stock.height) ctx.drawImage(stock, 0, 0, width, height);
   const label = cover.querySelector('.journal-album-label');
+  const scrollContainer = cover.closest('.journal-albums');
   const bounds = label.getBoundingClientRect();
   ctx.strokeStyle = getComputedStyle(label).borderTopColor;
   ctx.beginPath();
@@ -202,7 +216,7 @@ function captureAlbumCover(cover, rect) {
     if (child instanceof HTMLCanvasElement) {
       const size = Math.min(box.width, box.height);
       if (child.width && child.height) ctx.drawImage(child, box.left - left + (box.width - size) / 2, box.top - top, size, size);
-    } else if (child.textContent) captureLabel(ctx, child, rect);
+    } else if (child.textContent) captureLabel(ctx, child, rect, scrollContainer);
   }
   const edges = cover.querySelector('.journal-album-edges');
   if (edges.width && edges.height) ctx.drawImage(edges, 0, 0, width, height);
